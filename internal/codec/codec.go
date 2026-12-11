@@ -75,13 +75,10 @@ func (c *Decoder) Decode(data []byte) ([]*packet.Packet, error) {
 		packets []*packet.Packet
 		err     error
 	)
-	// check length
-	if c.buf.Len() < HeadLength {
-		return nil, err
-	}
-
-	// first time
 	if c.size < 0 {
+		if c.buf.Len() < HeadLength {
+			return nil, nil
+		}
 		if err = c.forward(); err != nil {
 			return nil, err
 		}
