@@ -1,11 +1,12 @@
-# Tadpole
+# Tadpole Demo
 
-Online chat demo, ref: http://rumpetroll.com/
+A real-time multiplayer browser demo built with [Nano](https://github.com/lonng/nano), inspired by [Rumpetroll](http://rumpetroll.com/).
 
-## Run demo
-```shell
-cd $GOPATH/src/github.com/lonnng/nano/examples/demo/tadpole
-go run main.go
+## Running the Demo
+
+```bash
+cd examples/demo/tadpole
+go run .
 ```
 
-Open browser: http://127.0.0.1:23456/static/
+Then open `http://127.0.0.1:23456/static/` in your browser.

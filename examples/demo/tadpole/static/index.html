@@ -28,8 +28,8 @@
         </div>
 
         <div class="message-controls">
-            <input type="button" class="message-drop" @click="drop" value="没兴趣">
-            <input type="button" class="message-send" @click="try" value="聊一聊">
+            <input type="button" class="message-drop" @click="drop" value="Dismiss">
+            <input type="button" class="message-send" @click="try" value="Chat">
         </div>
     </div>
 
@@ -37,26 +37,26 @@
     <input id="chat" type="text"/>
     <div id="chatText"></div>
     <div id="instructions">
-        <h2>玩法</h2>
-        <p>使用鼠标或者触屏, 四处游动</p>
+        <h2>How to Play</h2>
+        <p>Move your mouse or touch the screen to swim around.</p>
     </div>
 
     <div id="cant-connect">
-        糟糕, 你和青蛙妈妈走散了~
+        Oops, lost connection to the pond.
     </div>
     <div id="unsupported-browser">
-        <p>亲爱的玩家: <br/>
-            你的浏览器版本太低, 或者<a rel="external" href="http://en.wikipedia.org/wiki/WebSocket">WebSockets</a>功能被禁用,
-            推荐使用下列浏览器.
+        <p>Dear player:<br/>
+            Your browser is outdated or has <a rel="external" href="https://en.wikipedia.org/wiki/WebSocket">WebSockets</a> disabled.
+            Please try one of the following modern browsers:
         </p>
         <ul>
-            <li><a rel="external" href="http://www.google.com/chrome">Google Chrome</a></li>
-            <li><a rel="external" href="http://apple.com/safari">Safari 4</a></li>
-            <li><a rel="external" href="http://www.mozilla.com/firefox/">Firefox 4</a></li>
-            <li><a rel="external" href="http://www.opera.com/">Opera 11</a></li>
+            <li><a rel="external" href="https://www.google.com/chrome">Google Chrome</a></li>
+            <li><a rel="external" href="https://www.apple.com/safari/">Safari</a></li>
+            <li><a rel="external" href="https://www.mozilla.org/firefox/">Firefox</a></li>
+            <li><a rel="external" href="https://www.opera.com/">Opera</a></li>
         </ul>
         <p>
-            <a href="#" id="force-init-button">我要试试!</a>
+            <a href="#" id="force-init-button">Try anyway!</a>
         </p>
     </div>
 </div>
