@@ -21,6 +21,7 @@
 package nano
 
 import (
+	"errors"
 	"fmt"
 	"sync"
 	"sync/atomic"
@@ -32,38 +33,39 @@ import (
 )
 
 const (
-	groupStatusWorking = 0
-	groupStatusClosed  = 1
+	groupStatusWorking int32 = 0
+	groupStatusClosed  int32 = 1
 )
 
-// SessionFilter represents a filter which was used to filter session when Multicast,
-// the session will receive the message while filter returns true.
+// SessionFilter selects target sessions for a Multicast call.
+// A session receives the message when the filter returns true.
 type SessionFilter func(*session.Session) bool
 
-// Group represents a session group which used to manage a number of
-// sessions, data send to the group will send to all session in it.
+// Group manages a named collection of sessions for broadcasting and
+// multicasting messages. All methods on Group are safe for concurrent use.
 type Group struct {
 	mu       sync.RWMutex
-	status   int32                      // channel current status
-	name     string                     // channel name
-	sessions map[int64]*session.Session // session id map to session instance
+	status   int32
+	name     string
+	sessions map[int64]*session.Session
 }
 
-// NewGroup returns a new group instance
-func NewGroup(n string) *Group {
+// NewGroup creates and returns a new Group with the given name.
+func NewGroup(name string) *Group {
 	return &Group{
 		status:   groupStatusWorking,
-		name:     n,
+		name:     name,
 		sessions: make(map[int64]*session.Session),
 	}
 }
 
-// FindMember Find a member with customer filter
-func (c *Group) FindMember(filter func(ses *session.Session) bool) (*session.Session, error) {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
+// FindMember returns the first session in the group that satisfies filter.
+// It returns ErrMemberNotFound if no session matches.
+func (g *Group) FindMember(filter func(ses *session.Session) bool) (*session.Session, error) {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
 
-	for _, s := range c.sessions {
+	for _, s := range g.sessions {
 		if filter(s) {
 			return s, nil
 		}
@@ -72,12 +74,13 @@ func (c *Group) FindMember(filter func(ses *session.Session) bool) (*session.Ses
 	return nil, ErrMemberNotFound
 }
 
-// Member returns specified UID's session
-func (c *Group) Member(uid int64) (*session.Session, error) {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
+// Member returns the session bound to uid, or ErrMemberNotFound if no such
+// session exists in the group.
+func (g *Group) Member(uid int64) (*session.Session, error) {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
 
-	for _, s := range c.sessions {
+	for _, s := range g.sessions {
 		if s.UID() == uid {
 			return s, nil
 		}
@@ -86,22 +89,23 @@ func (c *Group) Member(uid int64) (*session.Session, error) {
 	return nil, ErrMemberNotFound
 }
 
-// Members returns all member's UID in current group
-func (c *Group) Members() []int64 {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
+// Members returns the bound UIDs of all sessions currently in the group.
+func (g *Group) Members() []int64 {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
 
-	var members []int64
-	for _, s := range c.sessions {
+	members := make([]int64, 0, len(g.sessions))
+	for _, s := range g.sessions {
 		members = append(members, s.UID())
 	}
 
 	return members
 }
 
-// Multicast  push  the message to the filtered clients
-func (c *Group) Multicast(route string, v interface{}, filter SessionFilter) error {
-	if c.isClosed() {
+// Multicast serializes v once and pushes it on route to every session in the
+// group for which filter returns true.
+func (g *Group) Multicast(route string, v any, filter SessionFilter) error {
+	if g.isClosed() {
 		return ErrClosedGroup
 	}
 
@@ -114,14 +118,14 @@ func (c *Group) Multicast(route string, v interface{}, filter SessionFilter) err
 		log.Println(fmt.Sprintf("Multicast %s, Data=%+v", route, v))
 	}
 
-	c.mu.RLock()
-	defer c.mu.RUnlock()
+	g.mu.RLock()
+	defer g.mu.RUnlock()
 
-	for _, s := range c.sessions {
+	for _, s := range g.sessions {
 		if !filter(s) {
 			continue
 		}
-		if err = s.Push(route, data); err != nil {
+		if err := s.Push(route, data); err != nil {
 			log.Println(err.Error())
 		}
 	}
@@ -129,9 +133,10 @@ func (c *Group) Multicast(route string, v interface{}, filter SessionFilter) err
 	return nil
 }
 
-// Broadcast push  the message(s) to  all members
-func (c *Group) Broadcast(route string, v interface{}) error {
-	if c.isClosed() {
+// Broadcast serializes v once and pushes it on route to every session in the
+// group. Any push errors are logged and returned joined together.
+func (g *Group) Broadcast(route string, v any) error {
+	if g.isClosed() {
 		return ErrClosedGroup
 	}
 
@@ -144,101 +149,105 @@ func (c *Group) Broadcast(route string, v interface{}) error {
 		log.Println(fmt.Sprintf("Broadcast %s, Data=%+v", route, v))
 	}
 
-	c.mu.RLock()
-	defer c.mu.RUnlock()
+	g.mu.RLock()
+	defer g.mu.RUnlock()
 
-	for _, s := range c.sessions {
-		if err = s.Push(route, data); err != nil {
-			log.Println(fmt.Sprintf("Session push message error, ID=%d, UID=%d, Error=%s", s.ID(), s.UID(), err.Error()))
+	var errs []error
+	for _, s := range g.sessions {
+		if pushErr := s.Push(route, data); pushErr != nil {
+			log.Println(fmt.Sprintf("Session push failed, ID=%d, UID=%d, Error=%s", s.ID(), s.UID(), pushErr.Error()))
+			errs = append(errs, pushErr)
 		}
 	}
 
-	return err
+	return errors.Join(errs...)
 }
 
-// Contains check whether a UID is contained in current group or not
-func (c *Group) Contains(uid int64) bool {
-	_, err := c.Member(uid)
+// Contains reports whether a session bound to uid belongs to the group.
+func (g *Group) Contains(uid int64) bool {
+	_, err := g.Member(uid)
 	return err == nil
 }
 
-// Add add session to group
-func (c *Group) Add(session *session.Session) error {
-	if c.isClosed() {
+// Add inserts s into the group. It returns ErrClosedGroup if the group has been
+// closed, or ErrSessionDuplication if s is already present.
+func (g *Group) Add(s *session.Session) error {
+	if g.isClosed() {
 		return ErrClosedGroup
 	}
 
 	if env.Debug {
-		log.Println(fmt.Sprintf("Add session to group %s, ID=%d, UID=%d", c.name, session.ID(), session.UID()))
+		log.Println(fmt.Sprintf("Add session to group %s, ID=%d, UID=%d", g.name, s.ID(), s.UID()))
 	}
 
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	g.mu.Lock()
+	defer g.mu.Unlock()
 
-	id := session.ID()
-	_, ok := c.sessions[session.ID()]
-	if ok {
+	if g.isClosed() {
+		return ErrClosedGroup
+	}
+
+	id := s.ID()
+	if _, ok := g.sessions[id]; ok {
 		return ErrSessionDuplication
 	}
 
-	c.sessions[id] = session
+	g.sessions[id] = s
 	return nil
 }
 
-// Leave remove specified UID related session from group
-func (c *Group) Leave(s *session.Session) error {
-	if c.isClosed() {
+// Leave removes s from the group.
+func (g *Group) Leave(s *session.Session) error {
+	if g.isClosed() {
 		return ErrClosedGroup
 	}
 
 	if env.Debug {
-		log.Println(fmt.Sprintf("Remove session from group %s, UID=%d", c.name, s.UID()))
+		log.Println(fmt.Sprintf("Remove session from group %s, UID=%d", g.name, s.UID()))
 	}
 
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	g.mu.Lock()
+	defer g.mu.Unlock()
 
-	delete(c.sessions, s.ID())
+	delete(g.sessions, s.ID())
 	return nil
 }
 
-// LeaveAll clear all sessions in the group
-func (c *Group) LeaveAll() error {
-	if c.isClosed() {
+// LeaveAll removes all sessions from the group without closing it.
+func (g *Group) LeaveAll() error {
+	if g.isClosed() {
 		return ErrClosedGroup
 	}
 
-	c.mu.Lock()
-	defer c.mu.Unlock()
+	g.mu.Lock()
+	defer g.mu.Unlock()
 
-	c.sessions = make(map[int64]*session.Session)
+	g.sessions = make(map[int64]*session.Session)
 	return nil
 }
 
-// Count get current member amount in the group
-func (c *Group) Count() int {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
+// Count returns the number of sessions currently in the group.
+func (g *Group) Count() int {
+	g.mu.RLock()
+	defer g.mu.RUnlock()
 
-	return len(c.sessions)
+	return len(g.sessions)
 }
 
-func (c *Group) isClosed() bool {
-	if atomic.LoadInt32(&c.status) == groupStatusClosed {
-		return true
-	}
-	return false
+func (g *Group) isClosed() bool {
+	return atomic.LoadInt32(&g.status) == groupStatusClosed
 }
 
-// Close destroy group, which will release all resource in the group
-func (c *Group) Close() error {
-	if c.isClosed() {
+// Close marks the group as closed and releases all session references.
+// Calling Close more than once returns ErrCloseClosedGroup.
+func (g *Group) Close() error {
+	if !atomic.CompareAndSwapInt32(&g.status, groupStatusWorking, groupStatusClosed) {
 		return ErrCloseClosedGroup
 	}
 
-	atomic.StoreInt32(&c.status, groupStatusClosed)
+	g.mu.Lock()
+	g.sessions = make(map[int64]*session.Session)
+	g.mu.Unlock()
 
-	// release all reference
-	c.sessions = make(map[int64]*session.Session)
 	return nil
 }

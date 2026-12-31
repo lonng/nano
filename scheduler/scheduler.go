@@ -18,6 +18,9 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+// Package scheduler executes message handler tasks and periodic timers
+// sequentially on Nano's main logic goroutine, and defines the LocalScheduler
+// extension point for custom per-component scheduling.
 package scheduler
 
 import (
@@ -30,18 +33,16 @@ import (
 	"github.com/lonng/nano/internal/log"
 )
 
-const (
-	messageQueueBacklog = 1 << 10
-	sessionCloseBacklog = 1 << 8
-)
-
-// LocalScheduler schedules task to a customized goroutine
+// LocalScheduler dispatches tasks to a custom goroutine instead of the global
+// scheduler.
 type LocalScheduler interface {
 	Schedule(Task)
 }
 
+// Task represents a unit of work executed by the scheduler.
 type Task func()
 
+// Hook represents a lifecycle callback invoked by the scheduler.
 type Hook func()
 
 var (
@@ -61,6 +62,8 @@ func try(f func()) {
 	f()
 }
 
+// Sched starts the global scheduler loop, driving both queued tasks and
+// registered timers until Close is called. Subsequent calls to Sched are no-ops.
 func Sched() {
 	if atomic.AddInt32(&started, 1) != 1 {
 		return
@@ -86,6 +89,8 @@ func Sched() {
 	}
 }
 
+// Close stops the global scheduler loop and waits for it to exit.
+// Calling Close more than once is a no-op.
 func Close() {
 	if atomic.AddInt32(&closed, 1) != 1 {
 		return
@@ -95,6 +100,8 @@ func Close() {
 	log.Println("Scheduler stopped")
 }
 
+// PushTask enqueues task to be executed sequentially on the main scheduler
+// goroutine.
 func PushTask(task Task) {
 	chTasks <- task
 }

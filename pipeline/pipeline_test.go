@@ -1,0 +1,72 @@
+// Copyright (c) nano Authors. All Rights Reserved.
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+package pipeline
+
+import (
+	"errors"
+	"reflect"
+	"testing"
+
+	"github.com/lonng/nano/session"
+)
+
+func TestPipelineOrderAndShortCircuit(t *testing.T) {
+	p := New()
+	var order []string
+
+	p.Inbound().PushBack(func(_ *session.Session, _ *Message) error {
+		order = append(order, "second")
+		return nil
+	})
+	p.Inbound().PushFront(func(_ *session.Session, _ *Message) error {
+		order = append(order, "first")
+		return nil
+	})
+	p.Inbound().PushBack(func(_ *session.Session, _ *Message) error {
+		order = append(order, "third")
+		return nil
+	})
+
+	if err := p.Inbound().Process(nil, &Message{}); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	want := []string{"first", "second", "third"}
+	if !reflect.DeepEqual(order, want) {
+		t.Fatalf("execution order = %v, want %v", order, want)
+	}
+
+	sentinel := errors.New("stop")
+	calledAfterErr := false
+	p.Outbound().PushBack(func(_ *session.Session, _ *Message) error {
+		return sentinel
+	})
+	p.Outbound().PushBack(func(_ *session.Session, _ *Message) error {
+		calledAfterErr = true
+		return nil
+	})
+
+	if err := p.Outbound().Process(nil, &Message{}); !errors.Is(err, sentinel) {
+		t.Fatalf("expected sentinel error, got %v", err)
+	}
+	if calledAfterErr {
+		t.Fatal("expected subsequent outbound handler not to be called after error")
+	}
+}

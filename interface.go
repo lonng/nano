@@ -26,6 +26,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -38,38 +39,39 @@ import (
 	"github.com/lonng/nano/scheduler"
 )
 
-var running int32
-
-// VERSION returns current nano version
-var VERSION = "0.5.0"
-
 var (
-	// app represents the current server process
-	app = &struct {
-		name    string    // current application name
-		startAt time.Time // startup time
-	}{}
+	running      int32
+	shutdownOnce sync.Once
 )
 
-// Listen listens on the TCP network address addr
-// and then calls Serve with handler to handle requests
-// on incoming connections.
+// VERSION is the current release version of Nano.
+var VERSION = "0.5.0"
+
+var app = &struct {
+	name    string
+	startAt time.Time
+}{}
+
+// Listen starts a Nano node bound to addr with the given options and blocks
+// until Shutdown is called or a termination signal (SIGINT, SIGQUIT, SIGTERM)
+// is received.
+//
+// When neither WithMaster nor WithAdvertiseAddr is provided and WithClientAddr
+// is unset, Listen runs in singleton mode and accepts client connections on addr.
 func Listen(addr string, opts ...Option) {
 	if atomic.AddInt32(&running, 1) != 1 {
-		log.Println("Nano has running")
+		log.Println("Nano is already running")
 		return
 	}
 
-	// application initialize
 	app.name = strings.TrimLeft(filepath.Base(os.Args[0]), "/")
 	app.startAt = time.Now()
 
-	// environment initialize
-	if wd, err := os.Getwd(); err != nil {
+	wd, err := os.Getwd()
+	if err != nil {
 		panic(err)
-	} else {
-		env.Wd, _ = filepath.Abs(wd)
 	}
+	env.Wd, _ = filepath.Abs(wd)
 
 	opt := cluster.Options{
 		Components: &component.Components{},
@@ -78,47 +80,45 @@ func Listen(addr string, opts ...Option) {
 		option(&opt)
 	}
 
-	// Use listen address as client address in non-cluster mode
+	// Default to singleton mode when running outside a cluster.
 	if !opt.IsMaster && opt.AdvertiseAddr == "" && opt.ClientAddr == "" {
-		log.Println("The current server running in singleton mode")
+		log.Println("Starting Nano server in singleton mode")
 		opt.ClientAddr = addr
 	}
 
-	// Set the retry interval to 3 secondes if doesn't set by user
 	if opt.RetryInterval == 0 {
-		opt.RetryInterval = time.Second * 3
+		opt.RetryInterval = 3 * time.Second
 	}
 
 	node := &cluster.Node{
 		Options:     opt,
 		ServiceAddr: addr,
 	}
-	err := node.Startup()
-	if err != nil {
+	if err := node.Startup(); err != nil {
 		log.Fatalf("Node startup failed: %v", err)
 	}
 	runtime.CurrentNode = node
 
 	if node.ClientAddr != "" {
-		log.Println(fmt.Sprintf("Startup *Nano gate server* %s, client address: %v, service address: %s",
+		log.Println(fmt.Sprintf("Started Nano gate server %s (client=%s, service=%s)",
 			app.name, node.ClientAddr, node.ServiceAddr))
 	} else {
-		log.Println(fmt.Sprintf("Startup *Nano backend server* %s, service address %s",
+		log.Println(fmt.Sprintf("Started Nano backend server %s (service=%s)",
 			app.name, node.ServiceAddr))
 	}
 
 	go scheduler.Sched()
 	sg := make(chan os.Signal, 1)
-	signal.Notify(sg, syscall.SIGINT, syscall.SIGQUIT, syscall.SIGKILL, syscall.SIGTERM)
+	signal.Notify(sg, syscall.SIGINT, syscall.SIGQUIT, syscall.SIGTERM)
 
 	select {
 	case <-env.Die:
-		log.Println("The app will shutdown in a few seconds")
+		log.Println("Nano server received shutdown request")
 	case s := <-sg:
-		log.Println("Nano server got signal", s)
+		log.Println("Nano server received signal:", s)
 	}
 
-	log.Println("Nano server is stopping...")
+	log.Println("Stopping Nano server...")
 
 	node.Shutdown()
 	runtime.CurrentNode = nil
@@ -126,7 +126,10 @@ func Listen(addr string, opts ...Option) {
 	atomic.StoreInt32(&running, 0)
 }
 
-// Shutdown send a signal to let 'nano' shutdown itself.
+// Shutdown signals a running Nano server started by Listen to stop gracefully.
+// Calling Shutdown more than once is safe and has no additional effect.
 func Shutdown() {
-	close(env.Die)
+	shutdownOnce.Do(func() {
+		close(env.Die)
+	})
 }

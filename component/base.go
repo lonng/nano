@@ -20,17 +20,20 @@
 
 package component
 
-// Base implements a default component for Component.
+// Base provides default no-op implementations of the Component lifecycle hooks.
+// Embed Base in custom service structs and override only the hooks you need.
 type Base struct{}
 
-// Init was called to initialize the component.
+// Init is called during node startup before AfterInit.
 func (c *Base) Init() {}
 
-// AfterInit was called after the component is initialized.
+// AfterInit is called during node startup after all components have run Init.
 func (c *Base) AfterInit() {}
 
-// BeforeShutdown was called before the component to shutdown.
+// BeforeShutdown is called during node shutdown in reverse registration order
+// before Shutdown.
 func (c *Base) BeforeShutdown() {}
 
-// Shutdown was called to shutdown the component.
+// Shutdown is called during node shutdown in reverse registration order after
+// all components have run BeforeShutdown.
 func (c *Base) Shutdown() {}

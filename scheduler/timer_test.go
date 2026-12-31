@@ -21,64 +21,79 @@
 package scheduler
 
 import (
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 )
 
+type alwaysTrueCondition struct{}
+
+func (alwaysTrueCondition) Check(time.Time) bool { return true }
+
 func TestNewTimer(t *testing.T) {
-	var exists = struct {
+	exists := struct {
 		timers        int
-		createdTimes  int
+		createdTimers int
 		closingTimers int
 	}{
 		timers:        len(timerManager.timers),
-		createdTimes:  len(timerManager.createdTimer),
+		createdTimers: len(timerManager.createdTimer),
 		closingTimers: len(timerManager.closingTimer),
 	}
 
 	const tc = 1000
 	var counter int64
-	for i := 0; i < tc; i++ {
-		NewTimer(1*time.Millisecond, func() {
+	timers := make([]*Timer, 0, tc)
+	for range tc {
+		timers = append(timers, NewTimer(1*time.Millisecond, func() {
 			atomic.AddInt64(&counter, 1)
-		})
+		}))
 	}
 
 	<-time.After(5 * time.Millisecond)
 	cron()
 	cron()
-	if counter != tc*2 {
-		t.Fatalf("expect: %d, got: %d", tc*2, counter)
+	if got := atomic.LoadInt64(&counter); got != tc*2 {
+		t.Fatalf("expected %d invocations, got %d", tc*2, got)
 	}
 
 	if len(timerManager.timers) != exists.timers+tc {
-		t.Fatalf("timers: %d", len(timerManager.timers))
+		t.Fatalf("expected %d active timers, got %d", exists.timers+tc, len(timerManager.timers))
 	}
 
-	if len(timerManager.createdTimer) != exists.createdTimes {
-		t.Fatalf("createdTimer: %d", len(timerManager.createdTimer))
+	if len(timerManager.createdTimer) != exists.createdTimers {
+		t.Fatalf("expected %d pending created timers, got %d", exists.createdTimers, len(timerManager.createdTimer))
 	}
 
 	if len(timerManager.closingTimer) != exists.closingTimers {
-		t.Fatalf("closingTimer: %d", len(timerManager.closingTimer))
+		t.Fatalf("expected %d pending closing timers, got %d", exists.closingTimers, len(timerManager.closingTimer))
+	}
+
+	// Clean up timers created by this test.
+	for _, tm := range timers {
+		tm.Stop()
+	}
+	cron()
+	if len(timerManager.timers) != exists.timers {
+		t.Fatalf("expected %d active timers after Stop, got %d", exists.timers, len(timerManager.timers))
 	}
 }
 
 func TestNewAfterTimer(t *testing.T) {
-	var exists = struct {
+	exists := struct {
 		timers        int
-		createdTimes  int
+		createdTimers int
 		closingTimers int
 	}{
 		timers:        len(timerManager.timers),
-		createdTimes:  len(timerManager.createdTimer),
+		createdTimers: len(timerManager.createdTimer),
 		closingTimers: len(timerManager.closingTimer),
 	}
 
 	const tc = 1000
 	var counter int64
-	for i := 0; i < tc; i++ {
+	for range tc {
 		NewAfterTimer(1*time.Millisecond, func() {
 			atomic.AddInt64(&counter, 1)
 		})
@@ -86,19 +101,49 @@ func TestNewAfterTimer(t *testing.T) {
 
 	<-time.After(5 * time.Millisecond)
 	cron()
-	if counter != tc {
-		t.Fatalf("expect: %d, got: %d", tc, counter)
+	if got := atomic.LoadInt64(&counter); got != tc {
+		t.Fatalf("expected %d invocations, got %d", tc, got)
 	}
 
 	if len(timerManager.timers) != exists.timers {
-		t.Fatalf("timers: %d", len(timerManager.timers))
+		t.Fatalf("expected %d active timers, got %d", exists.timers, len(timerManager.timers))
 	}
 
-	if len(timerManager.createdTimer) != exists.createdTimes {
-		t.Fatalf("createdTimer: %d", len(timerManager.createdTimer))
+	if len(timerManager.createdTimer) != exists.createdTimers {
+		t.Fatalf("expected %d pending created timers, got %d", exists.createdTimers, len(timerManager.createdTimer))
 	}
 
 	if len(timerManager.closingTimer) != exists.closingTimers {
-		t.Fatalf("closingTimer: %d", len(timerManager.closingTimer))
+		t.Fatalf("expected %d pending closing timers, got %d", exists.closingTimers, len(timerManager.closingTimer))
+	}
+}
+
+func TestCondTimerAndConcurrentStop(t *testing.T) {
+	var hits atomic.Int64
+	tm := NewCondTimer(alwaysTrueCondition{}, func() {
+		hits.Add(1)
+	})
+
+	cron()
+	if hits.Load() != 1 {
+		t.Fatalf("expected 1 hit, got %d", hits.Load())
+	}
+
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		tm.Stop()
+	}()
+	go func() {
+		defer wg.Done()
+		tm.Stop()
+	}()
+	wg.Wait()
+
+	before := hits.Load()
+	cron()
+	if hits.Load() != before {
+		t.Fatalf("stopped timer fired again: before=%d after=%d", before, hits.Load())
 	}
 }

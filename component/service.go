@@ -26,39 +26,38 @@ import (
 )
 
 type (
-	//Handler represents a message.Message's handler's meta information.
+	// Handler holds reflected metadata for a single message handler method.
 	Handler struct {
-		Receiver reflect.Value  // receiver of method
-		Method   reflect.Method // method stub
-		Type     reflect.Type   // arg type of method
-		IsRawArg bool           // whether the data need to unserialize
+		Receiver reflect.Value  // method receiver
+		Method   reflect.Method // reflected method descriptor
+		Type     reflect.Type   // payload argument type
+		IsRawArg bool           // true when the payload argument is []byte
 	}
 
-	// Service implements a specific service, some of it's methods will be
-	// called when the correspond events is occurred.
+	// Service represents a registered Component and its extracted message
+	// handlers.
 	Service struct {
-		Name      string              // name of service
-		Type      reflect.Type        // type of the receiver
-		Receiver  reflect.Value       // receiver of methods for the service
-		Handlers  map[string]*Handler // registered methods
-		SchedName string              // name of scheduler variable in session data
-		Options   options             // options
+		Name      string              // service name used in route prefixes
+		Type      reflect.Type        // reflected receiver type
+		Receiver  reflect.Value       // reflected receiver value
+		Handlers  map[string]*Handler // registered handler methods by name
+		SchedName string              // session key for a custom LocalScheduler
+		Options   options             // registration options
 	}
 )
 
+// NewService wraps comp into a Service and applies any provided options.
 func NewService(comp Component, opts []Option) *Service {
 	s := &Service{
 		Type:     reflect.TypeOf(comp),
 		Receiver: reflect.ValueOf(comp),
 	}
 
-	// apply options
-	for i := range opts {
-		opt := opts[i]
+	for _, opt := range opts {
 		opt(&s.Options)
 	}
-	if name := s.Options.name; name != "" {
-		s.Name = name
+	if s.Options.name != "" {
+		s.Name = s.Options.name
 	} else {
 		s.Name = reflect.Indirect(s.Receiver).Type().Name()
 	}
@@ -67,19 +66,14 @@ func NewService(comp Component, opts []Option) *Service {
 	return s
 }
 
-// suitableMethods returns suitable methods of typ
 func (s *Service) suitableHandlerMethods(typ reflect.Type) map[string]*Handler {
 	methods := make(map[string]*Handler)
-	for m := 0; m < typ.NumMethod(); m++ {
+	for m := range typ.NumMethod() {
 		method := typ.Method(m)
 		mt := method.Type
 		mn := method.Name
 		if isHandlerMethod(method) {
-			raw := false
-			if mt.In(2) == typeOfBytes {
-				raw = true
-			}
-			// rewrite handler name
+			raw := mt.In(2) == typeOfBytes
 			if s.Options.nameFunc != nil {
 				mn = s.Options.nameFunc(mn)
 			}
@@ -89,38 +83,34 @@ func (s *Service) suitableHandlerMethods(typ reflect.Type) map[string]*Handler {
 	return methods
 }
 
-// ExtractHandler extract the set of methods from the
-// receiver value which satisfy the following conditions:
-// - exported method of exported type
-// - two arguments, both of exported type
-// - the first argument is *session.Session
-// - the second argument is []byte or a pointer
+// ExtractHandler discovers and registers all exported methods on the service
+// receiver that satisfy Nano's handler signature:
+//   - exported method on an exported type
+//   - first parameter is *session.Session
+//   - second parameter is []byte or a pointer type
+//   - single return value of type error
 func (s *Service) ExtractHandler() error {
 	typeName := reflect.Indirect(s.Receiver).Type().Name()
 	if typeName == "" {
-		return errors.New("no service name for type " + s.Type.String())
+		return errors.New("component: no service name for type " + s.Type.String())
 	}
 	if !isExported(typeName) {
-		return errors.New("type " + typeName + " is not exported")
+		return errors.New("component: type " + typeName + " is not exported")
 	}
 
-	// Install the methods
 	s.Handlers = s.suitableHandlerMethods(s.Type)
 
 	if len(s.Handlers) == 0 {
-		str := ""
-		// To help the user, see if a pointer receiver would work.
-		method := s.suitableHandlerMethods(reflect.PtrTo(s.Type))
+		// Check whether a pointer receiver would satisfy handler discovery.
+		method := s.suitableHandlerMethods(reflect.PointerTo(s.Type))
 		if len(method) != 0 {
-			str = "type " + s.Name + " has no exported methods of suitable type (hint: pass a pointer to value of that type)"
-		} else {
-			str = "type " + s.Name + " has no exported methods of suitable type"
+			return errors.New("component: type " + s.Name + " has no exported handler methods (hint: pass a pointer to a value of that type)")
 		}
-		return errors.New(str)
+		return errors.New("component: type " + s.Name + " has no exported handler methods")
 	}
 
-	for i := range s.Handlers {
-		s.Handlers[i].Receiver = s.Receiver
+	for _, h := range s.Handlers {
+		h.Receiver = s.Receiver
 	}
 
 	return nil

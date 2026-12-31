@@ -22,31 +22,35 @@ package component
 
 type (
 	options struct {
-		name      string              // component name
-		nameFunc  func(string) string // rename handler name
-		schedName string              // schedName name
+		name      string
+		nameFunc  func(string) string
+		schedName string
 	}
 
-	// Option used to customize handler
+	// Option configures how a Component is registered as a Service.
 	Option func(options *options)
 )
 
-// WithName used to rename component name
+// WithName overrides the default service name derived from the component's Go
+// type name.
 func WithName(name string) Option {
 	return func(opt *options) {
 		opt.name = name
 	}
 }
 
-// WithNameFunc override handler name by specific function
-// such as: strings.ToUpper/strings.ToLower
+// WithNameFunc transforms each exported handler method name before registration
+// (for example, strings.ToLower or strings.ToUpper).
 func WithNameFunc(fn func(string) string) Option {
 	return func(opt *options) {
 		opt.nameFunc = fn
 	}
 }
 
-// WithSchedulerName set the name of the service scheduler
+// WithSchedulerName binds the service to a session-scoped scheduler key.
+// Incoming requests for this service are dispatched to the
+// scheduler.LocalScheduler stored under name in the session rather than the
+// global scheduler.
 func WithSchedulerName(name string) Option {
 	return func(opt *options) {
 		opt.schedName = name

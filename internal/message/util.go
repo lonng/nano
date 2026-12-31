@@ -22,13 +22,11 @@ package message
 
 import "github.com/lonng/nano/internal/env"
 
-func Serialize(v interface{}) ([]byte, error) {
+// Serialize returns v unchanged when it is already a []byte; otherwise it
+// marshals v using the active serializer configured in env.Serializer.
+func Serialize(v any) ([]byte, error) {
 	if data, ok := v.([]byte); ok {
 		return data, nil
 	}
-	data, err := env.Serializer.Marshal(v)
-	if err != nil {
-		return nil, err
-	}
-	return data, nil
+	return env.Serializer.Marshal(v)
 }

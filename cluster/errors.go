@@ -22,9 +22,12 @@ package cluster
 
 import "errors"
 
-// Errors that could be occurred during message handling.
+// Sentinel errors returned during cluster session and registration handling.
 var (
-	ErrSessionOnNotify    = errors.New("current session working on notify mode")
-	ErrCloseClosedSession = errors.New("close closed session")
-	ErrInvalidRegisterReq = errors.New("invalid register request")
+	// ErrSessionOnNotify is returned when Response is called for a Notify message.
+	ErrSessionOnNotify = errors.New("cluster: cannot respond to a notify message")
+	// ErrCloseClosedSession is returned when closing an already closed session agent.
+	ErrCloseClosedSession = errors.New("cluster: session is already closed")
+	// ErrInvalidRegisterReq is returned when a cluster register or unregister request is incomplete.
+	ErrInvalidRegisterReq = errors.New("cluster: invalid register request")
 )

@@ -31,7 +31,7 @@ import (
 var (
 	typeOfError   = reflect.TypeOf((*error)(nil)).Elem()
 	typeOfBytes   = reflect.TypeOf(([]byte)(nil))
-	typeOfSession = reflect.TypeOf(session.New(nil))
+	typeOfSession = reflect.TypeOf((*session.Session)(nil))
 )
 
 func isExported(name string) bool {
@@ -39,39 +39,32 @@ func isExported(name string) bool {
 	return unicode.IsUpper(w)
 }
 
-func isExportedOrBuiltinType(t reflect.Type) bool {
-	for t.Kind() == reflect.Ptr {
-		t = t.Elem()
-	}
-	// PkgPath will be non-empty even for an exported type,
-	// so we need to check the type name as well.
-	return isExported(t.Name()) || t.PkgPath() == ""
-}
-
-// isHandlerMethod decide a method is suitable handler method
+// isHandlerMethod reports whether method satisfies the Nano handler signature:
+//
+//	func (receiver) MethodName(s *session.Session, payload *T) error
+//	func (receiver) MethodName(s *session.Session, raw []byte) error
 func isHandlerMethod(method reflect.Method) bool {
 	mt := method.Type
-	// Method must be exported.
 	if method.PkgPath != "" {
 		return false
 	}
 
-	// Method needs three ins: receiver, *Session, []byte or pointer.
+	// Receiver + *session.Session + ([]byte or pointer payload).
 	if mt.NumIn() != 3 {
 		return false
 	}
 
-	// Method needs one outs: error
 	if mt.NumOut() != 1 {
 		return false
 	}
 
-	if t1 := mt.In(1); t1.Kind() != reflect.Ptr || t1 != typeOfSession {
+	if t1 := mt.In(1); t1.Kind() != reflect.Pointer || t1 != typeOfSession {
 		return false
 	}
 
-	if (mt.In(2).Kind() != reflect.Ptr && mt.In(2) != typeOfBytes) || mt.Out(0) != typeOfError {
+	if (mt.In(2).Kind() != reflect.Pointer && mt.In(2) != typeOfBytes) || mt.Out(0) != typeOfError {
 		return false
 	}
+
 	return true
 }

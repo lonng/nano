@@ -1,3 +1,23 @@
+// Copyright (c) nano Authors. All Rights Reserved.
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
 package cluster
 
 import (
@@ -10,6 +30,8 @@ import (
 	"github.com/lonng/nano/session"
 )
 
+// acceptor implements session.NetworkEntity on backend nodes, forwarding pushes,
+// responses, and close requests back to the originating gate node over gRPC.
 type acceptor struct {
 	sid        int64
 	gateClient clusterpb.MemberClient
@@ -19,9 +41,8 @@ type acceptor struct {
 	gateAddr   string
 }
 
-// Push implements the session.NetworkEntity interface
-func (a *acceptor) Push(route string, v interface{}) error {
-	// TODO: buffer
+// Push implements session.NetworkEntity.
+func (a *acceptor) Push(route string, v any) error {
 	data, err := message.Serialize(v)
 	if err != nil {
 		return err
@@ -35,9 +56,8 @@ func (a *acceptor) Push(route string, v interface{}) error {
 	return err
 }
 
-// RPC implements the session.NetworkEntity interface
-func (a *acceptor) RPC(route string, v interface{}) error {
-	// TODO: buffer
+// RPC implements session.NetworkEntity.
+func (a *acceptor) RPC(route string, v any) error {
 	data, err := message.Serialize(v)
 	if err != nil {
 		return err
@@ -51,19 +71,18 @@ func (a *acceptor) RPC(route string, v interface{}) error {
 	return nil
 }
 
-// LastMid implements the session.NetworkEntity interface
+// LastMid implements session.NetworkEntity.
 func (a *acceptor) LastMid() uint64 {
 	return a.lastMid
 }
 
-// Response implements the session.NetworkEntity interface
-func (a *acceptor) Response(v interface{}) error {
+// Response implements session.NetworkEntity.
+func (a *acceptor) Response(v any) error {
 	return a.ResponseMid(a.lastMid, v)
 }
 
-// ResponseMid implements the session.NetworkEntity interface
-func (a *acceptor) ResponseMid(mid uint64, v interface{}) error {
-	// TODO: buffer
+// ResponseMid implements session.NetworkEntity.
+func (a *acceptor) ResponseMid(mid uint64, v any) error {
 	data, err := message.Serialize(v)
 	if err != nil {
 		return err
@@ -77,9 +96,8 @@ func (a *acceptor) ResponseMid(mid uint64, v interface{}) error {
 	return err
 }
 
-// Close implements the session.NetworkEntity interface
+// Close implements session.NetworkEntity.
 func (a *acceptor) Close() error {
-	// TODO: buffer
 	request := &clusterpb.CloseSessionRequest{
 		SessionId: a.sid,
 	}
@@ -87,7 +105,7 @@ func (a *acceptor) Close() error {
 	return err
 }
 
-// RemoteAddr implements the session.NetworkEntity interface
+// RemoteAddr implements session.NetworkEntity.
 func (*acceptor) RemoteAddr() net.Addr {
 	return mock.NetAddr{}
 }

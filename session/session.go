@@ -18,10 +18,13 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+// Package session manages client session state, user ID bindings, remote
+// service routing, and session lifecycle callbacks.
 package session
 
 import (
 	"errors"
+	"maps"
 	"net"
 	"sync"
 	"sync/atomic"
@@ -30,95 +33,95 @@ import (
 	"github.com/lonng/nano/service"
 )
 
-// NetworkEntity represent low-level network instance
+// NetworkEntity abstracts the underlying client or cluster network connection
+// backing a Session.
 type NetworkEntity interface {
-	Push(route string, v interface{}) error
-	RPC(route string, v interface{}) error
+	Push(route string, v any) error
+	RPC(route string, v any) error
 	LastMid() uint64
-	Response(v interface{}) error
-	ResponseMid(mid uint64, v interface{}) error
+	Response(v any) error
+	ResponseMid(mid uint64, v any) error
 	Close() error
 	RemoteAddr() net.Addr
 }
 
-var (
-	//ErrIllegalUID represents a invalid uid
-	ErrIllegalUID = errors.New("illegal uid")
-)
+// ErrIllegalUID is returned by Session.Bind when uid is less than 1.
+var ErrIllegalUID = errors.New("session: illegal uid")
 
-// Session represents a client session which could storage temp data during low-level
-// keep connected, all data will be released when the low-level connection was broken.
-// Session instance related to the client will be passed to Handler method as the first
-// parameter.
+// Session represents a connected client session and stores per-connection
+// key-value state for the duration of the connection. A *Session is passed as
+// the first argument to every component handler.
 type Session struct {
-	sync.RWMutex                        // protect data
-	id           int64                  // session global unique id
-	uid          int64                  // binding user id
-	lastTime     int64                  // last heartbeat time
-	entity       NetworkEntity          // low-level network entity
-	data         map[string]interface{} // session data store
-	router       *Router
+	sync.RWMutex
+	id       int64
+	uid      int64
+	lastTime int64
+	entity   NetworkEntity
+	data     map[string]any
+	router   *Router
 }
 
-// New returns a new session instance
-// a NetworkEntity is a low-level network instance
+// New creates and returns a new Session backed by entity with a globally unique
+// Snowflake session ID.
 func New(entity NetworkEntity) *Session {
 	return &Session{
 		id:       service.Connections.SessionID(),
 		entity:   entity,
-		data:     make(map[string]interface{}),
+		data:     make(map[string]any),
 		lastTime: time.Now().Unix(),
 		router:   newRouter(),
 	}
 }
 
-// NetworkEntity returns the low-level network agent object
+// NetworkEntity returns the underlying NetworkEntity associated with the
+// session.
 func (s *Session) NetworkEntity() NetworkEntity {
 	return s.entity
 }
 
-// NetworkEntity returns the service router
+// Router returns the session's remote service router.
 func (s *Session) Router() *Router {
 	return s.router
 }
 
-// RPC sends message to remote server
-func (s *Session) RPC(route string, v interface{}) error {
+// RPC forwards a notify message to a remote cluster service on route.
+func (s *Session) RPC(route string, v any) error {
 	return s.entity.RPC(route, v)
 }
 
-// Push message to client
-func (s *Session) Push(route string, v interface{}) error {
+// Push sends a server-initiated message to the client on route.
+func (s *Session) Push(route string, v any) error {
 	return s.entity.Push(route, v)
 }
 
-// Response message to client
-func (s *Session) Response(v interface{}) error {
+// Response sends a response to the client's most recent request message.
+func (s *Session) Response(v any) error {
 	return s.entity.Response(v)
 }
 
-// ResponseMID responses message to client, mid is
-// request message ID
-func (s *Session) ResponseMID(mid uint64, v interface{}) error {
+// ResponseMID sends a response to the client request identified by mid.
+func (s *Session) ResponseMID(mid uint64, v any) error {
 	return s.entity.ResponseMid(mid, v)
 }
 
-// ID returns the session id
+// ID returns the unique session identifier.
 func (s *Session) ID() int64 {
 	return s.id
 }
 
-// UID returns uid that bind to current session
+// UID returns the user identifier bound to the session, or 0 if unbound.
 func (s *Session) UID() int64 {
 	return atomic.LoadInt64(&s.uid)
 }
 
-// LastMid returns the last message id
+// LastMid returns the message ID of the most recent request handled for the
+// session.
 func (s *Session) LastMid() uint64 {
 	return s.entity.LastMid()
 }
 
-// Bind bind UID to current session
+// Bind associates a positive user identifier with the session.
+// It returns ErrIllegalUID if uid < 1.
 func (s *Session) Bind(uid int64) error {
 	if uid < 1 {
 		return ErrIllegalUID
@@ -128,18 +131,21 @@ func (s *Session) Bind(uid int64) error {
 	return nil
 }
 
-// Close terminate current session, session related data will not be released,
-// all related data should be Clear explicitly in Session closed callback
+// Close closes the underlying network connection. Session key-value data is not
+// automatically cleared; clean up application state in a Lifetime.OnClosed
+// callback if needed.
 func (s *Session) Close() {
-	s.entity.Close()
+	if s.entity != nil {
+		_ = s.entity.Close()
+	}
 }
 
-// RemoteAddr returns the remote network address.
+// RemoteAddr returns the remote network address of the client connection.
 func (s *Session) RemoteAddr() net.Addr {
 	return s.entity.RemoteAddr()
 }
 
-// Remove delete data associated with the key from session storage
+// Remove deletes the value associated with key from the session store.
 func (s *Session) Remove(key string) {
 	s.Lock()
 	defer s.Unlock()
@@ -147,15 +153,15 @@ func (s *Session) Remove(key string) {
 	delete(s.data, key)
 }
 
-// Set associates value with the key in session storage
-func (s *Session) Set(key string, value interface{}) {
+// Set associates value with key in the session store.
+func (s *Session) Set(key string, value any) {
 	s.Lock()
 	defer s.Unlock()
 
 	s.data[key] = value
 }
 
-// HasKey decides whether a key has associated value
+// HasKey reports whether key exists in the session store.
 func (s *Session) HasKey(key string) bool {
 	s.RLock()
 	defer s.RUnlock()
@@ -164,256 +170,109 @@ func (s *Session) HasKey(key string) bool {
 	return has
 }
 
-// Int returns the value associated with the key as a int.
-func (s *Session) Int(key string) int {
+func getTyped[T any](s *Session, key string) T {
 	s.RLock()
 	defer s.RUnlock()
 
+	var zero T
 	v, ok := s.data[key]
 	if !ok {
-		return 0
+		return zero
 	}
-
-	value, ok := v.(int)
+	typed, ok := v.(T)
 	if !ok {
-		return 0
+		return zero
 	}
-	return value
+	return typed
 }
 
-// Int8 returns the value associated with the key as a int8.
-func (s *Session) Int8(key string) int8 {
-	s.RLock()
-	defer s.RUnlock()
+// Int returns the value associated with key as an int, or 0 if absent or of a
+// different type.
+func (s *Session) Int(key string) int { return getTyped[int](s, key) }
 
-	v, ok := s.data[key]
-	if !ok {
-		return 0
-	}
+// Int8 returns the value associated with key as an int8, or 0 if absent or of a
+// different type.
+func (s *Session) Int8(key string) int8 { return getTyped[int8](s, key) }
 
-	value, ok := v.(int8)
-	if !ok {
-		return 0
-	}
-	return value
-}
+// Int16 returns the value associated with key as an int16, or 0 if absent or of
+// a different type.
+func (s *Session) Int16(key string) int16 { return getTyped[int16](s, key) }
 
-// Int16 returns the value associated with the key as a int16.
-func (s *Session) Int16(key string) int16 {
-	s.RLock()
-	defer s.RUnlock()
+// Int32 returns the value associated with key as an int32, or 0 if absent or of
+// a different type.
+func (s *Session) Int32(key string) int32 { return getTyped[int32](s, key) }
 
-	v, ok := s.data[key]
-	if !ok {
-		return 0
-	}
+// Int64 returns the value associated with key as an int64, or 0 if absent or of
+// a different type.
+func (s *Session) Int64(key string) int64 { return getTyped[int64](s, key) }
 
-	value, ok := v.(int16)
-	if !ok {
-		return 0
-	}
-	return value
-}
+// Uint returns the value associated with key as a uint, or 0 if absent or of a
+// different type.
+func (s *Session) Uint(key string) uint { return getTyped[uint](s, key) }
 
-// Int32 returns the value associated with the key as a int32.
-func (s *Session) Int32(key string) int32 {
-	s.RLock()
-	defer s.RUnlock()
+// Uint8 returns the value associated with key as a uint8, or 0 if absent or of
+// a different type.
+func (s *Session) Uint8(key string) uint8 { return getTyped[uint8](s, key) }
 
-	v, ok := s.data[key]
-	if !ok {
-		return 0
-	}
+// Uint16 returns the value associated with key as a uint16, or 0 if absent or
+// of a different type.
+func (s *Session) Uint16(key string) uint16 { return getTyped[uint16](s, key) }
 
-	value, ok := v.(int32)
-	if !ok {
-		return 0
-	}
-	return value
-}
+// Uint32 returns the value associated with key as a uint32, or 0 if absent or
+// of a different type.
+func (s *Session) Uint32(key string) uint32 { return getTyped[uint32](s, key) }
 
-// Int64 returns the value associated with the key as a int64.
-func (s *Session) Int64(key string) int64 {
-	s.RLock()
-	defer s.RUnlock()
+// Uint64 returns the value associated with key as a uint64, or 0 if absent or
+// of a different type.
+func (s *Session) Uint64(key string) uint64 { return getTyped[uint64](s, key) }
 
-	v, ok := s.data[key]
-	if !ok {
-		return 0
-	}
+// Float32 returns the value associated with key as a float32, or 0 if absent or
+// of a different type.
+func (s *Session) Float32(key string) float32 { return getTyped[float32](s, key) }
 
-	value, ok := v.(int64)
-	if !ok {
-		return 0
-	}
-	return value
-}
+// Float64 returns the value associated with key as a float64, or 0 if absent or
+// of a different type.
+func (s *Session) Float64(key string) float64 { return getTyped[float64](s, key) }
 
-// Uint returns the value associated with the key as a uint.
-func (s *Session) Uint(key string) uint {
-	s.RLock()
-	defer s.RUnlock()
+// String returns the value associated with key as a string, or "" if absent or
+// of a different type.
+func (s *Session) String(key string) string { return getTyped[string](s, key) }
 
-	v, ok := s.data[key]
-	if !ok {
-		return 0
-	}
-
-	value, ok := v.(uint)
-	if !ok {
-		return 0
-	}
-	return value
-}
-
-// Uint8 returns the value associated with the key as a uint8.
-func (s *Session) Uint8(key string) uint8 {
-	s.RLock()
-	defer s.RUnlock()
-
-	v, ok := s.data[key]
-	if !ok {
-		return 0
-	}
-
-	value, ok := v.(uint8)
-	if !ok {
-		return 0
-	}
-	return value
-}
-
-// Uint16 returns the value associated with the key as a uint16.
-func (s *Session) Uint16(key string) uint16 {
-	s.RLock()
-	defer s.RUnlock()
-
-	v, ok := s.data[key]
-	if !ok {
-		return 0
-	}
-
-	value, ok := v.(uint16)
-	if !ok {
-		return 0
-	}
-	return value
-}
-
-// Uint32 returns the value associated with the key as a uint32.
-func (s *Session) Uint32(key string) uint32 {
-	s.RLock()
-	defer s.RUnlock()
-
-	v, ok := s.data[key]
-	if !ok {
-		return 0
-	}
-
-	value, ok := v.(uint32)
-	if !ok {
-		return 0
-	}
-	return value
-}
-
-// Uint64 returns the value associated with the key as a uint64.
-func (s *Session) Uint64(key string) uint64 {
-	s.RLock()
-	defer s.RUnlock()
-
-	v, ok := s.data[key]
-	if !ok {
-		return 0
-	}
-
-	value, ok := v.(uint64)
-	if !ok {
-		return 0
-	}
-	return value
-}
-
-// Float32 returns the value associated with the key as a float32.
-func (s *Session) Float32(key string) float32 {
-	s.RLock()
-	defer s.RUnlock()
-
-	v, ok := s.data[key]
-	if !ok {
-		return 0
-	}
-
-	value, ok := v.(float32)
-	if !ok {
-		return 0
-	}
-	return value
-}
-
-// Float64 returns the value associated with the key as a float64.
-func (s *Session) Float64(key string) float64 {
-	s.RLock()
-	defer s.RUnlock()
-
-	v, ok := s.data[key]
-	if !ok {
-		return 0
-	}
-
-	value, ok := v.(float64)
-	if !ok {
-		return 0
-	}
-	return value
-}
-
-// String returns the value associated with the key as a string.
-func (s *Session) String(key string) string {
-	s.RLock()
-	defer s.RUnlock()
-
-	v, ok := s.data[key]
-	if !ok {
-		return ""
-	}
-
-	value, ok := v.(string)
-	if !ok {
-		return ""
-	}
-	return value
-}
-
-// Value returns the value associated with the key as a interface{}.
-func (s *Session) Value(key string) interface{} {
+// Value returns the raw value associated with key, or nil if absent.
+func (s *Session) Value(key string) any {
 	s.RLock()
 	defer s.RUnlock()
 
 	return s.data[key]
 }
 
-// State returns all session state
-func (s *Session) State() map[string]interface{} {
+// State returns a shallow copy of the session's key-value store.
+func (s *Session) State() map[string]any {
 	s.RLock()
 	defer s.RUnlock()
 
-	return s.data
+	return maps.Clone(s.data)
 }
 
-// Restore session state after reconnect
-func (s *Session) Restore(data map[string]interface{}) {
+// Restore replaces the session's key-value store with a shallow copy of data,
+// typically used when restoring session state after a reconnect.
+func (s *Session) Restore(data map[string]any) {
 	s.Lock()
 	defer s.Unlock()
 
-	s.data = data
+	if data == nil {
+		s.data = make(map[string]any)
+		return
+	}
+	s.data = maps.Clone(data)
 }
 
-// Clear releases all data related to current session
+// Clear resets the bound UID to 0 and removes all entries from the session
+// store.
 func (s *Session) Clear() {
 	s.Lock()
 	defer s.Unlock()
 
-	s.uid = 0
-	s.data = map[string]interface{}{}
+	atomic.StoreInt64(&s.uid, 0)
+	s.data = make(map[string]any)
 }

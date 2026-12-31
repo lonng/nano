@@ -24,7 +24,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"math/rand"
+	"math/rand/v2"
 	"net"
 	"reflect"
 	"sort"
@@ -46,40 +46,30 @@ import (
 )
 
 var (
-	// cached serialized data
-	hrd []byte // handshake response data
-	hbd []byte // heartbeat packet data
+	hrd []byte // cached handshake response packet
+	hbd []byte // cached heartbeat packet
 )
 
 type rpcHandler func(session *session.Session, msg *message.Message, noCopy bool)
 
-// CustomerRemoteServiceRoute customer remote service route
+// CustomerRemoteServiceRoute selects which remote cluster member handles a
+// request for service on behalf of session. Returning nil drops the request.
 type CustomerRemoteServiceRoute func(service string, session *session.Session, members []*clusterpb.MemberInfo) *clusterpb.MemberInfo
 
 func cache() {
-	hrdata := map[string]interface{}{
-		"code": 200,
-		"sys": map[string]interface{}{
-			"heartbeat":  env.Heartbeat.Seconds(),
-			"servertime": time.Now().UTC().Unix(),
-		},
+	sys := map[string]any{
+		"heartbeat":  env.Heartbeat.Seconds(),
+		"servertime": time.Now().UTC().Unix(),
 	}
 	if dict, ok := message.GetDictionary(); ok {
-		hrdata = map[string]interface{}{
-			"code": 200,
-			"sys": map[string]interface{}{
-				"heartbeat":  env.Heartbeat.Seconds(),
-				"servertime": time.Now().UTC().Unix(),
-				"dict":       dict,
-			},
-		}
+		sys["dict"] = dict
 	}
-	// data, err := json.Marshal(map[string]interface{}{
-	// 	"code": 200,
-	// 	"sys": map[string]float64{
-	// 		"heartbeat": env.Heartbeat.Seconds(),
-	// 	},
-	// })
+
+	hrdata := map[string]any{
+		"code": 200,
+		"sys":  sys,
+	}
+
 	data, err := json.Marshal(hrdata)
 	if err != nil {
 		panic(err)
@@ -96,9 +86,11 @@ func cache() {
 	}
 }
 
+// LocalHandler dispatches incoming client connections and packets to local
+// component handlers or forwards them to remote cluster nodes.
 type LocalHandler struct {
-	localServices map[string]*component.Service // all registered service
-	localHandlers map[string]*component.Handler // all handler method
+	localServices map[string]*component.Service
+	localHandlers map[string]*component.Handler
 
 	mu             sync.RWMutex
 	remoteServices map[string][]*clusterpb.MemberInfo
@@ -107,34 +99,33 @@ type LocalHandler struct {
 	currentNode *Node
 }
 
-func NewHandler(currentNode *Node, pipeline pipeline.Pipeline) *LocalHandler {
-	h := &LocalHandler{
+// NewHandler creates a LocalHandler bound to currentNode and an optional
+// message interceptor pipeline.
+func NewHandler(currentNode *Node, p pipeline.Pipeline) *LocalHandler {
+	return &LocalHandler{
 		localServices:  make(map[string]*component.Service),
 		localHandlers:  make(map[string]*component.Handler),
-		remoteServices: map[string][]*clusterpb.MemberInfo{},
-		pipeline:       pipeline,
+		remoteServices: make(map[string][]*clusterpb.MemberInfo),
+		pipeline:       p,
 		currentNode:    currentNode,
 	}
-
-	return h
 }
 
 func (h *LocalHandler) register(comp component.Component, opts []component.Option) error {
 	s := component.NewService(comp, opts)
 
 	if _, ok := h.localServices[s.Name]; ok {
-		return fmt.Errorf("handler: service already defined: %s", s.Name)
+		return fmt.Errorf("cluster: service already defined: %s", s.Name)
 	}
 
 	if err := s.ExtractHandler(); err != nil {
 		return err
 	}
 
-	// register all localHandlers
 	h.localServices[s.Name] = s
 	for name, handler := range s.Handlers {
 		n := fmt.Sprintf("%s.%s", s.Name, name)
-		log.Println("Register local handler", n)
+		log.Println("Register local handler:", n)
 		h.localHandlers[n] = handler
 	}
 	return nil
@@ -151,7 +142,7 @@ func (h *LocalHandler) addRemoteService(member *clusterpb.MemberInfo) {
 	defer h.mu.Unlock()
 
 	for _, s := range member.Services {
-		log.Println("Register remote service", s)
+		log.Println("Register remote service:", s)
 		h.remoteServices[s] = append(h.remoteServices[s], member)
 	}
 }
@@ -161,25 +152,24 @@ func (h *LocalHandler) delMember(addr string) {
 	defer h.mu.Unlock()
 
 	for name, members := range h.remoteServices {
-		for i, maddr := range members {
-			if addr == maddr.ServiceAddr {
-				if i >= len(members)-1 {
-					members = members[:i]
-				} else {
-					members = append(members[:i], members[i+1:]...)
-				}
+		filtered := members[:0]
+		for _, m := range members {
+			if m.ServiceAddr != addr {
+				filtered = append(filtered, m)
 			}
 		}
-		if len(members) == 0 {
+		if len(filtered) == 0 {
 			delete(h.remoteServices, name)
 		} else {
-			h.remoteServices[name] = members
+			h.remoteServices[name] = filtered
 		}
 	}
 }
 
+// LocalService returns the sorted names of all services registered locally on
+// this node.
 func (h *LocalHandler) LocalService() []string {
-	var result []string
+	result := make([]string, 0, len(h.localServices))
 	for service := range h.localServices {
 		result = append(result, service)
 	}
@@ -187,11 +177,13 @@ func (h *LocalHandler) LocalService() []string {
 	return result
 }
 
+// RemoteService returns the sorted names of all services hosted by remote
+// cluster peers.
 func (h *LocalHandler) RemoteService() []string {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 
-	var result []string
+	result := make([]string, 0, len(h.remoteServices))
 	for service := range h.remoteServices {
 		result = append(result, service)
 	}
@@ -200,127 +192,118 @@ func (h *LocalHandler) RemoteService() []string {
 }
 
 func (h *LocalHandler) handle(conn net.Conn) {
-	// create a client agent and startup write gorontine
-	agent := newAgent(conn, h.pipeline, h.remoteProcess)
-	h.currentNode.storeSession(agent.session)
+	a := newAgent(conn, h.pipeline, h.remoteProcess)
+	h.currentNode.storeSession(a.session)
 
-	// startup write goroutine
-	go agent.write()
+	go a.write()
 
 	if env.Debug {
-		log.Println(fmt.Sprintf("New session established: %s", agent.String()))
+		log.Println(fmt.Sprintf("New session established: %s", a.String()))
 	}
 
-	// guarantee agent related resource be destroyed
 	defer func() {
 		if h.currentNode != nil && h.currentNode.cluster != nil {
 			request := &clusterpb.SessionClosedRequest{
-				SessionId: agent.session.ID(),
+				SessionId: a.session.ID(),
 			}
 
 			members := h.currentNode.cluster.remoteAddrs()
 			for _, remote := range members {
-				log.Println("Notify remote server", remote)
+				log.Println("Notify remote server:", remote)
 				pool, err := h.currentNode.rpcClient.getConnPool(remote)
 				if err != nil {
-					log.Println("Cannot retrieve connection pool for address", remote, err)
+					log.Println("Cannot retrieve connection pool for address:", remote, err)
 					continue
 				}
 				client := clusterpb.NewMemberClient(pool.Get())
-				_, err = client.SessionClosed(context.Background(), request)
-				if err != nil {
-					log.Println("Cannot closed session in remote address", remote, err)
+				if _, err = client.SessionClosed(context.Background(), request); err != nil {
+					log.Println("Failed to close session on remote server:", remote, err)
 					continue
 				}
 				if env.Debug {
-					log.Println("Notify remote server success", remote)
+					log.Println("Notified remote server:", remote)
 				}
 			}
 		}
 
 		if h.currentNode != nil {
-			h.currentNode.deleteSession(agent.session.ID())
+			h.currentNode.deleteSession(a.session.ID())
 		}
 
-		agent.Close()
+		_ = a.Close()
 		if env.Debug {
-			log.Println(fmt.Sprintf("Session read goroutine exit, SessionID=%d, UID=%d", agent.session.ID(), agent.session.UID()))
+			log.Println(fmt.Sprintf("Session read goroutine exited, SessionID=%d, UID=%d", a.session.ID(), a.session.UID()))
 		}
 	}()
 
-	// read loop
 	buf := make([]byte, 2048)
 	for {
 		n, err := conn.Read(buf)
 		if err != nil {
-			log.Println(fmt.Sprintf("Read message error: %s, session will be closed immediately", err.Error()))
+			log.Println(fmt.Sprintf("Read message error: %s; closing session", err.Error()))
 			return
 		}
 
-		// TODO(warning): decoder use slice for performance, packet data should be copy before next Decode
-		packets, err := agent.decoder.Decode(buf[:n])
+		packets, err := a.decoder.Decode(buf[:n])
 		if err != nil {
 			log.Println(err.Error())
-
-			// process packets decoded
 			for _, p := range packets {
-				if err := h.processPacket(agent, p); err != nil {
-					log.Println(err.Error())
+				if pErr := h.processPacket(a, p); pErr != nil {
+					log.Println(pErr.Error())
 					return
 				}
 			}
 			return
 		}
 
-		// process all packets
 		for _, p := range packets {
-			if err := h.processPacket(agent, p); err != nil {
-				log.Println(err.Error())
+			if pErr := h.processPacket(a, p); pErr != nil {
+				log.Println(pErr.Error())
 				return
 			}
 		}
 	}
 }
 
-func (h *LocalHandler) processPacket(agent *agent, p *packet.Packet) error {
+func (h *LocalHandler) processPacket(a *agent, p *packet.Packet) error {
 	switch p.Type {
 	case packet.Handshake:
-		if err := env.HandshakeValidator(agent.session, p.Data); err != nil {
+		if err := env.HandshakeValidator(a.session, p.Data); err != nil {
 			return err
 		}
 
-		if _, err := agent.conn.Write(hrd); err != nil {
+		if _, err := a.conn.Write(hrd); err != nil {
 			return err
 		}
 
-		agent.setStatus(statusHandshake)
+		a.setStatus(statusHandshake)
 		if env.Debug {
-			log.Println(fmt.Sprintf("Session handshake Id=%d, Remote=%s", agent.session.ID(), agent.conn.RemoteAddr()))
+			log.Println(fmt.Sprintf("Session handshake, ID=%d, Remote=%s", a.session.ID(), a.conn.RemoteAddr()))
 		}
 
 	case packet.HandshakeAck:
-		agent.setStatus(statusWorking)
+		a.setStatus(statusWorking)
 		if env.Debug {
-			log.Println(fmt.Sprintf("Receive handshake ACK Id=%d, Remote=%s", agent.session.ID(), agent.conn.RemoteAddr()))
+			log.Println(fmt.Sprintf("Received handshake ACK, ID=%d, Remote=%s", a.session.ID(), a.conn.RemoteAddr()))
 		}
 
 	case packet.Data:
-		if agent.status() < statusWorking {
-			return fmt.Errorf("receive data on socket which not yet ACK, session will be closed immediately, remote=%s",
-				agent.conn.RemoteAddr().String())
+		if a.status() < statusWorking {
+			return fmt.Errorf("cluster: received data before handshake ACK, closing session (remote=%s)",
+				a.conn.RemoteAddr().String())
 		}
 
 		msg, err := message.Decode(p.Data)
 		if err != nil {
 			return err
 		}
-		h.processMessage(agent, msg)
+		h.processMessage(a, msg)
 
 	case packet.Heartbeat:
-		// expected
+		// Heartbeat updates lastAt below.
 	}
 
-	agent.lastAt = time.Now().Unix()
+	a.setLastAt(time.Now().Unix())
 	return nil
 }
 
@@ -330,7 +313,7 @@ func (h *LocalHandler) findMembers(service string) []*clusterpb.MemberInfo {
 	return h.remoteServices[service]
 }
 
-func (h *LocalHandler) remoteProcess(session *session.Session, msg *message.Message, noCopy bool) {
+func (h *LocalHandler) remoteProcess(s *session.Session, msg *message.Message, noCopy bool) {
 	index := strings.LastIndex(msg.Route, ".")
 	if index < 0 {
 		log.Println(fmt.Sprintf("nano/handler: invalid route %s", msg.Route))
@@ -340,53 +323,45 @@ func (h *LocalHandler) remoteProcess(session *session.Session, msg *message.Mess
 	service := msg.Route[:index]
 	members := h.findMembers(service)
 	if len(members) == 0 {
-		log.Println(fmt.Sprintf("nano/handler: %s not found(forgot registered?)", msg.Route))
+		log.Println(fmt.Sprintf("nano/handler: service for route %s not found (did you register it?)", msg.Route))
 		return
 	}
 
-	// Select a remote service address
-	// 1. if exist customer remote service route ,use it, otherwise use default strategy
-	// 2. Use the service address directly if the router contains binding item
-	// 3. Select a remote service address randomly and bind to router
+	// Select a target member: reuse any sticky binding in the session router,
+	// otherwise invoke the custom router if configured or pick one at random.
 	var remoteAddr string
-	if h.currentNode.Options.RemoteServiceRoute != nil {
-		if addr, found := session.Router().Find(service); found {
-			remoteAddr = addr
-		} else {
-			member := h.currentNode.Options.RemoteServiceRoute(service, session, members)
-			if member == nil {
-				log.Println(fmt.Sprintf("customize remoteServiceRoute handler: %s is not found", msg.Route))
-				return
-			}
-			remoteAddr = member.ServiceAddr
-			session.Router().Bind(service, remoteAddr)
+	if addr, found := s.Router().Find(service); found {
+		remoteAddr = addr
+	} else if h.currentNode.RemoteServiceRoute != nil {
+		member := h.currentNode.RemoteServiceRoute(service, s, members)
+		if member == nil {
+			log.Println(fmt.Sprintf("nano/handler: custom remote service route returned nil for %s", msg.Route))
+			return
 		}
+		remoteAddr = member.ServiceAddr
+		s.Router().Bind(service, remoteAddr)
 	} else {
-		if addr, found := session.Router().Find(service); found {
-			remoteAddr = addr
-		} else {
-			remoteAddr = members[rand.Intn(len(members))].ServiceAddr
-			session.Router().Bind(service, remoteAddr)
-		}
+		remoteAddr = members[rand.IntN(len(members))].ServiceAddr
+		s.Router().Bind(service, remoteAddr)
 	}
+
 	pool, err := h.currentNode.rpcClient.getConnPool(remoteAddr)
 	if err != nil {
 		log.Println(err)
 		return
 	}
-	var data = msg.Data
+
+	data := msg.Data
 	if !noCopy && len(msg.Data) > 0 {
 		data = make([]byte, len(msg.Data))
 		copy(data, msg.Data)
 	}
 
-	// Retrieve gate address and session id
 	gateAddr := h.currentNode.ServiceAddr
-	sessionId := session.ID()
-	switch v := session.NetworkEntity().(type) {
-	case *acceptor:
+	sessionID := s.ID()
+	if v, ok := s.NetworkEntity().(*acceptor); ok {
 		gateAddr = v.gateAddr
-		sessionId = v.sid
+		sessionID = v.sid
 	}
 
 	client := clusterpb.NewMemberClient(pool.Get())
@@ -394,7 +369,7 @@ func (h *LocalHandler) remoteProcess(session *session.Session, msg *message.Mess
 	case message.Request:
 		request := &clusterpb.RequestMessage{
 			GateAddr:  gateAddr,
-			SessionId: sessionId,
+			SessionId: sessionID,
 			Id:        msg.ID,
 			Route:     msg.Route,
 			Data:      data,
@@ -403,18 +378,18 @@ func (h *LocalHandler) remoteProcess(session *session.Session, msg *message.Mess
 	case message.Notify:
 		request := &clusterpb.NotifyMessage{
 			GateAddr:  gateAddr,
-			SessionId: sessionId,
+			SessionId: sessionID,
 			Route:     msg.Route,
 			Data:      data,
 		}
 		_, err = client.HandleNotify(context.Background(), request)
 	}
 	if err != nil {
-		log.Println(fmt.Sprintf("Process remote message (%d:%s) error: %+v", msg.ID, msg.Route, err))
+		log.Println(fmt.Sprintf("Process remote message (%d:%s) failed: %+v", msg.ID, msg.Route, err))
 	}
 }
 
-func (h *LocalHandler) processMessage(agent *agent, msg *message.Message) {
+func (h *LocalHandler) processMessage(a *agent, msg *message.Message) {
 	var lastMid uint64
 	switch msg.Type {
 	case message.Request:
@@ -422,15 +397,15 @@ func (h *LocalHandler) processMessage(agent *agent, msg *message.Message) {
 	case message.Notify:
 		lastMid = 0
 	default:
-		log.Println("Invalid message type: " + msg.Type.String())
+		log.Println("Invalid message type:", msg.Type.String())
 		return
 	}
 
 	handler, found := h.localHandlers[msg.Route]
 	if !found {
-		h.remoteProcess(agent.session, msg, false)
+		h.remoteProcess(a.session, msg, false)
 	} else {
-		h.localProcess(handler, lastMid, agent.session, msg)
+		h.localProcess(handler, lastMid, a.session, msg)
 	}
 }
 
@@ -443,35 +418,33 @@ func (h *LocalHandler) handleWS(conn *websocket.Conn) {
 	go h.handle(c)
 }
 
-func (h *LocalHandler) localProcess(handler *component.Handler, lastMid uint64, session *session.Session, msg *message.Message) {
+func (h *LocalHandler) localProcess(handler *component.Handler, lastMid uint64, s *session.Session, msg *message.Message) {
 	if pipe := h.pipeline; pipe != nil {
-		err := pipe.Inbound().Process(session, msg)
-		if err != nil {
-			log.Println("Pipeline process failed: " + err.Error())
+		if err := pipe.Inbound().Process(s, msg); err != nil {
+			log.Println("Inbound pipeline failed:", err.Error())
 			return
 		}
 	}
 
-	var payload = msg.Data
-	var data interface{}
+	payload := msg.Data
+	var data any
 	if handler.IsRawArg {
 		data = payload
 	} else {
 		data = reflect.New(handler.Type.Elem()).Interface()
-		err := env.Serializer.Unmarshal(payload, data)
-		if err != nil {
-			log.Println(fmt.Sprintf("Deserialize to %T failed: %+v (%v)", data, err, payload))
+		if err := env.Serializer.Unmarshal(payload, data); err != nil {
+			log.Println(fmt.Sprintf("Failed to deserialize into %T: %+v (%v)", data, err, payload))
 			return
 		}
 	}
 
 	if env.Debug {
-		log.Println(fmt.Sprintf("UID=%d, Message={%s}, Data=%+v", session.UID(), msg.String(), data))
+		log.Println(fmt.Sprintf("UID=%d, Message={%s}, Data=%+v", s.UID(), msg.String(), data))
 	}
 
-	args := []reflect.Value{handler.Receiver, reflect.ValueOf(session), reflect.ValueOf(data)}
+	args := []reflect.Value{handler.Receiver, reflect.ValueOf(s), reflect.ValueOf(data)}
 	task := func() {
-		switch v := session.NetworkEntity().(type) {
+		switch v := s.NetworkEntity().(type) {
 		case *agent:
 			v.lastMid = lastMid
 		case *acceptor:
@@ -481,7 +454,7 @@ func (h *LocalHandler) localProcess(handler *component.Handler, lastMid uint64, 
 		result := handler.Method.Func.Call(args)
 		if len(result) > 0 {
 			if err := result[0].Interface(); err != nil {
-				log.Println(fmt.Sprintf("Service %s error: %+v", msg.Route, err))
+				log.Println(fmt.Sprintf("Service %s returned error: %+v", msg.Route, err))
 			}
 		}
 	}
@@ -492,19 +465,19 @@ func (h *LocalHandler) localProcess(handler *component.Handler, lastMid uint64, 
 		return
 	}
 
-	// A message can be dispatch to global thread or a user customized thread
+	// Dispatch either to a component-configured LocalScheduler stored in the
+	// session or to the global scheduler.
 	service := msg.Route[:index]
-	if s, found := h.localServices[service]; found && s.SchedName != "" {
-		sched := session.Value(s.SchedName)
+	if svc, found := h.localServices[service]; found && svc.SchedName != "" {
+		sched := s.Value(svc.SchedName)
 		if sched == nil {
-			log.Println(fmt.Sprintf("nanl/handler: cannot found `schedular.LocalScheduler` by %s", s.SchedName))
+			log.Println(fmt.Sprintf("nano/handler: scheduler.LocalScheduler not found for key %s", svc.SchedName))
 			return
 		}
 
 		local, ok := sched.(scheduler.LocalScheduler)
 		if !ok {
-			log.Println(fmt.Sprintf("nanl/handler: Type %T does not implement the `schedular.LocalScheduler` interface",
-				sched))
+			log.Println(fmt.Sprintf("nano/handler: type %T does not implement scheduler.LocalScheduler", sched))
 			return
 		}
 		local.Schedule(task)

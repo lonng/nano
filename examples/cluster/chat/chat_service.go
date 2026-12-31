@@ -8,9 +8,9 @@ import (
 	"github.com/lonng/nano/component"
 	"github.com/lonng/nano/examples/cluster/protocol"
 	"github.com/lonng/nano/session"
-	"github.com/pingcap/errors"
 )
 
+// RoomService broadcasts chat messages across connected sessions.
 type RoomService struct {
 	component.Base
 	group *nano.Group
@@ -22,39 +22,39 @@ func newRoomService() *RoomService {
 	}
 }
 
+// JoinRoom binds the user's master UID and adds the session to the room group.
 func (rs *RoomService) JoinRoom(s *session.Session, msg *protocol.JoinRoomRequest) error {
 	if err := s.Bind(msg.MasterUid); err != nil {
-		return errors.Trace(err)
+		return err
 	}
 
 	broadcast := &protocol.NewUserBroadcast{
-		Content: fmt.Sprintf("User user join: %v", msg.Nickname),
+		Content: fmt.Sprintf("User joined: %v", msg.Nickname),
 	}
 	if err := rs.group.Broadcast("onNewUser", broadcast); err != nil {
-		return errors.Trace(err)
+		return err
 	}
 	return rs.group.Add(s)
 }
 
+// SyncMessage represents a chat message broadcast to room members.
 type SyncMessage struct {
 	Name    string `json:"name"`
 	Content string `json:"content"`
 }
 
+// SyncMessage updates user statistics on the master node and broadcasts the message.
 func (rs *RoomService) SyncMessage(s *session.Session, msg *SyncMessage) error {
-	// Send an RPC to master server to stats
 	if err := s.RPC("TopicService.Stats", &protocol.MasterStats{Uid: s.UID()}); err != nil {
-		return errors.Trace(err)
+		return err
 	}
-
-	// Sync message to all members in this room
 	return rs.group.Broadcast("onMessage", msg)
 }
 
 func (rs *RoomService) userDisconnected(s *session.Session) {
 	if err := rs.group.Leave(s); err != nil {
-		log.Println("Remove user from group failed", s.UID(), err)
+		log.Println("Failed to remove user from group:", s.UID(), err)
 		return
 	}
-	log.Println("User session disconnected", s.UID())
+	log.Println("User session disconnected:", s.UID())
 }

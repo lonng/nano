@@ -1,15 +1,18 @@
 package gate
 
 import (
+	"errors"
+
 	"github.com/lonng/nano/component"
 	"github.com/lonng/nano/examples/cluster/protocol"
 	"github.com/lonng/nano/session"
-	"github.com/pingcap/errors"
 )
 
+// BindService handles client login on the gate node and forwards registration
+// to the master node.
 type BindService struct {
 	component.Base
-	nextGateUid int64
+	nextGateUID int64
 }
 
 func newBindService() *BindService {
@@ -17,27 +20,32 @@ func newBindService() *BindService {
 }
 
 type (
+	// LoginRequest is sent by clients to authenticate with a nickname.
 	LoginRequest struct {
 		Nickname string `json:"nickname"`
 	}
+
+	// LoginResponse acknowledges client login.
 	LoginResponse struct {
 		Code int `json:"code"`
 	}
 )
 
+// Login assigns a gate-local UID and registers the user with TopicService.
 func (bs *BindService) Login(s *session.Session, msg *LoginRequest) error {
-	bs.nextGateUid++
-	uid := bs.nextGateUid
+	bs.nextGateUID++
+	uid := bs.nextGateUID
 	request := &protocol.NewUserRequest{
 		Nickname: msg.Nickname,
 		GateUid:  uid,
 	}
 	if err := s.RPC("TopicService.NewUser", request); err != nil {
-		return errors.Trace(err)
+		return err
 	}
 	return s.Response(&LoginResponse{})
 }
 
-func (bs *BindService) BindChatServer(s *session.Session, msg []byte) error {
-	return errors.Errorf("not implement")
+// BindChatServer is a placeholder handler demonstrating an unimplemented RPC.
+func (bs *BindService) BindChatServer(_ *session.Session, _ []byte) error {
+	return errors.New("not implemented")
 }

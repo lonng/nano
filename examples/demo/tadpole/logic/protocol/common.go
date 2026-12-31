@@ -1,7 +1,7 @@
 package protocol
 
-// None represents a message with nothing
+// None represents an empty message payload.
 type None struct{}
 
-// EmptyMessage was a shared empty message
+// EmptyMessage is a shared zero-value empty message.
 var EmptyMessage = None{}

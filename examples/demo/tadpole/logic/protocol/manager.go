@@ -1,13 +1,13 @@
 package protocol
 
-// JoyLoginRequest represent a login request
+// JoyLoginRequest represents a guest login request.
 type JoyLoginRequest struct {
 	Username  string `json:"username"`
 	Cipher    string `json:"cipher"`
 	Timestamp int    `json:"timestamp"`
 }
 
-// LoginResponse represent a login response
+// LoginResponse represents a guest login response.
 type LoginResponse struct {
 	Status int    `json:"status"`
 	ID     int64  `json:"id"`

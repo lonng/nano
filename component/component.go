@@ -20,7 +20,9 @@
 
 package component
 
-// Component is the interface that represent a component.
+// Component defines the lifecycle hooks implemented by every Nano service
+// component. Embed Base to inherit no-op implementations for hooks you do not
+// need.
 type Component interface {
 	Init()
 	AfterInit()

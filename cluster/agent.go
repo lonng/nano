@@ -38,46 +38,41 @@ import (
 	"github.com/lonng/nano/session"
 )
 
-const (
-	agentWriteBacklog = 16
-)
+const agentWriteBacklog = 16
 
 var (
-	// ErrBrokenPipe represents the low-level connection has broken.
-	ErrBrokenPipe = errors.New("broken low-level pipe")
-	// ErrBufferExceed indicates that the current session buffer is full and
-	// can not receive more data.
-	ErrBufferExceed = errors.New("session send buffer exceed")
+	// ErrBrokenPipe is returned when writing to a closed connection or agent.
+	ErrBrokenPipe = errors.New("cluster: broken low-level pipe")
+	// ErrBufferExceed is returned when an agent's outbound send queue is full.
+	ErrBufferExceed = errors.New("cluster: session send buffer exceeded")
 )
 
 type (
-	// Agent corresponding a user, used for store raw conn information
+	// agent implements session.NetworkEntity for a directly connected client.
 	agent struct {
-		// regular agent member
-		session  *session.Session    // session
-		conn     net.Conn            // low-level conn fd
-		lastMid  uint64              // last message id
-		state    int32               // current agent state
-		chDie    chan struct{}       // wait for close
-		chSend   chan pendingMessage // push message queue
-		lastAt   int64               // last heartbeat unix time stamp
-		decoder  *codec.Decoder      // binary decoder
+		session  *session.Session
+		conn     net.Conn
+		lastMid  uint64
+		state    int32
+		chDie    chan struct{}
+		chSend   chan pendingMessage
+		lastAt   int64
+		decoder  *codec.Decoder
 		pipeline pipeline.Pipeline
 
 		rpcHandler rpcHandler
-		srv        reflect.Value // cached session reflect.Value
+		srv        reflect.Value
 	}
 
 	pendingMessage struct {
-		typ     message.Type // message type
-		route   string       // message route(push)
-		mid     uint64       // response message id(response)
-		payload interface{}  // payload
+		typ     message.Type
+		route   string
+		mid     uint64
+		payload any
 	}
 )
 
-// Create new agent instance
-func newAgent(conn net.Conn, pipeline pipeline.Pipeline, rpcHandler rpcHandler) *agent {
+func newAgent(conn net.Conn, p pipeline.Pipeline, rpcHandler rpcHandler) *agent {
 	a := &agent{
 		conn:       conn,
 		state:      statusStart,
@@ -85,11 +80,10 @@ func newAgent(conn net.Conn, pipeline pipeline.Pipeline, rpcHandler rpcHandler) 
 		lastAt:     time.Now().Unix(),
 		chSend:     make(chan pendingMessage, agentWriteBacklog),
 		decoder:    codec.NewDecoder(),
-		pipeline:   pipeline,
+		pipeline:   p,
 		rpcHandler: rpcHandler,
 	}
 
-	// binding session
 	s := session.New(a)
 	a.session = s
 	a.srv = reflect.ValueOf(s)
@@ -104,16 +98,16 @@ func (a *agent) send(m pendingMessage) (err error) {
 		}
 	}()
 	a.chSend <- m
-	return
+	return nil
 }
 
-// LastMid implements the session.NetworkEntity interface
+// LastMid implements session.NetworkEntity.
 func (a *agent) LastMid() uint64 {
 	return a.lastMid
 }
 
-// Push, implementation for session.NetworkEntity interface
-func (a *agent) Push(route string, v interface{}) error {
+// Push implements session.NetworkEntity.
+func (a *agent) Push(route string, v any) error {
 	if a.status() == statusClosed {
 		return ErrBrokenPipe
 	}
@@ -136,13 +130,12 @@ func (a *agent) Push(route string, v interface{}) error {
 	return a.send(pendingMessage{typ: message.Push, route: route, payload: v})
 }
 
-// RPC, implementation for session.NetworkEntity interface
-func (a *agent) RPC(route string, v interface{}) error {
+// RPC implements session.NetworkEntity.
+func (a *agent) RPC(route string, v any) error {
 	if a.status() == statusClosed {
 		return ErrBrokenPipe
 	}
 
-	// TODO: buffer
 	data, err := message.Serialize(v)
 	if err != nil {
 		return err
@@ -156,20 +149,18 @@ func (a *agent) RPC(route string, v interface{}) error {
 	return nil
 }
 
-// Response, implementation for session.NetworkEntity interface
-// Response message to session
-func (a *agent) Response(v interface{}) error {
+// Response implements session.NetworkEntity.
+func (a *agent) Response(v any) error {
 	return a.ResponseMid(a.lastMid, v)
 }
 
-// ResponseMid, implementation for session.NetworkEntity interface
-// Response message to session
-func (a *agent) ResponseMid(mid uint64, v interface{}) error {
+// ResponseMid implements session.NetworkEntity.
+func (a *agent) ResponseMid(mid uint64, v any) error {
 	if a.status() == statusClosed {
 		return ErrBrokenPipe
 	}
 
-	if mid <= 0 {
+	if mid == 0 {
 		return ErrSessionOnNotify
 	}
 
@@ -191,24 +182,20 @@ func (a *agent) ResponseMid(mid uint64, v interface{}) error {
 	return a.send(pendingMessage{typ: message.Response, mid: mid, payload: v})
 }
 
-// Close, implementation for session.NetworkEntity interface
-// Close closes the agent, clean inner state and close low-level connection.
-// Any blocked Read or Write operations will be unblocked and return errors.
+// Close implements session.NetworkEntity. It marks the agent closed, schedules
+// session lifetime close callbacks, and closes the underlying connection.
 func (a *agent) Close() error {
-	if a.status() == statusClosed {
+	if atomic.SwapInt32(&a.state, statusClosed) == statusClosed {
 		return ErrCloseClosedSession
 	}
-	a.setStatus(statusClosed)
 
 	if env.Debug {
 		log.Println(fmt.Sprintf("Session closed, ID=%d, UID=%d, IP=%s",
 			a.session.ID(), a.session.UID(), a.conn.RemoteAddr()))
 	}
 
-	// prevent closing closed channel
 	select {
 	case <-a.chDie:
-		// expect
 	default:
 		close(a.chDie)
 		scheduler.PushTask(func() { session.Lifetime.Close(a.session) })
@@ -217,13 +204,12 @@ func (a *agent) Close() error {
 	return a.conn.Close()
 }
 
-// RemoteAddr, implementation for session.NetworkEntity interface
-// returns the remote network address.
+// RemoteAddr implements session.NetworkEntity.
 func (a *agent) RemoteAddr() net.Addr {
 	return a.conn.RemoteAddr()
 }
 
-// String, implementation for Stringer interface
+// String implements fmt.Stringer.
 func (a *agent) String() string {
 	return fmt.Sprintf("Remote=%s, LastTime=%d", a.conn.RemoteAddr().String(), atomic.LoadInt64(&a.lastAt))
 }
@@ -236,17 +222,20 @@ func (a *agent) setStatus(state int32) {
 	atomic.StoreInt32(&a.state, state)
 }
 
+func (a *agent) setLastAt(ts int64) {
+	atomic.StoreInt64(&a.lastAt, ts)
+}
+
 func (a *agent) write() {
 	ticker := time.NewTicker(env.Heartbeat)
 	chWrite := make(chan []byte, agentWriteBacklog)
-	// clean func
 	defer func() {
 		ticker.Stop()
 		close(a.chSend)
 		close(chWrite)
-		a.Close()
+		_ = a.Close()
 		if env.Debug {
-			log.Println(fmt.Sprintf("Session write goroutine exit, SessionID=%d, UID=%d", a.session.ID(), a.session.UID()))
+			log.Println(fmt.Sprintf("Session write goroutine exited, SessionID=%d, UID=%d", a.session.ID(), a.session.UID()))
 		}
 	}()
 
@@ -255,13 +244,12 @@ func (a *agent) write() {
 		case <-ticker.C:
 			deadline := time.Now().Add(-2 * env.Heartbeat).Unix()
 			if atomic.LoadInt64(&a.lastAt) < deadline {
-				log.Println(fmt.Sprintf("Session heartbeat timeout, LastTime=%d, Deadline=%d", atomic.LoadInt64(&a.lastAt), deadline))
+				log.Println(fmt.Sprintf("Session heartbeat timed out, LastTime=%d, Deadline=%d", atomic.LoadInt64(&a.lastAt), deadline))
 				return
 			}
 			chWrite <- hbd
 
 		case data := <-chWrite:
-			// close agent while low-level conn broken
 			if _, err := a.conn.Write(data); err != nil {
 				log.Println(err.Error())
 				return
@@ -272,16 +260,13 @@ func (a *agent) write() {
 			if err != nil {
 				switch data.typ {
 				case message.Push:
-					log.Println(fmt.Sprintf("Push: %s error: %s", data.route, err.Error()))
+					log.Println(fmt.Sprintf("Push %s failed: %s", data.route, err.Error()))
 				case message.Response:
-					log.Println(fmt.Sprintf("Response message(id: %d) error: %s", data.mid, err.Error()))
-				default:
-					// expect
+					log.Println(fmt.Sprintf("Response message (id=%d) failed: %s", data.mid, err.Error()))
 				}
 				break
 			}
 
-			// construct message and encode
 			m := &message.Message{
 				Type:  data.typ,
 				Data:  payload,
@@ -289,9 +274,8 @@ func (a *agent) write() {
 				ID:    data.mid,
 			}
 			if pipe := a.pipeline; pipe != nil {
-				err := pipe.Outbound().Process(a.session, m)
-				if err != nil {
-					log.Println("broken pipeline", err.Error())
+				if err := pipe.Outbound().Process(a.session, m); err != nil {
+					log.Println("Outbound pipeline error:", err.Error())
 					break
 				}
 			}
@@ -302,7 +286,6 @@ func (a *agent) write() {
 				break
 			}
 
-			// packet encode
 			p, err := codec.Encode(packet.Data, em)
 			if err != nil {
 				log.Println(err)
@@ -310,10 +293,10 @@ func (a *agent) write() {
 			}
 			chWrite <- p
 
-		case <-a.chDie: // agent closed signal
+		case <-a.chDie:
 			return
 
-		case <-env.Die: // application quit
+		case <-env.Die:
 			return
 		}
 	}

@@ -22,75 +22,67 @@ package scheduler
 
 import (
 	"fmt"
-	"log"
 	"math"
 	"runtime/debug"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/lonng/nano/internal/log"
 )
 
-const (
-	infinite = -1
-)
+const infinite = -1
 
-var (
-	// timerManager manager for all timers
-	timerManager = &struct {
-		incrementID int64            // auto increment id
-		timers      map[int64]*Timer // all timers
+var timerManager = &struct {
+	incrementID int64
+	timers      map[int64]*Timer
 
-		muClosingTimer sync.RWMutex
-		closingTimer   []int64
-		muCreatedTimer sync.RWMutex
-		createdTimer   []*Timer
-	}{}
-)
+	muClosingTimer sync.Mutex
+	closingTimer   []int64
+	muCreatedTimer sync.Mutex
+	createdTimer   []*Timer
+}{
+	timers: make(map[int64]*Timer),
+}
 
 type (
-	// TimerFunc represents a function which will be called periodically in main
-	// logic gorontine.
+	// TimerFunc is invoked on the main logic goroutine whenever a Timer fires.
 	TimerFunc func()
 
-	// TimerCondition represents a checker that returns true when cron job needs
-	// to execute
+	// TimerCondition decides whether a conditional Timer should fire at now.
 	TimerCondition interface {
 		Check(now time.Time) bool
 	}
 
-	// Timer represents a cron job
+	// Timer represents a scheduled callback driven by the global scheduler.
 	Timer struct {
-		id        int64          // timer id
-		fn        TimerFunc      // function that execute
-		createAt  int64          // timer create time
-		interval  time.Duration  // execution interval
-		condition TimerCondition // condition to cron job execution
-		elapse    int64          // total elapse time
-		closed    int32          // is timer closed
-		counter   int            // counter
+		id        int64
+		fn        TimerFunc
+		createAt  int64
+		interval  time.Duration
+		condition TimerCondition
+		elapse    int64
+		closed    int32
+		counter   int
 	}
 )
 
-func init() {
-	timerManager.timers = map[int64]*Timer{}
-}
-
-// ID returns id of current timer
+// ID returns the unique identifier of the timer.
 func (t *Timer) ID() int64 {
 	return t.id
 }
 
-// Stop turns off a timer. After Stop, fn will not be called forever
+// Stop cancels the timer so its callback will not be invoked again.
+// Stop is safe for concurrent use and may be called multiple times.
 func (t *Timer) Stop() {
-	if atomic.AddInt32(&t.closed, 1) != 1 {
-		return
-	}
-
-	t.counter = 0
+	atomic.StoreInt32(&t.closed, 1)
 }
 
-// execute job function with protection
-func safecall(id int64, fn TimerFunc) {
+func (t *Timer) isClosed() bool {
+	return atomic.LoadInt32(&t.closed) != 0
+}
+
+func safecall(fn TimerFunc) {
 	defer func() {
 		if err := recover(); err != nil {
 			log.Println(fmt.Sprintf("Handle timer panic: %+v\n%s", err, debug.Stack()))
@@ -101,90 +93,80 @@ func safecall(id int64, fn TimerFunc) {
 }
 
 func cron() {
+	timerManager.muCreatedTimer.Lock()
 	if len(timerManager.createdTimer) > 0 {
-		timerManager.muCreatedTimer.Lock()
 		for _, t := range timerManager.createdTimer {
 			timerManager.timers[t.id] = t
 		}
 		timerManager.createdTimer = timerManager.createdTimer[:0]
-		timerManager.muCreatedTimer.Unlock()
 	}
+	timerManager.muCreatedTimer.Unlock()
 
-	if len(timerManager.timers) < 1 {
+	if len(timerManager.timers) == 0 {
 		return
 	}
 
 	now := time.Now()
 	unn := now.UnixNano()
-	for id, t := range timerManager.timers {
+	for _, t := range timerManager.timers {
+		if t.isClosed() {
+			timerManager.muClosingTimer.Lock()
+			timerManager.closingTimer = append(timerManager.closingTimer, t.id)
+			timerManager.muClosingTimer.Unlock()
+			continue
+		}
+
 		if t.counter == infinite || t.counter > 0 {
-			// condition timer
 			if t.condition != nil {
 				if t.condition.Check(now) {
-					safecall(id, t.fn)
+					safecall(t.fn)
 				}
 				continue
 			}
 
-			// execute job
 			if t.createAt+t.elapse <= unn {
-				safecall(id, t.fn)
+				safecall(t.fn)
 				t.elapse += int64(t.interval)
 
-				// update timer counter
 				if t.counter != infinite && t.counter > 0 {
 					t.counter--
 				}
 			}
 		}
 
-		if t.counter == 0 {
+		if t.counter == 0 || t.isClosed() {
 			timerManager.muClosingTimer.Lock()
 			timerManager.closingTimer = append(timerManager.closingTimer, t.id)
 			timerManager.muClosingTimer.Unlock()
-			continue
 		}
 	}
 
+	timerManager.muClosingTimer.Lock()
 	if len(timerManager.closingTimer) > 0 {
-		timerManager.muClosingTimer.Lock()
 		for _, id := range timerManager.closingTimer {
 			delete(timerManager.timers, id)
 		}
 		timerManager.closingTimer = timerManager.closingTimer[:0]
-		timerManager.muClosingTimer.Unlock()
 	}
+	timerManager.muClosingTimer.Unlock()
 }
 
-// NewTimer returns a new Timer containing a function that will be called
-// with a period specified by the duration argument. It adjusts the intervals
-// for slow receivers.
-// The duration d must be greater than zero; if not, NewTimer will panic.
-// Stop the timer to release associated resources.
-func NewTimer(interval time.Duration, fn TimerFunc) *Timer {
-	return NewCountTimer(interval, infinite, fn)
-}
-
-// NewCountTimer returns a new Timer containing a function that will be called
-// with a period specified by the duration argument. After count times, timer
-// will be stopped automatically, It adjusts the intervals for slow receivers.
-// The duration d must be greater than zero; if not, NewCountTimer will panic.
-// Stop the timer to release associated resources.
-func NewCountTimer(interval time.Duration, count int, fn TimerFunc) *Timer {
+func newTimer(interval time.Duration, count int, condition TimerCondition, fn TimerFunc) *Timer {
 	if fn == nil {
 		panic("nano/timer: nil timer function")
 	}
 	if interval <= 0 {
-		panic("non-positive interval for NewTimer")
+		panic("nano/timer: non-positive interval")
 	}
 
 	t := &Timer{
-		id:       atomic.AddInt64(&timerManager.incrementID, 1),
-		fn:       fn,
-		createAt: time.Now().UnixNano(),
-		interval: interval,
-		elapse:   int64(interval), // first execution will be after interval
-		counter:  count,
+		id:        atomic.AddInt64(&timerManager.incrementID, 1),
+		fn:        fn,
+		createAt:  time.Now().UnixNano(),
+		interval:  interval,
+		condition: condition,
+		elapse:    int64(interval),
+		counter:   count,
 	}
 
 	timerManager.muCreatedTimer.Lock()
@@ -193,25 +175,31 @@ func NewCountTimer(interval time.Duration, count int, fn TimerFunc) *Timer {
 	return t
 }
 
-// NewAfterTimer returns a new Timer containing a function that will be called
-// after duration that specified by the duration argument.
-// The duration d must be greater than zero; if not, NewAfterTimer will panic.
-// Stop the timer to release associated resources.
-func NewAfterTimer(duration time.Duration, fn TimerFunc) *Timer {
-	return NewCountTimer(duration, 1, fn)
+// NewTimer creates a repeating Timer that invokes fn every interval until Stop
+// is called. It panics if fn is nil or interval is non-positive.
+func NewTimer(interval time.Duration, fn TimerFunc) *Timer {
+	return newTimer(interval, infinite, nil, fn)
 }
 
-// NewCondTimer returns a new Timer containing a function that will be called
-// when condition satisfied that specified by the condition argument.
-// The duration d must be greater than zero; if not, NewCondTimer will panic.
-// Stop the timer to release associated resources.
+// NewCountTimer creates a Timer that invokes fn every interval up to count
+// times, after which it stops automatically. It panics if fn is nil or interval
+// is non-positive.
+func NewCountTimer(interval time.Duration, count int, fn TimerFunc) *Timer {
+	return newTimer(interval, count, nil, fn)
+}
+
+// NewAfterTimer creates a one-shot Timer that invokes fn once after duration.
+// It panics if fn is nil or duration is non-positive.
+func NewAfterTimer(duration time.Duration, fn TimerFunc) *Timer {
+	return newTimer(duration, 1, nil, fn)
+}
+
+// NewCondTimer creates a Timer that invokes fn whenever condition.Check returns
+// true on a scheduler tick, until Stop is called. It panics if condition or fn
+// is nil.
 func NewCondTimer(condition TimerCondition, fn TimerFunc) *Timer {
 	if condition == nil {
 		panic("nano/timer: nil condition")
 	}
-
-	t := NewCountTimer(time.Duration(math.MaxInt64), infinite, fn)
-	t.condition = condition
-
-	return t
+	return newTimer(time.Duration(math.MaxInt64), infinite, condition, fn)
 }

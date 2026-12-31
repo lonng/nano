@@ -1,6 +1,6 @@
 package protocol
 
-// Login status
+// Login status codes.
 const (
 	LoginStatusSucc = 1
 	LoginStatusFail = 2

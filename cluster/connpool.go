@@ -21,15 +21,16 @@
 package cluster
 
 import (
-	"context"
 	"errors"
 	"sync"
 	"sync/atomic"
-	"time"
 
 	"github.com/lonng/nano/internal/env"
+	"github.com/lonng/nano/internal/log"
 	"google.golang.org/grpc"
 )
+
+const defaultConnPoolSize = 10
 
 type connPool struct {
 	index uint32
@@ -44,8 +45,7 @@ type rpcClient struct {
 
 func newConnArray(maxSize uint, addr string) (*connPool, error) {
 	a := &connPool{
-		index: 0,
-		v:     make([]*grpc.ClientConn, maxSize),
+		v: make([]*grpc.ClientConn, maxSize),
 	}
 	if err := a.init(addr); err != nil {
 		return nil, err
@@ -55,20 +55,12 @@ func newConnArray(maxSize uint, addr string) (*connPool, error) {
 
 func (a *connPool) init(addr string) error {
 	for i := range a.v {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		conn, err := grpc.DialContext(
-			ctx,
-			addr,
-			env.GrpcOptions...,
-		)
-		cancel()
+		conn, err := grpc.NewClient(addr, env.GrpcOptions...)
 		if err != nil {
-			// Cleanup if the initialization fails.
 			a.Close()
 			return err
 		}
 		a.v[i] = conn
-
 	}
 	return nil
 }
@@ -81,9 +73,8 @@ func (a *connPool) Get() *grpc.ClientConn {
 func (a *connPool) Close() {
 	for i, c := range a.v {
 		if c != nil {
-			err := c.Close()
-			if err != nil {
-				// TODO: error handling
+			if err := c.Close(); err != nil {
+				log.Println("Close gRPC connection error:", err)
 			}
 			a.v[i] = nil
 		}
@@ -100,16 +91,12 @@ func (c *rpcClient) getConnPool(addr string) (*connPool, error) {
 	c.RLock()
 	if c.isClosed {
 		c.RUnlock()
-		return nil, errors.New("rpc client is closed")
+		return nil, errors.New("cluster: rpc client is closed")
 	}
 	array, ok := c.pools[addr]
 	c.RUnlock()
 	if !ok {
-		var err error
-		array, err = c.createConnPool(addr)
-		if err != nil {
-			return nil, err
-		}
+		return c.createConnPool(addr)
 	}
 	return array, nil
 }
@@ -117,11 +104,14 @@ func (c *rpcClient) getConnPool(addr string) (*connPool, error) {
 func (c *rpcClient) createConnPool(addr string) (*connPool, error) {
 	c.Lock()
 	defer c.Unlock()
+
+	if c.isClosed {
+		return nil, errors.New("cluster: rpc client is closed")
+	}
 	array, ok := c.pools[addr]
 	if !ok {
 		var err error
-		// TODO: make conn count configurable
-		array, err = newConnArray(10, addr)
+		array, err = newConnArray(defaultConnPoolSize, addr)
 		if err != nil {
 			return nil, err
 		}
@@ -132,12 +122,12 @@ func (c *rpcClient) createConnPool(addr string) (*connPool, error) {
 
 func (c *rpcClient) closePool() {
 	c.Lock()
+	defer c.Unlock()
+
 	if !c.isClosed {
 		c.isClosed = true
-		// close all connections
 		for _, array := range c.pools {
 			array.Close()
 		}
 	}
-	c.Unlock()
 }

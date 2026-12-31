@@ -18,21 +18,22 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+// Package serialize defines the pluggable payload serialization interfaces
+// used by Nano.
 package serialize
 
 type (
-
-	// Marshaler represents a marshal interface
+	// Marshaler encodes Go values into wire bytes.
 	Marshaler interface {
-		Marshal(interface{}) ([]byte, error)
+		Marshal(any) ([]byte, error)
 	}
 
-	// Unmarshaler represents a Unmarshal interface
+	// Unmarshaler decodes wire bytes into Go values.
 	Unmarshaler interface {
-		Unmarshal([]byte, interface{}) error
+		Unmarshal([]byte, any) error
 	}
 
-	// Serializer is the interface that groups the basic Marshal and Unmarshal methods.
+	// Serializer combines Marshaler and Unmarshaler.
 	Serializer interface {
 		Marshaler
 		Unmarshaler

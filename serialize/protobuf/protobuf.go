@@ -18,6 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+// Package protobuf provides a Protocol Buffers implementation of
+// serialize.Serializer.
 package protobuf
 
 import (
@@ -26,19 +28,20 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// ErrWrongValueType is the error used for marshal the value with protobuf encoding.
-var ErrWrongValueType = errors.New("protobuf: convert on wrong type value")
+// ErrWrongValueType is returned when Marshal or Unmarshal receives a value that
+// does not implement proto.Message.
+var ErrWrongValueType = errors.New("protobuf: value does not implement proto.Message")
 
-// Serializer implements the serialize.Serializer interface
+// Serializer implements serialize.Serializer using google.golang.org/protobuf.
 type Serializer struct{}
 
-// NewSerializer returns a new Serializer.
+// NewSerializer returns a new Protocol Buffers Serializer.
 func NewSerializer() *Serializer {
 	return &Serializer{}
 }
 
-// Marshal returns the protobuf encoding of v.
-func (s *Serializer) Marshal(v interface{}) ([]byte, error) {
+// Marshal returns the Protocol Buffers wire encoding of v.
+func (s *Serializer) Marshal(v any) ([]byte, error) {
 	pb, ok := v.(proto.Message)
 	if !ok {
 		return nil, ErrWrongValueType
@@ -46,9 +49,9 @@ func (s *Serializer) Marshal(v interface{}) ([]byte, error) {
 	return proto.Marshal(pb)
 }
 
-// Unmarshal parses the protobuf-encoded data and stores the result
-// in the value pointed to by v.
-func (s *Serializer) Unmarshal(data []byte, v interface{}) error {
+// Unmarshal parses Protocol Buffers wire data into v, which must implement
+// proto.Message.
+func (s *Serializer) Unmarshal(data []byte, v any) error {
 	pb, ok := v.(proto.Message)
 	if !ok {
 		return ErrWrongValueType
