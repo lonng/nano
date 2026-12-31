@@ -27,9 +27,13 @@ type (
 	// connection drops.
 	LifetimeHandler func(*Session)
 
+	// BindHandler is invoked whenever a session binds to a UID via Session.Bind.
+	BindHandler func(s *Session, oldUID, newUID int64)
+
 	lifetime struct {
 		mu       sync.RWMutex
 		onClosed []LifetimeHandler
+		onBound  []BindHandler
 	}
 )
 
@@ -44,6 +48,13 @@ func (lt *lifetime) OnClosed(h LifetimeHandler) {
 	lt.onClosed = append(lt.onClosed, h)
 }
 
+// OnBound registers h to be invoked whenever a session binds to a UID.
+func (lt *lifetime) OnBound(h BindHandler) {
+	lt.mu.Lock()
+	defer lt.mu.Unlock()
+	lt.onBound = append(lt.onBound, h)
+}
+
 // Close invokes all registered OnClosed callbacks for s in registration order.
 func (lt *lifetime) Close(s *Session) {
 	lt.mu.RLock()
@@ -53,5 +64,17 @@ func (lt *lifetime) Close(s *Session) {
 
 	for _, h := range handlers {
 		h(s)
+	}
+}
+
+// Bind notifies all registered OnBound callbacks in registration order.
+func (lt *lifetime) Bind(s *Session, oldUID, newUID int64) {
+	lt.mu.RLock()
+	handlers := make([]BindHandler, len(lt.onBound))
+	copy(handlers, lt.onBound)
+	lt.mu.RUnlock()
+
+	for _, h := range handlers {
+		h(s, oldUID, newUID)
 	}
 }
