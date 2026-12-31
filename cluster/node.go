@@ -302,6 +302,39 @@ func (n *Node) Shutdown() {
 		n.cluster.stop()
 	}
 
+	// Gracefully close active client sessions and notify visited backends before
+	// unregistering and tearing down the outbound RPC pool.
+	if n.ClientAddr != "" {
+		n.mu.Lock()
+		active := make([]*session.Session, 0, len(n.sessions))
+		for _, s := range n.sessions {
+			active = append(active, s)
+		}
+		n.sessions = make(map[int64]*session.Session)
+		n.uidSessions = make(map[int64]map[int64]*session.Session)
+		n.mu.Unlock()
+
+		for _, s := range active {
+			if n.rpcClient != nil {
+				req := &clusterpb.SessionClosedRequest{SessionId: s.ID()}
+				for _, remote := range s.Router().Addresses() {
+					if remote == "" || remote == n.ServiceAddr {
+						continue
+					}
+					pool, err := n.rpcClient.getConnPool(remote)
+					if err != nil {
+						continue
+					}
+					cli := clusterpb.NewMemberClient(pool.Get())
+					ctx, cancel := rpcContext()
+					_, _ = cli.SessionClosed(ctx, req)
+					cancel()
+				}
+			}
+			s.Close()
+		}
+	}
+
 	if n.Discovery != nil {
 		ctx, cancel := rpcContext()
 		if err := n.Discovery.Unregister(ctx, n.ServiceAddr); err != nil {

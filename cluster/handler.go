@@ -221,7 +221,18 @@ func (h *LocalHandler) addRemoteService(member *clusterpb.MemberInfo) {
 
 	for _, s := range member.Services {
 		log.Println("Register remote service:", s)
-		h.remoteServices[s] = append(h.remoteServices[s], member)
+		existing := h.remoteServices[s]
+		replaced := false
+		for i, m := range existing {
+			if m.ServiceAddr == member.ServiceAddr {
+				existing[i] = member
+				replaced = true
+				break
+			}
+		}
+		if !replaced {
+			h.remoteServices[s] = append(existing, member)
+		}
 	}
 }
 
