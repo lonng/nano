@@ -21,7 +21,6 @@
 package cluster
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"math/rand/v2"
@@ -203,26 +202,30 @@ func (h *LocalHandler) handle(conn net.Conn) {
 	}
 
 	defer func() {
-		if h.currentNode != nil && h.currentNode.cluster != nil {
-			request := &clusterpb.SessionClosedRequest{
-				SessionId: a.session.ID(),
-			}
-
-			members := h.currentNode.cluster.remoteAddrs()
-			for _, remote := range members {
-				log.Println("Notify remote server:", remote)
-				pool, err := h.currentNode.rpcClient.getConnPool(remote)
-				if err != nil {
-					log.Println("Cannot retrieve connection pool for address:", remote, err)
-					continue
+		if h.currentNode != nil && h.currentNode.rpcClient != nil {
+			routedAddrs := a.session.Router().Addresses()
+			if len(routedAddrs) > 0 {
+				request := &clusterpb.SessionClosedRequest{
+					SessionId: a.session.ID(),
 				}
-				client := clusterpb.NewMemberClient(pool.Get())
-				if _, err = client.SessionClosed(context.Background(), request); err != nil {
-					log.Println("Failed to close session on remote server:", remote, err)
-					continue
-				}
-				if env.Debug {
-					log.Println("Notified remote server:", remote)
+				for _, remote := range routedAddrs {
+					log.Println("Notify remote server:", remote)
+					pool, err := h.currentNode.rpcClient.getConnPool(remote)
+					if err != nil {
+						log.Println("Cannot retrieve connection pool for address:", remote, err)
+						continue
+					}
+					client := clusterpb.NewMemberClient(pool.Get())
+					ctx, cancel := rpcContext()
+					_, err = client.SessionClosed(ctx, request)
+					cancel()
+					if err != nil {
+						log.Println("Failed to close session on remote server:", remote, err)
+						continue
+					}
+					if env.Debug {
+						log.Println("Notified remote server:", remote)
+					}
 				}
 			}
 		}
@@ -365,25 +368,36 @@ func (h *LocalHandler) remoteProcess(s *session.Session, msg *message.Message, n
 		sessionID = v.sid
 	}
 
+	var clientAddr string
+	if addr := s.RemoteAddr(); addr != nil {
+		clientAddr = addr.String()
+	}
+
 	client := clusterpb.NewMemberClient(pool.Get())
+	ctx, cancel := rpcContext()
+	defer cancel()
 	switch msg.Type {
 	case message.Request:
 		request := &clusterpb.RequestMessage{
-			GateAddr:  gateAddr,
-			SessionId: sessionID,
-			Id:        msg.ID,
-			Route:     msg.Route,
-			Data:      data,
+			GateAddr:   gateAddr,
+			SessionId:  sessionID,
+			Id:         msg.ID,
+			Route:      msg.Route,
+			Data:       data,
+			Uid:        s.UID(),
+			RemoteAddr: clientAddr,
 		}
-		_, err = client.HandleRequest(context.Background(), request)
+		_, err = client.HandleRequest(ctx, request)
 	case message.Notify:
 		request := &clusterpb.NotifyMessage{
-			GateAddr:  gateAddr,
-			SessionId: sessionID,
-			Route:     msg.Route,
-			Data:      data,
+			GateAddr:   gateAddr,
+			SessionId:  sessionID,
+			Route:      msg.Route,
+			Data:       data,
+			Uid:        s.UID(),
+			RemoteAddr: clientAddr,
 		}
-		_, err = client.HandleNotify(context.Background(), request)
+		_, err = client.HandleNotify(ctx, request)
 	}
 	if err != nil {
 		log.Println(fmt.Sprintf("Process remote message (%d:%s) failed: %+v", msg.ID, msg.Route, err))

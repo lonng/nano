@@ -126,6 +126,59 @@ func TestRouter(t *testing.T) {
 	if _, ok := r.Find("room"); ok {
 		t.Fatal("expected binding to be deleted")
 	}
+
+	r.Bind("room", "127.0.0.1:9001")
+	r.Bind("chat", "127.0.0.1:9001")
+	r.Bind("auth", "127.0.0.1:9002")
+	addrs := r.Addresses()
+	if len(addrs) != 2 {
+		t.Fatalf("expected 2 deduplicated addresses, got %v", addrs)
+	}
+	r.DeleteAddress("127.0.0.1:9001")
+	if _, ok := r.Find("room"); ok {
+		t.Fatal("expected room binding to be invalidated")
+	}
+	if _, ok := r.Find("chat"); ok {
+		t.Fatal("expected chat binding to be invalidated")
+	}
+	if addr, ok := r.Find("auth"); !ok || addr != "127.0.0.1:9002" {
+		t.Fatalf("expected auth binding preserved, got (%q, %v)", addr, ok)
+	}
+}
+
+type syncableEntity struct {
+	closeOnlyEntity
+	syncedUID  int64
+	syncedData map[string]any
+}
+
+func (e *syncableEntity) Sync(uid int64, data map[string]any) error {
+	e.syncedUID = uid
+	e.syncedData = data
+	return nil
+}
+
+func TestNewWithIDAndSync(t *testing.T) {
+	ent := &syncableEntity{}
+	s := NewWithID(777888, ent)
+	if s.ID() != 777888 {
+		t.Fatalf("ID() = %d, want 777888", s.ID())
+	}
+	if err := s.Bind(42); err != nil {
+		t.Fatal(err)
+	}
+	s.Set("role", "captain")
+	if err := s.Sync(); err != nil {
+		t.Fatalf("Sync failed: %v", err)
+	}
+	if ent.syncedUID != 42 || ent.syncedData["role"] != "captain" {
+		t.Fatalf("unexpected synced state: uid=%d data=%v", ent.syncedUID, ent.syncedData)
+	}
+
+	// Non-Syncer entity is a no-op.
+	if err := New(&closeOnlyEntity{}).Sync(); err != nil {
+		t.Fatalf("expected no-op Sync on non-Syncer, got %v", err)
+	}
 }
 
 type closeOnlyEntity struct {

@@ -52,6 +52,13 @@ type Kicker interface {
 	Kick(reason string) error
 }
 
+// Syncer is an optional interface implemented by NetworkEntity types that
+// support synchronizing session identity and state back to an originating gate
+// node.
+type Syncer interface {
+	Sync(uid int64, data map[string]any) error
+}
+
 // ErrIllegalUID is returned by Session.Bind when uid is less than 1.
 var ErrIllegalUID = errors.New("session: illegal uid")
 
@@ -71,8 +78,15 @@ type Session struct {
 // New creates and returns a new Session backed by entity with a globally unique
 // Snowflake session ID.
 func New(entity NetworkEntity) *Session {
+	return NewWithID(service.Connections.SessionID(), entity)
+}
+
+// NewWithID creates and returns a new Session backed by entity using the
+// specified session ID. It is primarily used by backend cluster nodes to mirror
+// the originating gate session ID.
+func NewWithID(id int64, entity NetworkEntity) *Session {
 	return &Session{
-		id:       service.Connections.SessionID(),
+		id:       id,
 		entity:   entity,
 		data:     make(map[string]any),
 		lastTime: time.Now().Unix(),
@@ -158,6 +172,21 @@ func (s *Session) Kick(reason string) error {
 		return kicker.Kick(reason)
 	}
 	return s.entity.Close()
+}
+
+// Sync pushes the session's bound UID and key-value state back to the
+// originating gate node when running on a backend cluster node. In standalone
+// mode (or when the underlying NetworkEntity does not implement Syncer), Sync
+// is a no-op and returns nil.
+func (s *Session) Sync() error {
+	if s.entity == nil {
+		return nil
+	}
+	syncer, ok := s.entity.(Syncer)
+	if !ok {
+		return nil
+	}
+	return syncer.Sync(s.UID(), s.State())
 }
 
 // RemoteAddr returns the remote network address of the client connection.

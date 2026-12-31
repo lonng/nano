@@ -52,3 +52,31 @@ func (r *Router) Find(service string) (string, bool) {
 	}
 	return v.(string), true
 }
+
+// DeleteAddress removes every service binding currently pointing to address.
+// It is used to invalidate stale sticky routes when a cluster member leaves.
+func (r *Router) DeleteAddress(address string) {
+	r.routes.Range(func(key, value any) bool {
+		if addr, ok := value.(string); ok && addr == address {
+			r.routes.Delete(key)
+		}
+		return true
+	})
+}
+
+// Addresses returns a deduplicated slice of all remote member addresses
+// currently bound in this router.
+func (r *Router) Addresses() []string {
+	seen := make(map[string]struct{})
+	var addrs []string
+	r.routes.Range(func(_, value any) bool {
+		if addr, ok := value.(string); ok && addr != "" {
+			if _, exists := seen[addr]; !exists {
+				seen[addr] = struct{}{}
+				addrs = append(addrs, addr)
+			}
+		}
+		return true
+	})
+	return addrs
+}
