@@ -35,10 +35,10 @@ import (
 )
 
 func TestConcurrencyStressAndZeroLeaks(t *testing.T) {
-	gate1TCP := envOr("E2E_GATE1_TCP", "127.0.0.1:34591")
-	gate1WS := envOr("E2E_GATE1_WS", "ws://127.0.0.1:34591/nano")
-	gate2TCP := envOr("E2E_GATE2_TCP", "127.0.0.1:34592")
-	gate2WS := envOr("E2E_GATE2_WS", "ws://127.0.0.1:34592/nano")
+	gate1TCP := envOr("E2E_GATE1_TCP", "127.0.0.1:24591")
+	gate1WS := envOr("E2E_GATE1_WS", "ws://127.0.0.1:24591/nano")
+	gate2TCP := envOr("E2E_GATE2_TCP", "127.0.0.1:24592")
+	gate2WS := envOr("E2E_GATE2_WS", "ws://127.0.0.1:24592/nano")
 	masterHealth := envOr("E2E_MASTER_HEALTH", "http://127.0.0.1:18080")
 	gate1Health := envOr("E2E_GATE1_HEALTH", "http://127.0.0.1:18081")
 	gate2Health := envOr("E2E_GATE2_HEALTH", "http://127.0.0.1:18082")

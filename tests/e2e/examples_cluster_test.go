@@ -34,8 +34,8 @@ import (
 )
 
 func TestExamplesClusterSmoke(t *testing.T) {
-	gateTCP := envOr("E2E_EXAMPLE_GATE_TCP", "127.0.0.1:34590")
-	gateWS := envOr("E2E_EXAMPLE_GATE_WS", "ws://127.0.0.1:34590/nano")
+	gateTCP := envOr("E2E_EXAMPLE_GATE_TCP", "127.0.0.1:24590")
+	gateWS := envOr("E2E_EXAMPLE_GATE_WS", "ws://127.0.0.1:24590/nano")
 	webURL := envOr("E2E_EXAMPLE_WEB_URL", "http://127.0.0.1:12345/web/")
 	masterHealth := envOr("E2E_EXAMPLE_MASTER_HEALTH", "http://127.0.0.1:18080")
 	gateHealth := envOr("E2E_EXAMPLE_GATE_HEALTH", "http://127.0.0.1:18081")

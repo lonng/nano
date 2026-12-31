@@ -46,7 +46,7 @@ services:
       - gate
       - --master=master:34567
       - --listen=gate:34570
-      - --gate-address=:34590
+      - --gate-address=:24590
       - --transport=hybrid
       - --node-id=2
       - --health-addr=:18081
@@ -56,7 +56,7 @@ services:
       chat:
         condition: service_healthy
     ports:
-      - "34590:34590"
+      - "24590:24590"
       - "18081:18081"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:18081/readyz"]
