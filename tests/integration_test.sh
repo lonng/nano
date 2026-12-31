@@ -20,4 +20,16 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 
-# integration test
+set -euo pipefail
+
+unformatted="$(gofmt -l .)"
+if [[ -n "${unformatted}" ]]; then
+  echo "Unformatted Go files:"
+  echo "${unformatted}"
+  exit 1
+fi
+
+go vet ./...
+go build -v ./...
+go test -v -race -count=1 ./...
+go test -tags benchmark -c ./benchmark/io -o /dev/null

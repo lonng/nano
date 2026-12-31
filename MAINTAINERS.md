@@ -1,13 +1,11 @@
 # Maintainers
 
-This file lists who are the core maintainers of the nano project.
+This file lists the maintainers of the Nano project.
 
 ## Project Lead
 
-* [Lonng](https://github.com/lonng)
+- [Lonng](https://github.com/lonng)
 
-## Other Core Maintainers
+## Core Maintainers
 
-* None
-
-
+- *Open — active contributors are welcome!*

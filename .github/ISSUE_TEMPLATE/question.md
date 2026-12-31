@@ -1,14 +1,15 @@
 ---
-name: "\U0001F914 Question"
+name: "Question"
 labels: "question"
-about: Usage question that isn't answered in docs or discussion
-
+about: Ask a usage or architecture question not covered by the docs
 ---
 
 ## Question
 
-Before asking a question, make sure you have:
+Before opening a question, please check:
 
-- Searched existing Stack Overflow questions.
-- Googled your question.
-- Searched open and closed [GitHub issues](https://github.com/lonng/nano/issues?q=is%3Aissue)
+- The [documentation](https://github.com/lonng/nano/tree/main/docs) and [examples](https://github.com/lonng/nano/tree/main/examples).
+- Existing open and closed [GitHub issues](https://github.com/lonng/nano/issues?q=is%3Aissue).
+
+**Your question**
+<!-- Describe what you are trying to build and where you are stuck. -->

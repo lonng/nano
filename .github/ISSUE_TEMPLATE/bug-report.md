@@ -1,18 +1,22 @@
 ---
-name: "\U0001F41B Bug Report"
+name: "Bug Report"
 labels: "bug"
-about: Something isn't working as expected
-
+about: Report a reproducible bug or unexpected behavior
 ---
 
 ## Bug Report
 
-Please answer these questions before submitting your issue. Thanks!
+Please provide the following details to help us investigate:
 
-1. What did you do? If possible, provide a recipe for reproducing the error.
+1. **What did you do?**
+   Include minimal reproduction steps or a code snippet if possible.
 
-2. What did you expect to see?
+2. **What did you expect to happen?**
 
-3. What did you see instead?
+3. **What happened instead?**
+   Include any error messages, stack traces, or `-race` reports.
 
-4. Versions of the `nano`
+4. **Environment**
+   - Nano version / commit:
+   - Go version (`go version`):
+   - OS / architecture:
