@@ -1,0 +1,120 @@
+---
+title: 傳輸層與安全性
+description: "設定 TCP、原生 TCP TLS 1.2+、WebSocket/WSS、單一連線埠混合多工、自訂 KCP/QUIC 傳輸層與連線治理機制。"
+group: production
+order: 20
+---
+
+# 傳輸層與安全性
+
+Nano 將用戶端傳輸監聽器與二進位封包編解碼器及元件執行期完全解耦，讓你用同一套 Go 處理函式即可同時服務原生行動／桌面 TCP 用戶端、瀏覽器 WebSocket 用戶端以及自訂串流傳輸協定。
+
+## 支援的用戶端傳輸模式
+
+| 模式 | 設定方式 | 適用場景 |
+| --- | --- | --- |
+| **純 TCP**（預設） | `nano.WithIsWebsocket(false)` | 原生行動裝置、桌面與 Unity/Unreal 遊戲用戶端。 |
+| **原生 TCP + TLS 1.2+** | `nano.WithTLSConfig(cert, key)` | 無須 Sidecar 代理即可強制啟用 TLS 1.2 以上版本的加密 TCP 連線。 |
+| **WebSocket（WS / WSS）** | `nano.WithIsWebsocket(true)` + `nano.WithWSPath("/nano")`（WSS 另加 `WithTLSConfig`） | 瀏覽器、HTML5、Cocos Creator 與小遊戲用戶端。 |
+| **單一連線埠混合 TCP + WS** | `nano.WithHybridTransport(true)` + `nano.WithWSPath("/nano")` | 在同一個監聽連線埠同時服務純 TCP 與 WebSocket 用戶端。 |
+| **可插拔 `cluster.Transport`** | `nano.WithTransport(t)` | 自訂串流傳輸層，例如 KCP、QUIC 或 Unix Domain Socket。 |
+
+### 單一連線埠混合 TCP + WebSocket
+
+啟用 `nano.WithHybridTransport(true)` 後，Nano 會預覽每條新進連線的開頭位元組：
+
+- 以 HTTP 升級請求（`GET `）開頭的連線，會自動導向至 `WithWSPath` 指定的 WebSocket 升級處理器。
+- 其餘連線則直接交由純 TCP 封包解碼器處理。
+
+```go
+nano.Listen(":24590",
+	nano.WithHybridTransport(true),
+	nano.WithWSPath("/nano"),
+	nano.WithCheckOriginFunc(func(r *http.Request) bool {
+		return r.Header.Get("Origin") == "https://game.example.com"
+	}),
+	nano.WithComponents(components),
+)
+```
+
+### 原生 TCP TLS 與 WSS
+
+傳入 `nano.WithTLSConfig(certFile, keyFile)` 即可同時為純 TCP 監聽器與 WebSocket（`wss://`）監聽器啟用 TLS 1.2+：
+
+```go
+nano.Listen(":3251",
+	nano.WithTLSConfig("/etc/certs/server.crt", "/etc/certs/server.key"),
+	nano.WithComponents(components),
+)
+```
+
+### 可插拔自訂傳輸層（KCP / QUIC / Unix Socket）
+
+實作 `cluster.Transport` 介面（或使用 `cluster.TransportFunc` 包裝函式），即可注入任何相容 `net.Listener` 的傳輸層：
+
+```go
+nano.Listen(":3250",
+	nano.WithTransport(cluster.TransportFunc(func(addr string) (net.Listener, error) {
+		return kcp.ListenWithOptions(addr, nil, 10, 3)
+	})),
+	nano.WithComponents(components),
+)
+```
+
+## 連線治理與濫用防護
+
+對外公開的 Gate 與單機節點應啟用 Nano 內建的傳輸防護機制：
+
+```go
+nano.Listen(":3250",
+	nano.WithMaxConnections(20000),
+	nano.WithHandshakeTimeout(5*time.Second),
+	nano.WithHeartbeatInterval(15*time.Second),
+	nano.WithIPFilter(func(addr net.Addr) bool {
+		return !blocklist.Contains(addr)
+	}),
+	nano.WithSingleSession("duplicate login"),
+	nano.WithWriteBacklog(128),
+	nano.WithWriteFlushInterval(10*time.Millisecond),
+	nano.WithComponents(components),
+)
+```
+
+### 防護行為摘要
+
+- **`WithMaxConnections(n)`**：透過 `service.Connections` 追蹤即時連線數。超過 `n` 的連線會在配置 Session 前立即關閉，並在斷線時精確遞減計數。
+- **`WithHandshakeTimeout(d)`**：針對剛接受的新連線套用讀取逾時，直到收到 `HandshakeAck` 為止，有效防禦 Slowloris 與閒置連線資源耗盡攻擊。
+- **`WithIPFilter(fn)`**：於 `Accept()` 後立即執行；回傳 `false` 時會在遞增連線計量或配置 Session 前直接關閉 socket。
+- **封包訊框驗證**：若收到無效封包型別（`< 0x01` 或 `> 0x05`）或宣告長度超過 `codec.MaxPacketSize`（64 KiB）的封包，將立即中斷違規用戶端的連線。
+- **`WithWriteBacklog(n)`**：限制每個 Session 的輸出傳送佇列容量（預設 `16`）。當慢速用戶端無法及時讀取時會快速失敗並回傳 `cluster.ErrBufferExceed`，避免記憶體無止盡膨脹。
+- **`WithWriteFlushInterval(d)`**：啟用個別 Session 的 TCP 寫入合併，每隔 `d`（或緩衝資料達 64 KiB 時立即）刷出一次，在高頻廣播扇出場景下顯著減少系統呼叫開銷。
+
+## 交握驗證與版本強制檢查
+
+透過 `nano.WithHandshakeHandler` 可檢查用戶端的交握 JSON、強制執行最低用戶端版本要求，並在 `"user"` 欄位回傳伺服器中繼資料：
+
+```go
+nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
+	var req struct {
+		Sys struct {
+			Version string `json:"version"`
+		} `json:"sys"`
+	}
+	if err := json.Unmarshal(raw, &req); err != nil {
+		return nil, err // 送出類 HTTP 狀態碼 500
+	}
+	if req.Sys.Version < "1.2.0" {
+		return nil, &cluster.HandshakeError{
+			Code:    cluster.HandshakeCodeOldClient, // 送出狀態碼 501
+			Message: "please update your client to 1.2.0+",
+		}
+	}
+	return map[string]any{"serverVersion": "0.9.0"}, nil
+})
+```
+
+## 單一連線工作階段強制執行與伺服器主動踢除
+
+- **自動重複登入踢除**：啟用 `nano.WithSingleSession("duplicate login")` 後，若某個 UID 在該節點上已處於線上狀態，再次綁定同一 UID 時會自動以協定層級的 `packet.Kick` 封包（`{"reason":"duplicate login"}`）踢除舊連線。
+- **手動踢除**：可對特定 Session 呼叫 `s.Kick("maintenance")`，或在 Gate／單機節點上使用 `node.SessionsByUID(uid)` 與 `node.KickByUID(uid, "account suspended")`。
+- **節點間 gRPC TLS**：預設情況下，節點間 gRPC 使用非加密憑證，適用於受信任的私有 VPC 或 Docker 內部網路。在零信任環境中，請透過 `nano.WithGrpcOptions(grpc.WithTransportCredentials(creds))` 傳入 mTLS 憑證。
