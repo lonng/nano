@@ -313,6 +313,22 @@ func WithSingleSession(reason ...string) Option {
 	}
 }
 
+// WithMetrics attaches runtime metrics callbacks to observe connections,
+// handler execution latencies, and cluster RPC calls.
+func WithMetrics(m cluster.Metrics) Option {
+	return func(opt *cluster.Options) {
+		opt.Metrics = m
+	}
+}
+
+// WithHealthAddr starts a lightweight HTTP diagnostics server on addr serving
+// /healthz, /readyz, and /stats endpoints.
+func WithHealthAddr(addr string) Option {
+	return func(opt *cluster.Options) {
+		opt.HealthAddr = addr
+	}
+}
+
 // WithNodeId configures the Snowflake node ID used to generate unique session
 // IDs across multiple gate nodes. By default, the OS process ID is used.
 func WithNodeId(nodeID uint64) Option {

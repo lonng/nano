@@ -105,3 +105,9 @@ func Close() {
 func PushTask(task Task) {
 	chTasks <- task
 }
+
+// QueueLen returns the number of tasks currently queued in the global
+// scheduler channel.
+func QueueLen() int {
+	return len(chTasks)
+}

@@ -173,6 +173,7 @@ type LocalHandler struct {
 
 	pipeline    pipeline.Pipeline
 	middlewares []pipeline.Middleware
+	metrics     Metrics
 	currentNode *Node
 }
 
@@ -284,6 +285,11 @@ func (h *LocalHandler) handle(conn net.Conn) {
 		log.Println(fmt.Sprintf("Max connections limit (%d) reached; rejecting %s", maxConns, conn.RemoteAddr()))
 		_ = conn.Close()
 		return
+	}
+
+	if h.metrics != nil {
+		h.metrics.OnConnectionOpened()
+		defer h.metrics.OnConnectionClosed()
 	}
 
 	if env.HandshakeTimeout > 0 {
@@ -511,6 +517,7 @@ func (h *LocalHandler) remoteProcess(s *session.Session, msg *message.Message, n
 	client := clusterpb.NewMemberClient(pool.Get())
 	ctx, cancel := rpcContext()
 	defer cancel()
+	start := time.Now()
 	switch msg.Type {
 	case message.Request:
 		request := &clusterpb.RequestMessage{
@@ -533,6 +540,9 @@ func (h *LocalHandler) remoteProcess(s *session.Session, msg *message.Message, n
 			RemoteAddr: clientAddr,
 		}
 		_, err = client.HandleNotify(ctx, request)
+	}
+	if h.metrics != nil {
+		h.metrics.OnRPCCallCompleted(msg.Route, time.Since(start), err)
 	}
 	if err != nil {
 		log.Println(fmt.Sprintf("Process remote message (%d:%s) failed: %+v", msg.ID, msg.Route, err))
@@ -695,6 +705,7 @@ func (h *LocalHandler) callProcess(ctx context.Context, s *session.Session, rout
 	}
 
 	client := clusterpb.NewMemberClient(pool.Get())
+	start := time.Now()
 	reply, err := client.HandleCall(ctx, &clusterpb.RequestMessage{
 		GateAddr:   gateAddr,
 		SessionId:  sessionID,
@@ -704,11 +715,17 @@ func (h *LocalHandler) callProcess(ctx context.Context, s *session.Session, rout
 		Uid:        s.UID(),
 		RemoteAddr: clientAddr,
 	})
+	var callErr error
 	if err != nil {
-		return err
+		callErr = err
+	} else if reply.Error != "" {
+		callErr = errors.New(reply.Error)
 	}
-	if reply.Error != "" {
-		return errors.New(reply.Error)
+	if h.metrics != nil {
+		h.metrics.OnRPCCallCompleted(route, time.Since(start), callErr)
+	}
+	if callErr != nil {
+		return callErr
 	}
 	return decodeCallReply(reply.Data, resp)
 }
@@ -777,6 +794,7 @@ func (h *LocalHandler) localProcess(handler *component.Handler, lastMid uint64, 
 
 		var callErr error
 		panicked := false
+		start := time.Now()
 		func() {
 			defer func() {
 				if r := recover(); r != nil {
@@ -805,6 +823,10 @@ func (h *LocalHandler) localProcess(handler *component.Handler, lastMid uint64, 
 			}
 			callErr = invoke(s, msg)
 		}()
+
+		if h.metrics != nil {
+			h.metrics.OnHandlerCompleted(msg.Route, time.Since(start), callErr)
+		}
 
 		if callErr != nil {
 			if errHandler := env.ErrorHandler; errHandler != nil {

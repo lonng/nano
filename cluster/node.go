@@ -29,6 +29,7 @@ import (
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -69,6 +70,8 @@ type Options struct {
 	RemoteServiceRoute      CustomerRemoteServiceRoute
 	SingleSession           bool
 	SingleSessionKickReason string
+	Metrics                 Metrics
+	HealthAddr              string
 }
 
 // Node represents a single server instance in a Nano deployment (standalone or
@@ -90,6 +93,8 @@ type Node struct {
 
 	listenerMu     sync.Mutex
 	clientListener net.Listener
+	healthServer   *http.Server
+	ready          atomic.Bool
 
 	once          sync.Once
 	bindHookOnce  sync.Once
@@ -109,6 +114,7 @@ func (n *Node) Startup() error {
 	n.cluster = newCluster(n)
 	n.handler = NewHandler(n, n.Pipeline)
 	n.handler.middlewares = append(n.handler.middlewares, n.Middlewares...)
+	n.handler.metrics = n.Metrics
 
 	components := n.Components.List()
 	for _, c := range components {
@@ -127,6 +133,24 @@ func (n *Node) Startup() error {
 	}
 	for _, c := range components {
 		c.Comp.AfterInit()
+	}
+
+	n.ready.Store(true)
+
+	if n.HealthAddr != "" {
+		srv := &http.Server{
+			Addr:              n.HealthAddr,
+			Handler:           n.HealthHandler(),
+			ReadHeaderTimeout: 5 * time.Second,
+		}
+		n.listenerMu.Lock()
+		n.healthServer = srv
+		n.listenerMu.Unlock()
+		go func() {
+			if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+				log.Println("Health server stopped:", err.Error())
+			}
+		}()
 	}
 
 	if n.ClientAddr != "" {
@@ -223,6 +247,8 @@ func (n *Node) initNode() error {
 // registration order, unregisters from the cluster master if applicable, and
 // stops internal goroutines, RPC pools, and the gRPC server.
 func (n *Node) Shutdown() {
+	n.ready.Store(false)
+
 	components := n.Components.List()
 	for i := len(components) - 1; i >= 0; i-- {
 		components[i].Comp.BeforeShutdown()
@@ -264,7 +290,14 @@ func (n *Node) Shutdown() {
 		_ = n.clientListener.Close()
 		n.clientListener = nil
 	}
+	healthSrv := n.healthServer
+	n.healthServer = nil
 	n.listenerMu.Unlock()
+	if healthSrv != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		_ = healthSrv.Shutdown(ctx)
+		cancel()
+	}
 	if n.server != nil {
 		n.server.GracefulStop()
 	}
