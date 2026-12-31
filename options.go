@@ -245,6 +245,36 @@ func WithErrorHandler(fn func(s *session.Session, route string, err error)) Opti
 	}
 }
 
+// WithMiddleware appends around-style middlewares executed around every local
+// component handler invocation. Earlier middlewares wrap later ones.
+func WithMiddleware(mw ...pipeline.Middleware) Option {
+	return func(opt *cluster.Options) {
+		opt.Middlewares = append(opt.Middlewares, mw...)
+	}
+}
+
+// WithWriteBacklog configures the per-session outbound message queue capacity.
+// Values <= 0 are ignored and keep the default capacity (16).
+func WithWriteBacklog(size int) Option {
+	return func(_ *cluster.Options) {
+		if size > 0 {
+			env.WriteBacklog = size
+		}
+	}
+}
+
+// WithSingleSession enforces at most one active session per bound UID on this
+// node. When a new session binds to a UID that already has active sessions, the
+// older sessions are kicked with the optional reason (default "duplicate login").
+func WithSingleSession(reason ...string) Option {
+	return func(opt *cluster.Options) {
+		opt.SingleSession = true
+		if len(reason) > 0 && reason[0] != "" {
+			opt.SingleSessionKickReason = reason[0]
+		}
+	}
+}
+
 // WithNodeId configures the Snowflake node ID used to generate unique session
 // IDs across multiple gate nodes. By default, the OS process ID is used.
 func WithNodeId(nodeID uint64) Option {

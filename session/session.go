@@ -148,7 +148,10 @@ func (s *Session) Bind(uid int64) error {
 		return ErrIllegalUID
 	}
 
-	atomic.StoreInt64(&s.uid, uid)
+	oldUID := atomic.SwapInt64(&s.uid, uid)
+	if oldUID != uid {
+		Lifetime.Bind(s, oldUID, uid)
+	}
 	return nil
 }
 

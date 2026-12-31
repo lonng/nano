@@ -41,8 +41,8 @@ import (
 )
 
 const (
-	agentWriteBacklog = 16
-	kickWriteTimeout  = 2 * time.Second
+	defaultAgentWriteBacklog = 16
+	kickWriteTimeout         = 2 * time.Second
 )
 
 var (
@@ -63,6 +63,7 @@ type (
 		state    int32
 		chDie    chan struct{}
 		chSend   chan pendingMessage
+		backlog  int
 		lastAt   int64
 		decoder  *codec.Decoder
 		pipeline pipeline.Pipeline
@@ -84,12 +85,17 @@ type (
 )
 
 func newAgent(conn net.Conn, p pipeline.Pipeline, rpcHandler rpcHandler) *agent {
+	backlog := env.WriteBacklog
+	if backlog <= 0 {
+		backlog = defaultAgentWriteBacklog
+	}
 	a := &agent{
 		conn:       conn,
 		state:      statusStart,
 		chDie:      make(chan struct{}),
 		lastAt:     time.Now().Unix(),
-		chSend:     make(chan pendingMessage, agentWriteBacklog),
+		chSend:     make(chan pendingMessage, backlog),
+		backlog:    backlog,
 		decoder:    codec.NewDecoder(),
 		pipeline:   p,
 		rpcHandler: rpcHandler,
@@ -123,7 +129,7 @@ func (a *agent) Push(route string, v any) error {
 		return ErrBrokenPipe
 	}
 
-	if len(a.chSend) >= agentWriteBacklog {
+	if len(a.chSend) >= a.backlog {
 		return ErrBufferExceed
 	}
 
@@ -175,7 +181,7 @@ func (a *agent) ResponseMid(mid uint64, v any) error {
 		return ErrSessionOnNotify
 	}
 
-	if len(a.chSend) >= agentWriteBacklog {
+	if len(a.chSend) >= a.backlog {
 		return ErrBufferExceed
 	}
 
@@ -293,7 +299,7 @@ func (a *agent) setLastAt(ts int64) {
 
 func (a *agent) write() {
 	ticker := time.NewTicker(env.Heartbeat)
-	chWrite := make(chan []byte, agentWriteBacklog)
+	chWrite := make(chan []byte, a.backlog)
 	defer func() {
 		ticker.Stop()
 		close(a.chSend)

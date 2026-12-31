@@ -97,6 +97,7 @@ type LocalHandler struct {
 	remoteServices map[string][]*clusterpb.MemberInfo
 
 	pipeline    pipeline.Pipeline
+	middlewares []pipeline.Middleware
 	currentNode *Node
 }
 
@@ -502,16 +503,24 @@ func (h *LocalHandler) localProcess(handler *component.Handler, lastMid uint64, 
 				}
 			}()
 
-			result := handler.Method.Func.Call(args)
-			if len(result) > 0 {
-				if errVal := result[0].Interface(); errVal != nil {
-					if err, ok := errVal.(error); ok {
-						callErr = err
-					} else {
-						callErr = fmt.Errorf("%v", errVal)
+			invoke := func(sess *session.Session, m *message.Message) error {
+				result := handler.Method.Func.Call(args)
+				if len(result) > 0 {
+					if errVal := result[0].Interface(); errVal != nil {
+						if err, ok := errVal.(error); ok {
+							return err
+						}
+						return fmt.Errorf("%v", errVal)
 					}
 				}
+				return nil
 			}
+			if mws := h.middlewares; len(mws) > 0 {
+				for i := len(mws) - 1; i >= 0; i-- {
+					invoke = mws[i](invoke)
+				}
+			}
+			callErr = invoke(s, msg)
 		}()
 
 		if callErr != nil {

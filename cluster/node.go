@@ -53,18 +53,21 @@ func rpcContext() (context.Context, context.CancelFunc) {
 
 // Options holds the configuration parameters for a cluster Node.
 type Options struct {
-	Pipeline           pipeline.Pipeline
-	IsMaster           bool
-	AdvertiseAddr      string
-	RetryInterval      time.Duration
-	ClientAddr         string
-	Components         *component.Components
-	Label              string
-	IsWebsocket        bool
-	TSLCertificate     string
-	TSLKey             string
-	UnregisterCallback func(Member)
-	RemoteServiceRoute CustomerRemoteServiceRoute
+	Pipeline                pipeline.Pipeline
+	Middlewares             []pipeline.Middleware
+	IsMaster                bool
+	AdvertiseAddr           string
+	RetryInterval           time.Duration
+	ClientAddr              string
+	Components              *component.Components
+	Label                   string
+	IsWebsocket             bool
+	TSLCertificate          string
+	TSLKey                  string
+	UnregisterCallback      func(Member)
+	RemoteServiceRoute      CustomerRemoteServiceRoute
+	SingleSession           bool
+	SingleSessionKickReason string
 }
 
 // Node represents a single server instance in a Nano deployment (standalone or
@@ -80,10 +83,12 @@ type Node struct {
 	server    *grpc.Server
 	rpcClient *rpcClient
 
-	mu       sync.RWMutex
-	sessions map[int64]*session.Session
+	mu          sync.RWMutex
+	sessions    map[int64]*session.Session
+	uidSessions map[int64]map[int64]*session.Session
 
 	once          sync.Once
+	bindHookOnce  sync.Once
 	keepaliveExit chan struct{}
 }
 
@@ -95,8 +100,11 @@ func (n *Node) Startup() error {
 		return errors.New("cluster: service address cannot be empty")
 	}
 	n.sessions = make(map[int64]*session.Session)
+	n.uidSessions = make(map[int64]map[int64]*session.Session)
+	n.ensureBindHook()
 	n.cluster = newCluster(n)
 	n.handler = NewHandler(n, n.Pipeline)
+	n.handler.middlewares = append(n.handler.middlewares, n.Middlewares...)
 
 	components := n.Components.List()
 	for _, c := range components {
@@ -328,12 +336,99 @@ func (n *Node) listenAndServeWSTLS() {
 	}
 }
 
+func (n *Node) ensureBindHook() {
+	n.bindHookOnce.Do(func() {
+		session.Lifetime.OnBound(n.onSessionBound)
+	})
+}
+
+func (n *Node) onSessionBound(s *session.Session, oldUID, newUID int64) {
+	n.mu.Lock()
+	if n.sessions[s.ID()] != s {
+		n.mu.Unlock()
+		return
+	}
+	if n.uidSessions == nil {
+		n.uidSessions = make(map[int64]map[int64]*session.Session)
+	}
+	if oldUID > 0 {
+		if set := n.uidSessions[oldUID]; set != nil {
+			delete(set, s.ID())
+			if len(set) == 0 {
+				delete(n.uidSessions, oldUID)
+			}
+		}
+	}
+	var toKick []*session.Session
+	if newUID > 0 {
+		if n.SingleSession {
+			for sid, existing := range n.uidSessions[newUID] {
+				if sid != s.ID() {
+					toKick = append(toKick, existing)
+					delete(n.uidSessions[newUID], sid)
+				}
+			}
+		}
+		if n.uidSessions[newUID] == nil {
+			n.uidSessions[newUID] = make(map[int64]*session.Session)
+		}
+		n.uidSessions[newUID][s.ID()] = s
+	}
+	reason := n.SingleSessionKickReason
+	if reason == "" {
+		reason = "duplicate login"
+	}
+	n.mu.Unlock()
+
+	for _, old := range toKick {
+		_ = old.Kick(reason)
+	}
+}
+
+// SessionsByUID returns a snapshot of all active sessions on this node bound
+// to uid.
+func (n *Node) SessionsByUID(uid int64) []*session.Session {
+	n.mu.RLock()
+	defer n.mu.RUnlock()
+	set := n.uidSessions[uid]
+	if len(set) == 0 {
+		return nil
+	}
+	out := make([]*session.Session, 0, len(set))
+	for _, s := range set {
+		out = append(out, s)
+	}
+	return out
+}
+
+// KickByUID kicks every active session bound to uid on this node with reason.
+func (n *Node) KickByUID(uid int64, reason string) error {
+	sessions := n.SessionsByUID(uid)
+	var errs []error
+	for _, s := range sessions {
+		if err := s.Kick(reason); err != nil && !errors.Is(err, ErrCloseClosedSession) {
+			errs = append(errs, err)
+		}
+	}
+	return errors.Join(errs...)
+}
+
 func (n *Node) storeSession(s *session.Session) {
+	n.ensureBindHook()
 	n.mu.Lock()
 	if n.sessions == nil {
 		n.sessions = make(map[int64]*session.Session)
 	}
+	if n.uidSessions == nil {
+		n.uidSessions = make(map[int64]map[int64]*session.Session)
+	}
 	n.sessions[s.ID()] = s
+	if uid := s.UID(); uid > 0 {
+		if n.uidSessions[uid] == nil {
+			n.uidSessions[uid] = make(map[int64]*session.Session)
+		}
+		n.uidSessions[uid][s.ID()] = s
+	}
 	n.mu.Unlock()
 }
 
@@ -346,7 +441,17 @@ func (n *Node) findSession(sid int64) *session.Session {
 
 func (n *Node) deleteSession(sid int64) {
 	n.mu.Lock()
-	delete(n.sessions, sid)
+	if s, ok := n.sessions[sid]; ok {
+		delete(n.sessions, sid)
+		if uid := s.UID(); uid > 0 {
+			if set := n.uidSessions[uid]; set != nil {
+				delete(set, sid)
+				if len(set) == 0 {
+					delete(n.uidSessions, uid)
+				}
+			}
+		}
+	}
 	n.mu.Unlock()
 }
 

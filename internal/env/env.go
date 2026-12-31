@@ -61,6 +61,9 @@ var (
 	// recovered handler panics. When nil, handler errors are logged.
 	ErrorHandler func(*session.Session, string, error)
 
+	// WriteBacklog sets the per-session outbound message queue capacity.
+	WriteBacklog = 16
+
 	// TimerPrecision controls the tick interval of the global scheduler timer.
 	TimerPrecision = time.Second
 

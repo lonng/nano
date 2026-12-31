@@ -38,6 +38,15 @@ type (
 	// a pipeline Channel. Returning a non-nil error aborts processing.
 	Func func(s *session.Session, msg *message.Message) error
 
+	// HandlerFunc represents a component handler invocation in an around-style
+	// middleware chain.
+	HandlerFunc func(s *session.Session, msg *message.Message) error
+
+	// Middleware wraps a HandlerFunc to run cross-cutting logic before and
+	// after component handler execution (for example, latency metrics, tracing,
+	// or error translation).
+	Middleware func(next HandlerFunc) HandlerFunc
+
 	// Pipeline groups the inbound and outbound interceptor channels attached to
 	// a Nano node.
 	Pipeline interface {
