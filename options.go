@@ -201,6 +201,16 @@ func WithHandshakeValidator(fn func(*session.Session, []byte) error) Option {
 	}
 }
 
+// WithErrorHandler registers a callback invoked whenever a component handler
+// returns a non-nil error or panics during execution. The callback runs on the
+// handler's scheduler goroutine so it may safely inspect the session or send an
+// error response via s.Response.
+func WithErrorHandler(fn func(s *session.Session, route string, err error)) Option {
+	return func(_ *cluster.Options) {
+		env.ErrorHandler = fn
+	}
+}
+
 // WithNodeId configures the Snowflake node ID used to generate unique session
 // IDs across multiple gate nodes. By default, the OS process ID is used.
 func WithNodeId(nodeID uint64) Option {

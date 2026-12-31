@@ -27,6 +27,7 @@ import (
 	"math/rand/v2"
 	"net"
 	"reflect"
+	"runtime/debug"
 	"sort"
 	"strings"
 	"sync"
@@ -451,10 +452,34 @@ func (h *LocalHandler) localProcess(handler *component.Handler, lastMid uint64, 
 			v.lastMid = lastMid
 		}
 
-		result := handler.Method.Func.Call(args)
-		if len(result) > 0 {
-			if err := result[0].Interface(); err != nil {
-				log.Println(fmt.Sprintf("Service %s returned error: %+v", msg.Route, err))
+		var callErr error
+		panicked := false
+		func() {
+			defer func() {
+				if r := recover(); r != nil {
+					panicked = true
+					log.Println(fmt.Sprintf("Service %s panicked: %+v\n%s", msg.Route, r, debug.Stack()))
+					callErr = fmt.Errorf("cluster: service %s panicked: %v", msg.Route, r)
+				}
+			}()
+
+			result := handler.Method.Func.Call(args)
+			if len(result) > 0 {
+				if errVal := result[0].Interface(); errVal != nil {
+					if err, ok := errVal.(error); ok {
+						callErr = err
+					} else {
+						callErr = fmt.Errorf("%v", errVal)
+					}
+				}
+			}
+		}()
+
+		if callErr != nil {
+			if errHandler := env.ErrorHandler; errHandler != nil {
+				errHandler(s, msg.Route, callErr)
+			} else if !panicked {
+				log.Println(fmt.Sprintf("Service %s returned error: %+v", msg.Route, callErr))
 			}
 		}
 	}
