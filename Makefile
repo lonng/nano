@@ -1,8 +1,12 @@
 # Makefile for Nano
 
 GO ?= go
+DOCKER_COMPOSE ?= docker compose
 
-.PHONY: all build test vet fmt lint bench proto
+.PHONY: all build test vet fmt lint bench proto \
+	e2e-build e2e e2e-standalone-tcp-tls e2e-standalone-hybrid \
+	e2e-cluster-minimal e2e-cluster-sharded e2e-examples-cluster \
+	e2e-chaos e2e-stress
 
 all: vet build test
 
@@ -14,15 +18,51 @@ test:
 
 vet:
 	$(GO) vet ./...
+	$(GO) vet -tags e2e ./tests/e2e
 
 fmt:
 	gofmt -s -w .
 
 lint:
 	golangci-lint run ./...
+	golangci-lint run --build-tags e2e ./tests/e2e
 
 bench:
 	$(GO) test -v -tags benchmark ./benchmark/io
 
 proto:
 	@cd ./cluster/clusterpb/proto && protoc --go_out=.. --go_opt=paths=source_relative --go-grpc_out=.. --go-grpc_opt=paths=source_relative *.proto
+
+e2e-build:
+	$(GO) test -tags e2e -c ./tests/e2e -o /dev/null
+
+define run_e2e
+	$(DOCKER_COMPOSE) -f $(1) up -d --build --wait; \
+	status=0; \
+	E2E_CHAOS_COMPOSE="$(CURDIR)/$(1)" $(GO) test -tags e2e -v -count=1 -timeout 5m -run '^$(2)$$' ./tests/e2e || status=$$?; \
+	$(DOCKER_COMPOSE) -f $(1) down -v --remove-orphans; \
+	exit $$status
+endef
+
+e2e-standalone-tcp-tls:
+	$(call run_e2e,tests/e2e/docker/compose.standalone-tcp-tls.yml,TestStandaloneTCPAndTLS)
+
+e2e-standalone-hybrid:
+	$(call run_e2e,tests/e2e/docker/compose.standalone-hybrid.yml,TestStandaloneHybrid)
+
+e2e-cluster-minimal:
+	$(call run_e2e,tests/e2e/docker/compose.cluster-minimal.yml,TestClusterMinimal)
+
+e2e-cluster-sharded:
+	$(call run_e2e,tests/e2e/docker/compose.cluster-sharded.yml,TestClusterSharded)
+
+e2e-examples-cluster:
+	$(call run_e2e,examples/cluster/docker-compose.yml,TestExamplesClusterSmoke)
+
+e2e-chaos:
+	$(call run_e2e,tests/e2e/docker/compose.cluster-chaos.yml,TestClusterChaos)
+
+e2e-stress:
+	$(call run_e2e,tests/e2e/docker/compose.cluster-sharded.yml,TestConcurrencyStressAndZeroLeaks)
+
+e2e: e2e-standalone-tcp-tls e2e-standalone-hybrid e2e-cluster-minimal e2e-cluster-sharded e2e-examples-cluster e2e-chaos e2e-stress

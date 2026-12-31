@@ -7,7 +7,8 @@ on:
     branches: [main]
 
 jobs:
-  test:
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -29,13 +30,56 @@ jobs:
           fi
 
       - name: Vet
-        run: go vet ./...
+        run: |
+          go vet ./...
+          go vet -tags e2e ./tests/e2e
 
-      - name: Build
-        run: go build -v ./...
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v7
+        with:
+          version: latest
+          args: ./...
+
+      - name: golangci-lint (E2E build tag)
+        uses: golangci/golangci-lint-action@v7
+        with:
+          version: latest
+          args: --build-tags e2e ./tests/e2e
+
+  unit-test:
+    name: Unit Tests (-race)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
 
       - name: Test
         run: go test -v -race -count=1 ./...
 
+  build-examples:
+    name: Build & Verify Examples/Tags
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build All Packages & Examples
+        run: go build -v ./...
+
       - name: Verify Benchmark Build
         run: go test -tags benchmark -c ./benchmark/io -o /dev/null
+
+      - name: Verify E2E Build
+        run: go test -tags e2e -c ./tests/e2e -o /dev/null
