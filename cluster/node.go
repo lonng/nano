@@ -72,6 +72,7 @@ type Options struct {
 	SingleSessionKickReason string
 	Metrics                 Metrics
 	HealthAddr              string
+	Discovery               Discovery
 }
 
 // Node represents a single server instance in a Nano deployment (standalone or
@@ -179,8 +180,9 @@ func (n *Node) Handler() *LocalHandler {
 }
 
 func (n *Node) initNode() error {
-	// Run in singleton mode when neither master nor advertise address is set.
-	if !n.IsMaster && n.AdvertiseAddr == "" {
+	// Run in singleton mode when neither master, advertise address, nor
+	// external discovery is configured.
+	if !n.IsMaster && n.AdvertiseAddr == "" && n.Discovery == nil {
 		return nil
 	}
 
@@ -199,15 +201,53 @@ func (n *Node) initNode() error {
 		}
 	}()
 
+	selfInfo := &clusterpb.MemberInfo{
+		Label:       n.Label,
+		ServiceAddr: n.ServiceAddr,
+		Services:    n.handler.LocalService(),
+	}
+
+	if n.Discovery != nil {
+		n.Discovery.Watch(
+			func(m *clusterpb.MemberInfo) {
+				if m == nil || m.ServiceAddr == n.ServiceAddr {
+					return
+				}
+				n.handler.addRemoteService(m)
+				n.cluster.addMember(m)
+			},
+			func(serviceAddr string) {
+				if serviceAddr == "" || serviceAddr == n.ServiceAddr {
+					return
+				}
+				_, _ = n.DelMember(context.Background(), &clusterpb.DelMemberRequest{
+					ServiceAddr: serviceAddr,
+				})
+			},
+		)
+
+		ctx, cancel := rpcContext()
+		peers, err := n.Discovery.Register(ctx, selfInfo)
+		cancel()
+		if err != nil {
+			return err
+		}
+		var remotePeers []*clusterpb.MemberInfo
+		for _, m := range peers {
+			if m != nil && m.ServiceAddr != n.ServiceAddr {
+				remotePeers = append(remotePeers, m)
+			}
+		}
+		n.handler.initRemoteService(remotePeers)
+		n.cluster.initMembers(remotePeers)
+		return nil
+	}
+
 	if n.IsMaster {
 		clusterpb.RegisterMasterServer(n.server, n.cluster)
 		member := &Member{
-			isMaster: true,
-			memberInfo: &clusterpb.MemberInfo{
-				Label:       n.Label,
-				ServiceAddr: n.ServiceAddr,
-				Services:    n.handler.LocalService(),
-			},
+			isMaster:   true,
+			memberInfo: selfInfo,
 		}
 		n.cluster.mu.Lock()
 		n.cluster.members = append(n.cluster.members, member)
@@ -220,11 +260,7 @@ func (n *Node) initNode() error {
 		}
 		client := clusterpb.NewMasterClient(pool.Get())
 		request := &clusterpb.RegisterRequest{
-			MemberInfo: &clusterpb.MemberInfo{
-				Label:       n.Label,
-				ServiceAddr: n.ServiceAddr,
-				Services:    n.handler.LocalService(),
-			},
+			MemberInfo: selfInfo,
 		}
 		for {
 			ctx, cancel := rpcContext()
@@ -264,7 +300,16 @@ func (n *Node) Shutdown() {
 		n.cluster.stop()
 	}
 
-	if !n.IsMaster && n.AdvertiseAddr != "" && n.rpcClient != nil {
+	if n.Discovery != nil {
+		ctx, cancel := rpcContext()
+		if err := n.Discovery.Unregister(ctx, n.ServiceAddr); err != nil {
+			log.Println("Failed to unregister node from discovery:", err)
+		}
+		cancel()
+		if err := n.Discovery.Close(); err != nil {
+			log.Println("Failed to close discovery:", err)
+		}
+	} else if !n.IsMaster && n.AdvertiseAddr != "" && n.rpcClient != nil {
 		pool, err := n.rpcClient.getConnPool(n.AdvertiseAddr)
 		if err != nil {
 			log.Println("Failed to retrieve master connection pool:", err)

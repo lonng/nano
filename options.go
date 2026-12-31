@@ -329,6 +329,15 @@ func WithHealthAddr(addr string) Option {
 	}
 }
 
+// WithDiscovery configures a pluggable cluster.Discovery backend (such as etcd,
+// Consul, NATS, or Kubernetes) for cluster service registration and peer
+// membership updates instead of Nano's built-in Master node.
+func WithDiscovery(d cluster.Discovery) Option {
+	return func(opt *cluster.Options) {
+		opt.Discovery = d
+	}
+}
+
 // WithNodeId configures the Snowflake node ID used to generate unique session
 // IDs across multiple gate nodes. By default, the OS process ID is used.
 func WithNodeId(nodeID uint64) Option {
