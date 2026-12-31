@@ -1,0 +1,68 @@
+services:
+  master:
+    build:
+      context: ../../..
+      dockerfile: tests/e2e/docker/Dockerfile
+    environment:
+      NANO_ROLE: master
+      NANO_LABEL: master
+      NANO_LISTEN: "master:34567"
+      NANO_HEALTH_ADDR: ":18080"
+      NANO_HEARTBEAT: "2s"
+    ports:
+      - "18080:18080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:18080/readyz"]
+      interval: 1s
+      timeout: 2s
+      retries: 20
+
+  room-1:
+    build:
+      context: ../../..
+      dockerfile: tests/e2e/docker/Dockerfile
+    environment:
+      NANO_ROLE: room
+      NANO_LABEL: room-1
+      NANO_MASTER: "master:34567"
+      NANO_LISTEN: "room-1:34580"
+      NANO_HEALTH_ADDR: ":18082"
+      NANO_HEARTBEAT: "2s"
+    depends_on:
+      master:
+        condition: service_healthy
+    ports:
+      - "18082:18082"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:18082/readyz"]
+      interval: 1s
+      timeout: 2s
+      retries: 20
+
+  gate-1:
+    build:
+      context: ../../..
+      dockerfile: tests/e2e/docker/Dockerfile
+    environment:
+      NANO_ROLE: gate
+      NANO_LABEL: gate-1
+      NANO_MASTER: "master:34567"
+      NANO_LISTEN: "gate-1:34570"
+      NANO_CLIENT_ADDR: ":34590"
+      NANO_HEALTH_ADDR: ":18081"
+      NANO_TRANSPORT: hybrid
+      NANO_NODE_ID: "11"
+      NANO_HEARTBEAT: "2s"
+    depends_on:
+      master:
+        condition: service_healthy
+      room-1:
+        condition: service_healthy
+    ports:
+      - "34590:34590"
+      - "18081:18081"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:18081/readyz"]
+      interval: 1s
+      timeout: 2s
+      retries: 20

@@ -1,0 +1,124 @@
+services:
+  master:
+    build:
+      context: ../../..
+      dockerfile: tests/e2e/docker/Dockerfile
+    environment:
+      NANO_ROLE: master
+      NANO_LABEL: master
+      NANO_LISTEN: "master:34567"
+      NANO_HEALTH_ADDR: ":18080"
+      NANO_HEARTBEAT: "1s"
+    ports:
+      - "18080:18080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:18080/readyz"]
+      interval: 1s
+      timeout: 2s
+      retries: 20
+
+  room-1:
+    build:
+      context: ../../..
+      dockerfile: tests/e2e/docker/Dockerfile
+    environment:
+      NANO_ROLE: room
+      NANO_LABEL: room-1
+      NANO_MASTER: "master:34567"
+      NANO_LISTEN: "room-1:34581"
+      NANO_HEALTH_ADDR: ":18083"
+      NANO_HEARTBEAT: "1s"
+    depends_on:
+      master:
+        condition: service_healthy
+    ports:
+      - "18083:18083"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:18083/readyz"]
+      interval: 1s
+      timeout: 2s
+      retries: 20
+
+  room-2:
+    build:
+      context: ../../..
+      dockerfile: tests/e2e/docker/Dockerfile
+    environment:
+      NANO_ROLE: room
+      NANO_LABEL: room-2
+      NANO_MASTER: "master:34567"
+      NANO_LISTEN: "room-2:34582"
+      NANO_HEALTH_ADDR: ":18084"
+      NANO_HEARTBEAT: "1s"
+    depends_on:
+      master:
+        condition: service_healthy
+    ports:
+      - "18084:18084"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:18084/readyz"]
+      interval: 1s
+      timeout: 2s
+      retries: 20
+
+  gate-1:
+    build:
+      context: ../../..
+      dockerfile: tests/e2e/docker/Dockerfile
+    environment:
+      NANO_ROLE: gate
+      NANO_LABEL: gate-1
+      NANO_MASTER: "master:34567"
+      NANO_LISTEN: "gate-1:34571"
+      NANO_CLIENT_ADDR: ":34591"
+      NANO_HEALTH_ADDR: ":18081"
+      NANO_TRANSPORT: hybrid
+      NANO_NODE_ID: "31"
+      NANO_HEARTBEAT: "1s"
+      NANO_RPC_TIMEOUT: "2s"
+    depends_on:
+      master:
+        condition: service_healthy
+      room-1:
+        condition: service_healthy
+      room-2:
+        condition: service_healthy
+    ports:
+      - "34591:34591"
+      - "18081:18081"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:18081/readyz"]
+      interval: 1s
+      timeout: 2s
+      retries: 20
+
+  gate-2:
+    build:
+      context: ../../..
+      dockerfile: tests/e2e/docker/Dockerfile
+    environment:
+      NANO_ROLE: gate
+      NANO_LABEL: gate-2
+      NANO_MASTER: "master:34567"
+      NANO_LISTEN: "gate-2:34572"
+      NANO_CLIENT_ADDR: ":34592"
+      NANO_HEALTH_ADDR: ":18082"
+      NANO_TRANSPORT: hybrid
+      NANO_NODE_ID: "32"
+      NANO_HEARTBEAT: "1s"
+      NANO_RPC_TIMEOUT: "2s"
+    depends_on:
+      master:
+        condition: service_healthy
+      room-1:
+        condition: service_healthy
+      room-2:
+        condition: service_healthy
+    ports:
+      - "34592:34592"
+      - "18082:18082"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:18082/readyz"]
+      interval: 1s
+      timeout: 2s
+      retries: 20
