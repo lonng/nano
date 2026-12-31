@@ -105,6 +105,18 @@ func (a *acceptor) Close() error {
 	return err
 }
 
+// Kick implements session.Kicker by requesting the originating gate node to
+// send a protocol-level kick notification before closing the client session.
+func (a *acceptor) Kick(reason string) error {
+	request := &clusterpb.CloseSessionRequest{
+		SessionId: a.sid,
+		Reason:    reason,
+		Kick:      true,
+	}
+	_, err := a.gateClient.CloseSession(context.Background(), request)
+	return err
+}
+
 // RemoteAddr implements session.NetworkEntity.
 func (*acceptor) RemoteAddr() net.Addr {
 	return mock.NetAddr{}

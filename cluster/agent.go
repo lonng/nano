@@ -21,10 +21,12 @@
 package cluster
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
 	"reflect"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -38,7 +40,10 @@ import (
 	"github.com/lonng/nano/session"
 )
 
-const agentWriteBacklog = 16
+const (
+	agentWriteBacklog = 16
+	kickWriteTimeout  = 2 * time.Second
+)
 
 var (
 	// ErrBrokenPipe is returned when writing to a closed connection or agent.
@@ -48,10 +53,12 @@ var (
 )
 
 type (
-	// agent implements session.NetworkEntity for a directly connected client.
+	// agent implements session.NetworkEntity and session.Kicker for a directly
+	// connected client.
 	agent struct {
 		session  *session.Session
 		conn     net.Conn
+		writeMu  sync.Mutex
 		lastMid  uint64
 		state    int32
 		chDie    chan struct{}
@@ -62,6 +69,10 @@ type (
 
 		rpcHandler rpcHandler
 		srv        reflect.Value
+	}
+
+	kickPayload struct {
+		Reason string `json:"reason"`
 	}
 
 	pendingMessage struct {
@@ -182,6 +193,60 @@ func (a *agent) ResponseMid(mid uint64, v any) error {
 	return a.send(pendingMessage{typ: message.Response, mid: mid, payload: v})
 }
 
+func (a *agent) writeConn(data []byte) error {
+	a.writeMu.Lock()
+	defer a.writeMu.Unlock()
+	_, err := a.conn.Write(data)
+	return err
+}
+
+func encodeKickPacket(reason string) ([]byte, error) {
+	var payload []byte
+	if reason != "" {
+		var err error
+		payload, err = json.Marshal(kickPayload{Reason: reason})
+		if err != nil {
+			return nil, err
+		}
+	}
+	return codec.Encode(packet.Kick, payload)
+}
+
+// Kick implements session.Kicker. It marks the agent closed, delivers a
+// best-effort protocol-level kick packet with an optional reason, schedules
+// session lifetime close callbacks, and closes the underlying connection.
+func (a *agent) Kick(reason string) error {
+	if atomic.SwapInt32(&a.state, statusClosed) == statusClosed {
+		return ErrCloseClosedSession
+	}
+
+	if env.Debug {
+		log.Println(fmt.Sprintf("Session kicked, ID=%d, UID=%d, IP=%s, Reason=%q",
+			a.session.ID(), a.session.UID(), a.conn.RemoteAddr(), reason))
+	}
+
+	select {
+	case <-a.chDie:
+	default:
+		close(a.chDie)
+	}
+
+	if pkt, err := encodeKickPacket(reason); err != nil {
+		log.Println("Encode kick packet failed:", err.Error())
+	} else {
+		a.writeMu.Lock()
+		_ = a.conn.SetWriteDeadline(time.Now().Add(kickWriteTimeout))
+		if _, err := a.conn.Write(pkt); err != nil && env.Debug {
+			log.Println("Write kick packet failed:", err.Error())
+		}
+		a.writeMu.Unlock()
+	}
+
+	scheduler.PushTask(func() { session.Lifetime.Close(a.session) })
+
+	return a.conn.Close()
+}
+
 // Close implements session.NetworkEntity. It marks the agent closed, schedules
 // session lifetime close callbacks, and closes the underlying connection.
 func (a *agent) Close() error {
@@ -250,7 +315,7 @@ func (a *agent) write() {
 			chWrite <- hbd
 
 		case data := <-chWrite:
-			if _, err := a.conn.Write(data); err != nil {
+			if err := a.writeConn(data); err != nil {
 				log.Println(err.Error())
 				return
 			}

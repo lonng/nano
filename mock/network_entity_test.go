@@ -71,4 +71,16 @@ func TestNetworkEntity(t *testing.T) {
 	if err := entity.Close(); err != nil {
 		t.Fatalf("Close failed: %v", err)
 	}
+	if !entity.Closed() || entity.Kicked() {
+		t.Fatalf("unexpected close state: closed=%v kicked=%v", entity.Closed(), entity.Kicked())
+	}
+
+	kickEntity := mock.NewNetworkEntity()
+	if err := kickEntity.Kick("maintenance"); err != nil {
+		t.Fatalf("Kick failed: %v", err)
+	}
+	if !kickEntity.Kicked() || !kickEntity.Closed() || kickEntity.KickReason() != "maintenance" {
+		t.Fatalf("unexpected kick state: kicked=%v closed=%v reason=%q",
+			kickEntity.Kicked(), kickEntity.Closed(), kickEntity.KickReason())
+	}
 }
