@@ -23,6 +23,7 @@
 package session
 
 import (
+	"context"
 	"errors"
 	"maps"
 	"net"
@@ -67,8 +68,18 @@ type BatchPusher interface {
 	BatchPush(sessionIDs []int64, route string, data []byte) error
 }
 
+// Caller is an optional interface implemented by NetworkEntity types that
+// support synchronous session-scoped request-response RPC calls.
+type Caller interface {
+	Call(ctx context.Context, route string, req, resp any) error
+}
+
 // ErrIllegalUID is returned by Session.Bind when uid is less than 1.
 var ErrIllegalUID = errors.New("session: illegal uid")
+
+// ErrCallUnsupported is returned by Session.Call when the underlying
+// NetworkEntity does not support synchronous request-response RPC calls.
+var ErrCallUnsupported = errors.New("session: synchronous Call is not supported by network entity")
 
 // Session represents a connected client session and stores per-connection
 // key-value state for the duration of the connection. A *Session is passed as
@@ -116,6 +127,20 @@ func (s *Session) Router() *Router {
 // RPC forwards a notify message to a remote cluster service on route.
 func (s *Session) RPC(route string, v any) error {
 	return s.entity.RPC(route, v)
+}
+
+// Call invokes a session-scoped request-response RPC on route, serializing req
+// and decoding the remote handler's response into resp (when non-nil).
+// Calls remain anchored to this session's identity, UID, and sticky router.
+func (s *Session) Call(ctx context.Context, route string, req, resp any) error {
+	if s.entity == nil {
+		return ErrCallUnsupported
+	}
+	caller, ok := s.entity.(Caller)
+	if !ok {
+		return ErrCallUnsupported
+	}
+	return caller.Call(ctx, route, req, resp)
 }
 
 // Push sends a server-initiated message to the client on route.

@@ -95,7 +95,7 @@ func TestAgentWriteCoalescing(t *testing.T) {
 	clientConn, serverConn := net.Pipe()
 	defer func() { _ = clientConn.Close() }()
 
-	a := newAgent(serverConn, nil, nil)
+	a := newAgent(serverConn, nil, nil, nil)
 	go a.write()
 	defer func() { _ = a.Close() }()
 

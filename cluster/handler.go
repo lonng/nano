@@ -21,6 +21,7 @@
 package cluster
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -56,7 +57,9 @@ var (
 	hbd         []byte // cached heartbeat packet
 )
 
-type rpcHandler func(session *session.Session, msg *message.Message, noCopy bool)
+type rpcHandler func(session *session.Session, msg *message.Message, noCopy bool) error
+
+type callHandler func(ctx context.Context, s *session.Session, route string, req, resp any) error
 
 // CustomerRemoteServiceRoute selects which remote cluster member handles a
 // request for service on behalf of session. Returning nil drops the request.
@@ -287,7 +290,7 @@ func (h *LocalHandler) handle(conn net.Conn) {
 		_ = conn.SetReadDeadline(time.Now().Add(env.HandshakeTimeout))
 	}
 
-	a := newAgent(conn, h.pipeline, h.remoteProcess)
+	a := newAgent(conn, h.pipeline, h.remoteProcess, h.callProcess)
 	h.currentNode.storeSession(a.session)
 
 	go a.write()
@@ -446,42 +449,45 @@ func (h *LocalHandler) findMembers(service string) []*clusterpb.MemberInfo {
 	return h.remoteServices[service]
 }
 
-func (h *LocalHandler) remoteProcess(s *session.Session, msg *message.Message, noCopy bool) {
-	index := strings.LastIndex(msg.Route, ".")
+func (h *LocalHandler) selectRemoteAddr(s *session.Session, route string) (string, error) {
+	index := strings.LastIndex(route, ".")
 	if index < 0 {
-		log.Println(fmt.Sprintf("nano/handler: invalid route %s", msg.Route))
-		return
+		return "", fmt.Errorf("cluster: invalid route %s", route)
 	}
 
-	service := msg.Route[:index]
+	service := route[:index]
 	members := h.findMembers(service)
 	if len(members) == 0 {
-		log.Println(fmt.Sprintf("nano/handler: service for route %s not found (did you register it?)", msg.Route))
-		return
+		return "", fmt.Errorf("cluster: service for route %s not found", route)
 	}
 
-	// Select a target member: reuse any sticky binding in the session router,
-	// otherwise invoke the custom router if configured or pick one at random.
-	var remoteAddr string
 	if addr, found := s.Router().Find(service); found {
-		remoteAddr = addr
-	} else if h.currentNode.RemoteServiceRoute != nil {
+		return addr, nil
+	}
+	if h.currentNode.RemoteServiceRoute != nil {
 		member := h.currentNode.RemoteServiceRoute(service, s, members)
 		if member == nil {
-			log.Println(fmt.Sprintf("nano/handler: custom remote service route returned nil for %s", msg.Route))
-			return
+			return "", fmt.Errorf("cluster: custom remote service route returned nil for %s", route)
 		}
-		remoteAddr = member.ServiceAddr
-		s.Router().Bind(service, remoteAddr)
-	} else {
-		remoteAddr = members[rand.IntN(len(members))].ServiceAddr
-		s.Router().Bind(service, remoteAddr)
+		s.Router().Bind(service, member.ServiceAddr)
+		return member.ServiceAddr, nil
+	}
+	addr := members[rand.IntN(len(members))].ServiceAddr
+	s.Router().Bind(service, addr)
+	return addr, nil
+}
+
+func (h *LocalHandler) remoteProcess(s *session.Session, msg *message.Message, noCopy bool) error {
+	remoteAddr, err := h.selectRemoteAddr(s, msg.Route)
+	if err != nil {
+		log.Println(err.Error())
+		return err
 	}
 
 	pool, err := h.currentNode.rpcClient.getConnPool(remoteAddr)
 	if err != nil {
 		log.Println(err)
-		return
+		return err
 	}
 
 	data := msg.Data
@@ -530,7 +536,181 @@ func (h *LocalHandler) remoteProcess(s *session.Session, msg *message.Message, n
 	}
 	if err != nil {
 		log.Println(fmt.Sprintf("Process remote message (%d:%s) failed: %+v", msg.ID, msg.Route, err))
+		return err
 	}
+	return nil
+}
+
+// callCaptureEntity wraps a session's NetworkEntity during synchronous Call
+// execution so that Response/ResponseMid capture serialized reply bytes instead
+// of writing directly to the client socket.
+type callCaptureEntity struct {
+	session.NetworkEntity
+	reply []byte
+}
+
+func (c *callCaptureEntity) LastMid() uint64 { return 1 }
+
+func (c *callCaptureEntity) Response(v any) error {
+	return c.ResponseMid(1, v)
+}
+
+func (c *callCaptureEntity) ResponseMid(_ uint64, v any) error {
+	data, err := message.Serialize(v)
+	if err != nil {
+		return err
+	}
+	c.reply = data
+	return nil
+}
+
+func decodeCallReply(data []byte, resp any) error {
+	if resp == nil || len(data) == 0 {
+		return nil
+	}
+	if rawOut, ok := resp.(*[]byte); ok {
+		cp := make([]byte, len(data))
+		copy(cp, data)
+		*rawOut = cp
+		return nil
+	}
+	return env.Serializer.Unmarshal(data, resp)
+}
+
+func (h *LocalHandler) invokeLocalCall(handler *component.Handler, s *session.Session, msg *message.Message) ([]byte, error) {
+	if pipe := h.pipeline; pipe != nil {
+		if err := pipe.Inbound().Process(s, msg); err != nil {
+			return nil, err
+		}
+	}
+
+	var data any
+	if handler.IsRawArg {
+		data = msg.Data
+	} else {
+		data = reflect.New(handler.Type.Elem()).Interface()
+		if err := env.Serializer.Unmarshal(msg.Data, data); err != nil {
+			return nil, err
+		}
+	}
+
+	capture := &callCaptureEntity{NetworkEntity: s.NetworkEntity()}
+	callSess := session.NewWithID(s.ID(), capture)
+	if uid := s.UID(); uid > 0 {
+		_ = callSess.Bind(uid)
+	}
+	callSess.Restore(s.State())
+
+	args := []reflect.Value{handler.Receiver, reflect.ValueOf(callSess), reflect.ValueOf(data)}
+
+	var callErr error
+	func() {
+		defer func() {
+			if r := recover(); r != nil {
+				log.Println(fmt.Sprintf("Service %s panicked during Call: %+v\n%s", msg.Route, r, debug.Stack()))
+				callErr = fmt.Errorf("cluster: service %s panicked: %v", msg.Route, r)
+			}
+		}()
+
+		invoke := func(sess *session.Session, m *message.Message) error {
+			result := handler.Method.Func.Call(args)
+			if len(result) > 0 {
+				if errVal := result[0].Interface(); errVal != nil {
+					if err, ok := errVal.(error); ok {
+						return err
+					}
+					return fmt.Errorf("%v", errVal)
+				}
+			}
+			return nil
+		}
+		if mws := h.middlewares; len(mws) > 0 {
+			for i := len(mws) - 1; i >= 0; i-- {
+				invoke = mws[i](invoke)
+			}
+		}
+		callErr = invoke(callSess, msg)
+	}()
+
+	if callErr != nil {
+		return nil, callErr
+	}
+	return capture.reply, nil
+}
+
+func (h *LocalHandler) callProcess(ctx context.Context, s *session.Session, route string, req, resp any) error {
+	if ctx == nil {
+		var cancel context.CancelFunc
+		ctx, cancel = rpcContext()
+		defer cancel()
+	} else if _, hasDeadline := ctx.Deadline(); !hasDeadline && env.RPCTimeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, env.RPCTimeout)
+		defer cancel()
+	}
+
+	reqBytes, err := message.Serialize(req)
+	if err != nil {
+		return err
+	}
+
+	// Execute synchronously in-process when the target route is local to avoid
+	// self-deadlocking on the single logic scheduler goroutine.
+	if handler, found := h.localHandlers[route]; found {
+		msg := &message.Message{
+			Type:  message.Request,
+			ID:    1,
+			Route: route,
+			Data:  reqBytes,
+		}
+		replyBytes, callErr := h.invokeLocalCall(handler, s, msg)
+		if callErr != nil {
+			return callErr
+		}
+		return decodeCallReply(replyBytes, resp)
+	}
+
+	remoteAddr, err := h.selectRemoteAddr(s, route)
+	if err != nil {
+		return err
+	}
+	if h.currentNode == nil || h.currentNode.rpcClient == nil {
+		return ErrBrokenPipe
+	}
+	pool, err := h.currentNode.rpcClient.getConnPool(remoteAddr)
+	if err != nil {
+		return err
+	}
+
+	gateAddr := h.currentNode.ServiceAddr
+	sessionID := s.ID()
+	if v, ok := s.NetworkEntity().(*acceptor); ok {
+		gateAddr = v.gateAddr
+		sessionID = v.sid
+	}
+
+	var clientAddr string
+	if addr := s.RemoteAddr(); addr != nil {
+		clientAddr = addr.String()
+	}
+
+	client := clusterpb.NewMemberClient(pool.Get())
+	reply, err := client.HandleCall(ctx, &clusterpb.RequestMessage{
+		GateAddr:   gateAddr,
+		SessionId:  sessionID,
+		Id:         1,
+		Route:      route,
+		Data:       reqBytes,
+		Uid:        s.UID(),
+		RemoteAddr: clientAddr,
+	})
+	if err != nil {
+		return err
+	}
+	if reply.Error != "" {
+		return errors.New(reply.Error)
+	}
+	return decodeCallReply(reply.Data, resp)
 }
 
 func (h *LocalHandler) processMessage(a *agent, msg *message.Message) {
@@ -547,7 +727,7 @@ func (h *LocalHandler) processMessage(a *agent, msg *message.Message) {
 
 	handler, found := h.localHandlers[msg.Route]
 	if !found {
-		h.remoteProcess(a.session, msg, false)
+		_ = h.remoteProcess(a.session, msg, false)
 	} else {
 		h.localProcess(handler, lastMid, a.session, msg)
 	}

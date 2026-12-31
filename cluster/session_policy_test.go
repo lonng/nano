@@ -44,7 +44,7 @@ func TestAgentConfigurableWriteBacklog(t *testing.T) {
 		_ = c2.Close()
 	}()
 
-	a := newAgent(c1, nil, nil)
+	a := newAgent(c1, nil, nil, nil)
 	if a.backlog != 2 {
 		t.Fatalf("backlog = %d, want 2", a.backlog)
 	}

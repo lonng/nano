@@ -465,11 +465,12 @@ func (n *Node) findOrCreateSession(sid int64, gateAddr string, uid int64, client
 			return nil, err
 		}
 		ac := &acceptor{
-			sid:        sid,
-			gateClient: clusterpb.NewMemberClient(conns.Get()),
-			rpcHandler: n.handler.remoteProcess,
-			gateAddr:   gateAddr,
-			remoteAddr: clientAddr,
+			sid:         sid,
+			gateClient:  clusterpb.NewMemberClient(conns.Get()),
+			rpcHandler:  n.handler.remoteProcess,
+			callHandler: n.handler.callProcess,
+			gateAddr:    gateAddr,
+			remoteAddr:  clientAddr,
 		}
 		s = session.NewWithID(sid, ac)
 		ac.session = s
@@ -524,6 +525,73 @@ func (n *Node) HandleNotify(_ context.Context, req *clusterpb.NotifyMessage) (*c
 	}
 	n.handler.localProcess(handler, 0, s, msg)
 	return &clusterpb.MemberHandleResponse{}, nil
+}
+
+// HandleCall implements clusterpb.MemberServer by dispatching a synchronous
+// session-scoped request-response RPC on this node's scheduler and returning
+// the serialized response bytes or error string.
+func (n *Node) HandleCall(ctx context.Context, req *clusterpb.RequestMessage) (*clusterpb.CallResponse, error) {
+	handler, found := n.handler.localHandlers[req.Route]
+	if !found {
+		return &clusterpb.CallResponse{
+			Error: fmt.Sprintf("cluster: service not found on current node: %s", req.Route),
+		}, nil
+	}
+	s, err := n.findOrCreateSession(req.SessionId, req.GateAddr, req.Uid, req.RemoteAddr)
+	if err != nil {
+		return nil, err
+	}
+	msg := &message.Message{
+		Type:  message.Request,
+		ID:    req.Id,
+		Route: req.Route,
+		Data:  req.Data,
+	}
+
+	type callResult struct {
+		data []byte
+		err  error
+	}
+	resCh := make(chan callResult, 1)
+	task := func() {
+		data, callErr := n.handler.invokeLocalCall(handler, s, msg)
+		resCh <- callResult{data: data, err: callErr}
+	}
+
+	index := strings.LastIndex(req.Route, ".")
+	if index < 0 {
+		return &clusterpb.CallResponse{
+			Error: fmt.Sprintf("cluster: invalid route %s", req.Route),
+		}, nil
+	}
+	service := req.Route[:index]
+	if svc, ok := n.handler.localServices[service]; ok && svc.SchedName != "" {
+		sched := s.Value(svc.SchedName)
+		if sched == nil {
+			return &clusterpb.CallResponse{
+				Error: fmt.Sprintf("cluster: scheduler.LocalScheduler not found for key %s", svc.SchedName),
+			}, nil
+		}
+		local, ok := sched.(scheduler.LocalScheduler)
+		if !ok {
+			return &clusterpb.CallResponse{
+				Error: fmt.Sprintf("cluster: type %T does not implement scheduler.LocalScheduler", sched),
+			}, nil
+		}
+		local.Schedule(task)
+	} else {
+		scheduler.PushTask(task)
+	}
+
+	select {
+	case res := <-resCh:
+		if res.err != nil {
+			return &clusterpb.CallResponse{Error: res.err.Error()}, nil
+		}
+		return &clusterpb.CallResponse{Data: res.data}, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 // HandlePush implements clusterpb.MemberServer.

@@ -199,6 +199,7 @@ var Master_ServiceDesc = grpc.ServiceDesc{
 const (
 	Member_HandleRequest_FullMethodName   = "/clusterpb.Member/HandleRequest"
 	Member_HandleNotify_FullMethodName    = "/clusterpb.Member/HandleNotify"
+	Member_HandleCall_FullMethodName      = "/clusterpb.Member/HandleCall"
 	Member_HandlePush_FullMethodName      = "/clusterpb.Member/HandlePush"
 	Member_HandleBatchPush_FullMethodName = "/clusterpb.Member/HandleBatchPush"
 	Member_HandleResponse_FullMethodName  = "/clusterpb.Member/HandleResponse"
@@ -215,6 +216,7 @@ const (
 type MemberClient interface {
 	HandleRequest(ctx context.Context, in *RequestMessage, opts ...grpc.CallOption) (*MemberHandleResponse, error)
 	HandleNotify(ctx context.Context, in *NotifyMessage, opts ...grpc.CallOption) (*MemberHandleResponse, error)
+	HandleCall(ctx context.Context, in *RequestMessage, opts ...grpc.CallOption) (*CallResponse, error)
 	HandlePush(ctx context.Context, in *PushMessage, opts ...grpc.CallOption) (*MemberHandleResponse, error)
 	HandleBatchPush(ctx context.Context, in *BatchPushMessage, opts ...grpc.CallOption) (*BatchPushResponse, error)
 	HandleResponse(ctx context.Context, in *ResponseMessage, opts ...grpc.CallOption) (*MemberHandleResponse, error)
@@ -247,6 +249,16 @@ func (c *memberClient) HandleNotify(ctx context.Context, in *NotifyMessage, opts
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(MemberHandleResponse)
 	err := c.cc.Invoke(ctx, Member_HandleNotify_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *memberClient) HandleCall(ctx context.Context, in *RequestMessage, opts ...grpc.CallOption) (*CallResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(CallResponse)
+	err := c.cc.Invoke(ctx, Member_HandleCall_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -339,6 +351,7 @@ func (c *memberClient) SyncSession(ctx context.Context, in *SyncSessionRequest, 
 type MemberServer interface {
 	HandleRequest(context.Context, *RequestMessage) (*MemberHandleResponse, error)
 	HandleNotify(context.Context, *NotifyMessage) (*MemberHandleResponse, error)
+	HandleCall(context.Context, *RequestMessage) (*CallResponse, error)
 	HandlePush(context.Context, *PushMessage) (*MemberHandleResponse, error)
 	HandleBatchPush(context.Context, *BatchPushMessage) (*BatchPushResponse, error)
 	HandleResponse(context.Context, *ResponseMessage) (*MemberHandleResponse, error)
@@ -362,6 +375,9 @@ func (UnimplementedMemberServer) HandleRequest(context.Context, *RequestMessage)
 }
 func (UnimplementedMemberServer) HandleNotify(context.Context, *NotifyMessage) (*MemberHandleResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method HandleNotify not implemented")
+}
+func (UnimplementedMemberServer) HandleCall(context.Context, *RequestMessage) (*CallResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method HandleCall not implemented")
 }
 func (UnimplementedMemberServer) HandlePush(context.Context, *PushMessage) (*MemberHandleResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method HandlePush not implemented")
@@ -440,6 +456,24 @@ func _Member_HandleNotify_Handler(srv interface{}, ctx context.Context, dec func
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(MemberServer).HandleNotify(ctx, req.(*NotifyMessage))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Member_HandleCall_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(RequestMessage)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MemberServer).HandleCall(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Member_HandleCall_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MemberServer).HandleCall(ctx, req.(*RequestMessage))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -602,6 +636,10 @@ var Member_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "HandleNotify",
 			Handler:    _Member_HandleNotify_Handler,
+		},
+		{
+			MethodName: "HandleCall",
+			Handler:    _Member_HandleCall_Handler,
 		},
 		{
 			MethodName: "HandlePush",

@@ -765,6 +765,58 @@ func (*MemberHandleResponse) Descriptor() ([]byte, []int) {
 	return file_cluster_proto_rawDescGZIP(), []int{13}
 }
 
+type CallResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Data          []byte                 `protobuf:"bytes,1,opt,name=data,proto3" json:"data,omitempty"`
+	Error         string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CallResponse) Reset() {
+	*x = CallResponse{}
+	mi := &file_cluster_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CallResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CallResponse) ProtoMessage() {}
+
+func (x *CallResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_cluster_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CallResponse.ProtoReflect.Descriptor instead.
+func (*CallResponse) Descriptor() ([]byte, []int) {
+	return file_cluster_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *CallResponse) GetData() []byte {
+	if x != nil {
+		return x.Data
+	}
+	return nil
+}
+
+func (x *CallResponse) GetError() string {
+	if x != nil {
+		return x.Error
+	}
+	return ""
+}
+
 type NewMemberRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	MemberInfo    *MemberInfo            `protobuf:"bytes,1,opt,name=memberInfo,proto3" json:"memberInfo,omitempty"`
@@ -774,7 +826,7 @@ type NewMemberRequest struct {
 
 func (x *NewMemberRequest) Reset() {
 	*x = NewMemberRequest{}
-	mi := &file_cluster_proto_msgTypes[14]
+	mi := &file_cluster_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -786,7 +838,7 @@ func (x *NewMemberRequest) String() string {
 func (*NewMemberRequest) ProtoMessage() {}
 
 func (x *NewMemberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cluster_proto_msgTypes[14]
+	mi := &file_cluster_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -799,7 +851,7 @@ func (x *NewMemberRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NewMemberRequest.ProtoReflect.Descriptor instead.
 func (*NewMemberRequest) Descriptor() ([]byte, []int) {
-	return file_cluster_proto_rawDescGZIP(), []int{14}
+	return file_cluster_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *NewMemberRequest) GetMemberInfo() *MemberInfo {
@@ -817,7 +869,7 @@ type NewMemberResponse struct {
 
 func (x *NewMemberResponse) Reset() {
 	*x = NewMemberResponse{}
-	mi := &file_cluster_proto_msgTypes[15]
+	mi := &file_cluster_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -829,7 +881,7 @@ func (x *NewMemberResponse) String() string {
 func (*NewMemberResponse) ProtoMessage() {}
 
 func (x *NewMemberResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cluster_proto_msgTypes[15]
+	mi := &file_cluster_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -842,7 +894,7 @@ func (x *NewMemberResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NewMemberResponse.ProtoReflect.Descriptor instead.
 func (*NewMemberResponse) Descriptor() ([]byte, []int) {
-	return file_cluster_proto_rawDescGZIP(), []int{15}
+	return file_cluster_proto_rawDescGZIP(), []int{16}
 }
 
 type DelMemberRequest struct {
@@ -854,7 +906,7 @@ type DelMemberRequest struct {
 
 func (x *DelMemberRequest) Reset() {
 	*x = DelMemberRequest{}
-	mi := &file_cluster_proto_msgTypes[16]
+	mi := &file_cluster_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -866,7 +918,7 @@ func (x *DelMemberRequest) String() string {
 func (*DelMemberRequest) ProtoMessage() {}
 
 func (x *DelMemberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cluster_proto_msgTypes[16]
+	mi := &file_cluster_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -879,7 +931,7 @@ func (x *DelMemberRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DelMemberRequest.ProtoReflect.Descriptor instead.
 func (*DelMemberRequest) Descriptor() ([]byte, []int) {
-	return file_cluster_proto_rawDescGZIP(), []int{16}
+	return file_cluster_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *DelMemberRequest) GetServiceAddr() string {
@@ -897,7 +949,7 @@ type DelMemberResponse struct {
 
 func (x *DelMemberResponse) Reset() {
 	*x = DelMemberResponse{}
-	mi := &file_cluster_proto_msgTypes[17]
+	mi := &file_cluster_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -909,7 +961,7 @@ func (x *DelMemberResponse) String() string {
 func (*DelMemberResponse) ProtoMessage() {}
 
 func (x *DelMemberResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cluster_proto_msgTypes[17]
+	mi := &file_cluster_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -922,7 +974,7 @@ func (x *DelMemberResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DelMemberResponse.ProtoReflect.Descriptor instead.
 func (*DelMemberResponse) Descriptor() ([]byte, []int) {
-	return file_cluster_proto_rawDescGZIP(), []int{17}
+	return file_cluster_proto_rawDescGZIP(), []int{18}
 }
 
 type SessionClosedRequest struct {
@@ -934,7 +986,7 @@ type SessionClosedRequest struct {
 
 func (x *SessionClosedRequest) Reset() {
 	*x = SessionClosedRequest{}
-	mi := &file_cluster_proto_msgTypes[18]
+	mi := &file_cluster_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -946,7 +998,7 @@ func (x *SessionClosedRequest) String() string {
 func (*SessionClosedRequest) ProtoMessage() {}
 
 func (x *SessionClosedRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cluster_proto_msgTypes[18]
+	mi := &file_cluster_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -959,7 +1011,7 @@ func (x *SessionClosedRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionClosedRequest.ProtoReflect.Descriptor instead.
 func (*SessionClosedRequest) Descriptor() ([]byte, []int) {
-	return file_cluster_proto_rawDescGZIP(), []int{18}
+	return file_cluster_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *SessionClosedRequest) GetSessionId() int64 {
@@ -977,7 +1029,7 @@ type SessionClosedResponse struct {
 
 func (x *SessionClosedResponse) Reset() {
 	*x = SessionClosedResponse{}
-	mi := &file_cluster_proto_msgTypes[19]
+	mi := &file_cluster_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -989,7 +1041,7 @@ func (x *SessionClosedResponse) String() string {
 func (*SessionClosedResponse) ProtoMessage() {}
 
 func (x *SessionClosedResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cluster_proto_msgTypes[19]
+	mi := &file_cluster_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1002,7 +1054,7 @@ func (x *SessionClosedResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SessionClosedResponse.ProtoReflect.Descriptor instead.
 func (*SessionClosedResponse) Descriptor() ([]byte, []int) {
-	return file_cluster_proto_rawDescGZIP(), []int{19}
+	return file_cluster_proto_rawDescGZIP(), []int{20}
 }
 
 type CloseSessionRequest struct {
@@ -1016,7 +1068,7 @@ type CloseSessionRequest struct {
 
 func (x *CloseSessionRequest) Reset() {
 	*x = CloseSessionRequest{}
-	mi := &file_cluster_proto_msgTypes[20]
+	mi := &file_cluster_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1028,7 +1080,7 @@ func (x *CloseSessionRequest) String() string {
 func (*CloseSessionRequest) ProtoMessage() {}
 
 func (x *CloseSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cluster_proto_msgTypes[20]
+	mi := &file_cluster_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1041,7 +1093,7 @@ func (x *CloseSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseSessionRequest.ProtoReflect.Descriptor instead.
 func (*CloseSessionRequest) Descriptor() ([]byte, []int) {
-	return file_cluster_proto_rawDescGZIP(), []int{20}
+	return file_cluster_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *CloseSessionRequest) GetSessionId() int64 {
@@ -1073,7 +1125,7 @@ type CloseSessionResponse struct {
 
 func (x *CloseSessionResponse) Reset() {
 	*x = CloseSessionResponse{}
-	mi := &file_cluster_proto_msgTypes[21]
+	mi := &file_cluster_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1085,7 +1137,7 @@ func (x *CloseSessionResponse) String() string {
 func (*CloseSessionResponse) ProtoMessage() {}
 
 func (x *CloseSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cluster_proto_msgTypes[21]
+	mi := &file_cluster_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1098,7 +1150,7 @@ func (x *CloseSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CloseSessionResponse.ProtoReflect.Descriptor instead.
 func (*CloseSessionResponse) Descriptor() ([]byte, []int) {
-	return file_cluster_proto_rawDescGZIP(), []int{21}
+	return file_cluster_proto_rawDescGZIP(), []int{22}
 }
 
 type SyncSessionRequest struct {
@@ -1112,7 +1164,7 @@ type SyncSessionRequest struct {
 
 func (x *SyncSessionRequest) Reset() {
 	*x = SyncSessionRequest{}
-	mi := &file_cluster_proto_msgTypes[22]
+	mi := &file_cluster_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1124,7 +1176,7 @@ func (x *SyncSessionRequest) String() string {
 func (*SyncSessionRequest) ProtoMessage() {}
 
 func (x *SyncSessionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_cluster_proto_msgTypes[22]
+	mi := &file_cluster_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1137,7 +1189,7 @@ func (x *SyncSessionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncSessionRequest.ProtoReflect.Descriptor instead.
 func (*SyncSessionRequest) Descriptor() ([]byte, []int) {
-	return file_cluster_proto_rawDescGZIP(), []int{22}
+	return file_cluster_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *SyncSessionRequest) GetSessionId() int64 {
@@ -1169,7 +1221,7 @@ type SyncSessionResponse struct {
 
 func (x *SyncSessionResponse) Reset() {
 	*x = SyncSessionResponse{}
-	mi := &file_cluster_proto_msgTypes[23]
+	mi := &file_cluster_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1181,7 +1233,7 @@ func (x *SyncSessionResponse) String() string {
 func (*SyncSessionResponse) ProtoMessage() {}
 
 func (x *SyncSessionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_cluster_proto_msgTypes[23]
+	mi := &file_cluster_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1194,7 +1246,7 @@ func (x *SyncSessionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncSessionResponse.ProtoReflect.Descriptor instead.
 func (*SyncSessionResponse) Descriptor() ([]byte, []int) {
-	return file_cluster_proto_rawDescGZIP(), []int{23}
+	return file_cluster_proto_rawDescGZIP(), []int{24}
 }
 
 var File_cluster_proto protoreflect.FileDescriptor
@@ -1256,7 +1308,10 @@ const file_cluster_proto_rawDesc = "" +
 	"\x04data\x18\x03 \x01(\fR\x04data\"?\n" +
 	"\x11BatchPushResponse\x12*\n" +
 	"\x10failedSessionIds\x18\x01 \x03(\x03R\x10failedSessionIds\"\x16\n" +
-	"\x14MemberHandleResponse\"I\n" +
+	"\x14MemberHandleResponse\"8\n" +
+	"\fCallResponse\x12\x12\n" +
+	"\x04data\x18\x01 \x01(\fR\x04data\x12\x14\n" +
+	"\x05error\x18\x02 \x01(\tR\x05error\"I\n" +
 	"\x10NewMemberRequest\x125\n" +
 	"\n" +
 	"memberInfo\x18\x01 \x01(\v2\x15.clusterpb.MemberInfoR\n" +
@@ -1282,10 +1337,12 @@ const file_cluster_proto_rawDesc = "" +
 	"\bRegister\x12\x1a.clusterpb.RegisterRequest\x1a\x1b.clusterpb.RegisterResponse\"\x00\x12K\n" +
 	"\n" +
 	"Unregister\x12\x1c.clusterpb.UnregisterRequest\x1a\x1d.clusterpb.UnregisterResponse\"\x00\x12H\n" +
-	"\tHeartbeat\x12\x1b.clusterpb.HeartbeatRequest\x1a\x1c.clusterpb.HeartbeatResponse\"\x002\x9b\x06\n" +
+	"\tHeartbeat\x12\x1b.clusterpb.HeartbeatRequest\x1a\x1c.clusterpb.HeartbeatResponse\"\x002\xdf\x06\n" +
 	"\x06Member\x12M\n" +
 	"\rHandleRequest\x12\x19.clusterpb.RequestMessage\x1a\x1f.clusterpb.MemberHandleResponse\"\x00\x12K\n" +
-	"\fHandleNotify\x12\x18.clusterpb.NotifyMessage\x1a\x1f.clusterpb.MemberHandleResponse\"\x00\x12G\n" +
+	"\fHandleNotify\x12\x18.clusterpb.NotifyMessage\x1a\x1f.clusterpb.MemberHandleResponse\"\x00\x12B\n" +
+	"\n" +
+	"HandleCall\x12\x19.clusterpb.RequestMessage\x1a\x17.clusterpb.CallResponse\"\x00\x12G\n" +
 	"\n" +
 	"HandlePush\x12\x16.clusterpb.PushMessage\x1a\x1f.clusterpb.MemberHandleResponse\"\x00\x12N\n" +
 	"\x0fHandleBatchPush\x12\x1b.clusterpb.BatchPushMessage\x1a\x1c.clusterpb.BatchPushResponse\"\x00\x12O\n" +
@@ -1309,7 +1366,7 @@ func file_cluster_proto_rawDescGZIP() []byte {
 	return file_cluster_proto_rawDescData
 }
 
-var file_cluster_proto_msgTypes = make([]protoimpl.MessageInfo, 24)
+var file_cluster_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_cluster_proto_goTypes = []any{
 	(*MemberInfo)(nil),            // 0: clusterpb.MemberInfo
 	(*RegisterRequest)(nil),       // 1: clusterpb.RegisterRequest
@@ -1325,16 +1382,17 @@ var file_cluster_proto_goTypes = []any{
 	(*BatchPushMessage)(nil),      // 11: clusterpb.BatchPushMessage
 	(*BatchPushResponse)(nil),     // 12: clusterpb.BatchPushResponse
 	(*MemberHandleResponse)(nil),  // 13: clusterpb.MemberHandleResponse
-	(*NewMemberRequest)(nil),      // 14: clusterpb.NewMemberRequest
-	(*NewMemberResponse)(nil),     // 15: clusterpb.NewMemberResponse
-	(*DelMemberRequest)(nil),      // 16: clusterpb.DelMemberRequest
-	(*DelMemberResponse)(nil),     // 17: clusterpb.DelMemberResponse
-	(*SessionClosedRequest)(nil),  // 18: clusterpb.SessionClosedRequest
-	(*SessionClosedResponse)(nil), // 19: clusterpb.SessionClosedResponse
-	(*CloseSessionRequest)(nil),   // 20: clusterpb.CloseSessionRequest
-	(*CloseSessionResponse)(nil),  // 21: clusterpb.CloseSessionResponse
-	(*SyncSessionRequest)(nil),    // 22: clusterpb.SyncSessionRequest
-	(*SyncSessionResponse)(nil),   // 23: clusterpb.SyncSessionResponse
+	(*CallResponse)(nil),          // 14: clusterpb.CallResponse
+	(*NewMemberRequest)(nil),      // 15: clusterpb.NewMemberRequest
+	(*NewMemberResponse)(nil),     // 16: clusterpb.NewMemberResponse
+	(*DelMemberRequest)(nil),      // 17: clusterpb.DelMemberRequest
+	(*DelMemberResponse)(nil),     // 18: clusterpb.DelMemberResponse
+	(*SessionClosedRequest)(nil),  // 19: clusterpb.SessionClosedRequest
+	(*SessionClosedResponse)(nil), // 20: clusterpb.SessionClosedResponse
+	(*CloseSessionRequest)(nil),   // 21: clusterpb.CloseSessionRequest
+	(*CloseSessionResponse)(nil),  // 22: clusterpb.CloseSessionResponse
+	(*SyncSessionRequest)(nil),    // 23: clusterpb.SyncSessionRequest
+	(*SyncSessionResponse)(nil),   // 24: clusterpb.SyncSessionResponse
 }
 var file_cluster_proto_depIdxs = []int32{
 	0,  // 0: clusterpb.RegisterRequest.memberInfo:type_name -> clusterpb.MemberInfo
@@ -1346,29 +1404,31 @@ var file_cluster_proto_depIdxs = []int32{
 	5,  // 6: clusterpb.Master.Heartbeat:input_type -> clusterpb.HeartbeatRequest
 	7,  // 7: clusterpb.Member.HandleRequest:input_type -> clusterpb.RequestMessage
 	8,  // 8: clusterpb.Member.HandleNotify:input_type -> clusterpb.NotifyMessage
-	10, // 9: clusterpb.Member.HandlePush:input_type -> clusterpb.PushMessage
-	11, // 10: clusterpb.Member.HandleBatchPush:input_type -> clusterpb.BatchPushMessage
-	9,  // 11: clusterpb.Member.HandleResponse:input_type -> clusterpb.ResponseMessage
-	14, // 12: clusterpb.Member.NewMember:input_type -> clusterpb.NewMemberRequest
-	16, // 13: clusterpb.Member.DelMember:input_type -> clusterpb.DelMemberRequest
-	18, // 14: clusterpb.Member.SessionClosed:input_type -> clusterpb.SessionClosedRequest
-	20, // 15: clusterpb.Member.CloseSession:input_type -> clusterpb.CloseSessionRequest
-	22, // 16: clusterpb.Member.SyncSession:input_type -> clusterpb.SyncSessionRequest
-	2,  // 17: clusterpb.Master.Register:output_type -> clusterpb.RegisterResponse
-	4,  // 18: clusterpb.Master.Unregister:output_type -> clusterpb.UnregisterResponse
-	6,  // 19: clusterpb.Master.Heartbeat:output_type -> clusterpb.HeartbeatResponse
-	13, // 20: clusterpb.Member.HandleRequest:output_type -> clusterpb.MemberHandleResponse
-	13, // 21: clusterpb.Member.HandleNotify:output_type -> clusterpb.MemberHandleResponse
-	13, // 22: clusterpb.Member.HandlePush:output_type -> clusterpb.MemberHandleResponse
-	12, // 23: clusterpb.Member.HandleBatchPush:output_type -> clusterpb.BatchPushResponse
-	13, // 24: clusterpb.Member.HandleResponse:output_type -> clusterpb.MemberHandleResponse
-	15, // 25: clusterpb.Member.NewMember:output_type -> clusterpb.NewMemberResponse
-	17, // 26: clusterpb.Member.DelMember:output_type -> clusterpb.DelMemberResponse
-	19, // 27: clusterpb.Member.SessionClosed:output_type -> clusterpb.SessionClosedResponse
-	21, // 28: clusterpb.Member.CloseSession:output_type -> clusterpb.CloseSessionResponse
-	23, // 29: clusterpb.Member.SyncSession:output_type -> clusterpb.SyncSessionResponse
-	17, // [17:30] is the sub-list for method output_type
-	4,  // [4:17] is the sub-list for method input_type
+	7,  // 9: clusterpb.Member.HandleCall:input_type -> clusterpb.RequestMessage
+	10, // 10: clusterpb.Member.HandlePush:input_type -> clusterpb.PushMessage
+	11, // 11: clusterpb.Member.HandleBatchPush:input_type -> clusterpb.BatchPushMessage
+	9,  // 12: clusterpb.Member.HandleResponse:input_type -> clusterpb.ResponseMessage
+	15, // 13: clusterpb.Member.NewMember:input_type -> clusterpb.NewMemberRequest
+	17, // 14: clusterpb.Member.DelMember:input_type -> clusterpb.DelMemberRequest
+	19, // 15: clusterpb.Member.SessionClosed:input_type -> clusterpb.SessionClosedRequest
+	21, // 16: clusterpb.Member.CloseSession:input_type -> clusterpb.CloseSessionRequest
+	23, // 17: clusterpb.Member.SyncSession:input_type -> clusterpb.SyncSessionRequest
+	2,  // 18: clusterpb.Master.Register:output_type -> clusterpb.RegisterResponse
+	4,  // 19: clusterpb.Master.Unregister:output_type -> clusterpb.UnregisterResponse
+	6,  // 20: clusterpb.Master.Heartbeat:output_type -> clusterpb.HeartbeatResponse
+	13, // 21: clusterpb.Member.HandleRequest:output_type -> clusterpb.MemberHandleResponse
+	13, // 22: clusterpb.Member.HandleNotify:output_type -> clusterpb.MemberHandleResponse
+	14, // 23: clusterpb.Member.HandleCall:output_type -> clusterpb.CallResponse
+	13, // 24: clusterpb.Member.HandlePush:output_type -> clusterpb.MemberHandleResponse
+	12, // 25: clusterpb.Member.HandleBatchPush:output_type -> clusterpb.BatchPushResponse
+	13, // 26: clusterpb.Member.HandleResponse:output_type -> clusterpb.MemberHandleResponse
+	16, // 27: clusterpb.Member.NewMember:output_type -> clusterpb.NewMemberResponse
+	18, // 28: clusterpb.Member.DelMember:output_type -> clusterpb.DelMemberResponse
+	20, // 29: clusterpb.Member.SessionClosed:output_type -> clusterpb.SessionClosedResponse
+	22, // 30: clusterpb.Member.CloseSession:output_type -> clusterpb.CloseSessionResponse
+	24, // 31: clusterpb.Member.SyncSession:output_type -> clusterpb.SyncSessionResponse
+	18, // [18:32] is the sub-list for method output_type
+	4,  // [4:18] is the sub-list for method input_type
 	4,  // [4:4] is the sub-list for extension type_name
 	4,  // [4:4] is the sub-list for extension extendee
 	0,  // [0:4] is the sub-list for field type_name
@@ -1385,7 +1445,7 @@ func file_cluster_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cluster_proto_rawDesc), len(file_cluster_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   24,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   2,
 		},
