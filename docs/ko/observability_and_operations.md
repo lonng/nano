@@ -1,0 +1,134 @@
+---
+title: "관측 가능성 및 운영"
+description: "Metrics 훅, /healthz /readyz /stats 상태 점검 프로브, Kubernetes 매니페스트, 우아한 종료 및 컨테이너 기반 E2E 테스트로 프로덕션 환경에서 Nano를 운영합니다."
+group: production
+order: 30
+---
+
+# 관측 가능성 및 운영
+
+Nano는 외부 의존성이 없는 텔레메트리 훅, Kubernetes에 즉시 투입 가능한 상태 점검 엔드포인트, 우아한 세션 드레이닝, 그리고 멀티 토폴로지 컨테이너 E2E 테스트 스위트를 제공하여 게임 클러스터를 안정적으로 운영할 수 있도록 지원합니다.
+
+## 상태 점검, 준비 상태 및 런타임 통계 (`WithHealthAddr`)
+
+`nano.WithHealthAddr(":18080")` 옵션으로 Nano의 내장 HTTP 진단 서버를 활성화합니다.
+
+| 엔드포인트 | 목적 | 응답 |
+| --- | --- | --- |
+| `GET /healthz` | 활성 프로브 (Liveness Probe) | 프로세스가 실행 중인 동안 항상 `200 OK` (`{"status":"ok"}`)를 반환합니다. |
+| `GET /readyz` | 준비 프로브 (Readiness Probe) | 서버가 시작되면 `200 OK` (`{"status":"ready"}`)를 반환하며, `Node.Shutdown()`이 호출되는 즉시 `503 Service Unavailable` (`{"status":"not_ready"}`)로 전환됩니다. |
+| `GET /stats` | 실시간 JSON 스냅샷 | 대시보드, 알림, 누수 검증에 활용할 수 있는 직렬화된 `cluster.StatsSnapshot`을 반환합니다. |
+
+`/stats` 응답 예시:
+
+```json
+{
+  "serviceAddr": "gate-1:34571",
+  "label": "gate-1",
+  "ready": true,
+  "connections": 1420,
+  "activeSessions": 1420,
+  "schedulerQueueDepth": 0,
+  "localServices": ["gate"],
+  "remoteServices": ["chat", "room"],
+  "clusterMembers": 5
+}
+```
+
+## 메트릭 연동 (`WithMetrics`)
+
+Nano에 서드파티 의존성을 추가하지 않고도 `nano.WithMetrics(&cluster.MetricsHooks{...})`를 연결하여 Prometheus, OpenTelemetry, StatsD 등으로 카운터와 지연 시간 히스토그램을 내보낼 수 있습니다.
+
+```go
+nano.WithMetrics(&cluster.MetricsHooks{
+	ConnectionOpened: func() { activeConnsGauge.Inc() },
+	ConnectionClosed: func() { activeConnsGauge.Dec() },
+	HandlerCompleted: func(route string, d time.Duration, err error) {
+		status := "ok"
+		if err != nil {
+			status = "error"
+		}
+		handlerLatency.WithLabelValues(route, status).Observe(d.Seconds())
+	},
+	RPCCallCompleted: func(route string, d time.Duration, err error) {
+		rpcLatency.WithLabelValues(route).Observe(d.Seconds())
+	},
+})
+```
+
+또한 언제든지 `scheduler.QueueLen()`으로 전역 스케줄러 백프레셔를 확인하고, `service.Connections.Count()`로 실시간 연결 수를 조회할 수 있습니다.
+
+## 우아한 종료 절차
+
+Nano 프로세스가 `SIGINT`, `SIGQUIT`, `SIGTERM` 시그널을 수신하거나 `nano.Shutdown()`이 호출되면, `Node.Shutdown()`은 다음 순서에 따라 결정론적으로 종료를 수행합니다.
+
+1. `ready = false`로 설정하여 `/readyz`가 즉시 `503 Service Unavailable`을 반환하게 하고 로드 밸런서가 신규 트래픽 유입을 중단하도록 합니다.
+2. 컴포넌트의 `BeforeShutdown()` 및 `Shutdown()` 훅을 등록된 역순으로 실행합니다.
+3. 클러스터 하트비트 고루틴을 중지합니다.
+4. Gate/단독 노드에서 활성 클라이언트 세션을 정리하고, 세션이 방문한 모든 백엔드 노드에 `SessionClosed`를 전달한 뒤 클라이언트 연결을 닫습니다.
+5. Master(또는 외부 `cluster.Discovery`)에서 노드 등록을 해제합니다.
+6. 아웃바운드 gRPC 연결 풀, 클라이언트 리스너, HTTP 상태 점검 서버를 닫고 `grpc.Server.GracefulStop()`을 호출합니다.
+
+## Kubernetes 배포 예시
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nano-gate
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: nano-gate
+  template:
+    metadata:
+      labels:
+        app: nano-gate
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: gate
+          image: ghcr.io/your-org/nano-game:latest
+          args:
+            - --role=gate
+            - --master=nano-master:34567
+            - --client-addr=:24590
+            - --health-addr=:18081
+          ports:
+            - name: client
+              containerPort: 24590
+            - name: health
+              containerPort: 18081
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health
+            initialDelaySeconds: 2
+            periodSeconds: 5
+```
+
+## 컨테이너 기반 E2E, 카오스 및 동시성 테스트
+
+Nano는 [`tests/e2e`](../../tests/e2e/README.md) 아래에 5개의 Docker Compose 토폴로지와 4개의 병렬 GitHub Actions 워크플로로 구성된 완전한 컨테이너 기반 E2E 테스트 프레임워크를 제공합니다.
+
+```bash
+# 단독 TCP, TLS 1.2+, IPFilter, MaxConnections, HandshakeTimeout, SingleSession, 하이브리드 TCP+WS
+make e2e-standalone-tcp-tls
+make e2e-standalone-hybrid
+
+# 멀티 노드 클러스터 라우팅, Session.Sync, Session.Call, Gate 간 일괄 푸시, KeyedQueue
+make e2e-cluster-minimal
+make e2e-cluster-sharded
+make e2e-examples-cluster
+
+# 실시간 컨테이너 장애 주입(docker kill, master 재시작, gate SIGTERM) 및 48-클라이언트 스트레스/누수 검증
+make e2e-chaos
+make e2e-stress
+```
