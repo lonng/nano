@@ -1,0 +1,120 @@
+---
+title: Transportes y seguridad
+description: "Configura TCP, TCP TLS 1.2+ nativo, WebSocket/WSS, multiplexación híbrida en un solo puerto, transportes personalizados KCP/QUIC y gobernanza de conexiones."
+group: production
+order: 20
+---
+
+# Transportes y seguridad
+
+Nano desacopla los listeners de transporte de cliente de su códec binario de paquetes y de su entorno de ejecución de componentes, permitiéndote atender clientes nativos TCP móviles o de escritorio, clientes WebSocket en navegador y transportes de flujo personalizados con exactamente los mismos manejadores en Go.
+
+## Transportes de cliente compatibles
+
+| Modo | Configuración | Caso de uso |
+| --- | --- | --- |
+| **TCP puro** (predeterminado) | `nano.WithIsWebsocket(false)` | Clientes nativos móviles, de escritorio y juegos en Unity/Unreal. |
+| **TCP nativo + TLS 1.2+** | `nano.WithTLSConfig(cert, key)` | Conexiones TCP cifradas que exigen TLS 1.2 como mínimo sin necesidad de un proxy sidecar. |
+| **WebSocket (WS / WSS)** | `nano.WithIsWebsocket(true)` + `nano.WithWSPath("/nano")` (+ `WithTLSConfig` para WSS) | Navegadores, HTML5, Cocos Creator y miniaplicaciones. |
+| **Híbrido TCP + WS en un solo puerto** | `nano.WithHybridTransport(true)` + `nano.WithWSPath("/nano")` | Atiende simultáneamente clientes TCP puro y WebSocket en un único puerto de escucha. |
+| **`cluster.Transport` intercambiable** | `nano.WithTransport(t)` | Transportes de flujo personalizados como KCP, QUIC o sockets de dominio Unix. |
+
+### Híbrido TCP + WebSocket en un solo puerto
+
+Cuando se activa `nano.WithHybridTransport(true)`, Nano inspecciona los primeros bytes de cada conexión entrante:
+
+- Las conexiones que comienzan con una solicitud HTTP de actualización (`GET `) se redirigen automáticamente al actualizador WebSocket configurado en `WithWSPath`.
+- El resto de las conexiones son procesadas directamente por el decodificador de paquetes TCP puro.
+
+```go
+nano.Listen(":24590",
+	nano.WithHybridTransport(true),
+	nano.WithWSPath("/nano"),
+	nano.WithCheckOriginFunc(func(r *http.Request) bool {
+		return r.Header.Get("Origin") == "https://game.example.com"
+	}),
+	nano.WithComponents(components),
+)
+```
+
+### TCP TLS nativo y WSS
+
+Pasa `nano.WithTLSConfig(certFile, keyFile)` para habilitar TLS 1.2+ tanto en listeners TCP puros como en listeners WebSocket (`wss://`):
+
+```go
+nano.Listen(":3251",
+	nano.WithTLSConfig("/etc/certs/server.crt", "/etc/certs/server.key"),
+	nano.WithComponents(components),
+)
+```
+
+### Transportes personalizados intercambiables (KCP / QUIC / sockets Unix)
+
+Implementa la interfaz `cluster.Transport` (o envuelve una función con `cluster.TransportFunc`) para inyectar cualquier transporte compatible con `net.Listener`:
+
+```go
+nano.Listen(":3250",
+	nano.WithTransport(cluster.TransportFunc(func(addr string) (net.Listener, error) {
+		return kcp.ListenWithOptions(addr, nil, 10, 3)
+	})),
+	nano.WithComponents(components),
+)
+```
+
+## Gobernanza de conexiones y protección contra abusos
+
+Los nodos Gate y Standalone expuestos a redes públicas deben activar las protecciones integradas de transporte de Nano:
+
+```go
+nano.Listen(":3250",
+	nano.WithMaxConnections(20000),
+	nano.WithHandshakeTimeout(5*time.Second),
+	nano.WithHeartbeatInterval(15*time.Second),
+	nano.WithIPFilter(func(addr net.Addr) bool {
+		return !blocklist.Contains(addr)
+	}),
+	nano.WithSingleSession("duplicate login"),
+	nano.WithWriteBacklog(128),
+	nano.WithWriteFlushInterval(10*time.Millisecond),
+	nano.WithComponents(components),
+)
+```
+
+### Resumen del comportamiento de las protecciones
+
+- **`WithMaxConnections(n)`**: Contabiliza las conexiones activas mediante `service.Connections`. Las conexiones que superan `n` se cierran de inmediato antes de reservar una sesión, y el contador se decrementa con precisión al desconectarse.
+- **`WithHandshakeTimeout(d)`**: Aplica un tiempo límite de lectura a las conexiones recién aceptadas hasta que llega `HandshakeAck`, evitando ataques slowloris y el agotamiento por sockets inactivos.
+- **`WithIPFilter(fn)`**: Se ejecuta inmediatamente tras `Accept()`; devolver `false` cierra el socket antes de incrementar las métricas de conexión o crear una sesión.
+- **Validación de tramas**: Los paquetes entrantes con tipos no válidos (`< 0x01` o `> 0x05`) o con longitudes declaradas mayores que `codec.MaxPacketSize` (64 KiB) desconectan de inmediato al cliente infractor.
+- **`WithWriteBacklog(n)`**: Acota la cola de envío saliente de cada sesión (`16` por defecto). Los consumidores lentos fallan rápidamente con `cluster.ErrBufferExceed` en lugar de consumir memoria de forma ilimitada.
+- **`WithWriteFlushInterval(d)`**: Agrupa (coalesce) las escrituras TCP salientes por sesión y las vacía cada `d` (o inmediatamente cuando los bytes en búfer alcanzan 64 KiB), reduciendo la sobrecarga de llamadas al sistema en escenarios de alta difusión masiva.
+
+## Autenticación en el handshake y control de versiones
+
+Utiliza `nano.WithHandshakeHandler` para inspeccionar el JSON de handshake del cliente, exigir versiones mínimas de cliente y devolver metadatos del servidor bajo el campo `"user"`:
+
+```go
+nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
+	var req struct {
+		Sys struct {
+			Version string `json:"version"`
+		} `json:"sys"`
+	}
+	if err := json.Unmarshal(raw, &req); err != nil {
+		return nil, err // envía el código 500
+	}
+	if req.Sys.Version < "1.2.0" {
+		return nil, &cluster.HandshakeError{
+			Code:    cluster.HandshakeCodeOldClient, // envía el código 501
+			Message: "please update your client to 1.2.0+",
+		}
+	}
+	return map[string]any{"serverVersion": "0.9.0"}, nil
+})
+```
+
+## Control de sesión única y expulsión iniciada por el servidor
+
+- **Expulsión automática por inicio de sesión duplicado**: Activa `nano.WithSingleSession("duplicate login")` para que, al vincular un UID que ya está conectado en el nodo, se expulsen automáticamente las sesiones anteriores con una trama `packet.Kick` a nivel de protocolo (`{"reason":"duplicate login"}`).
+- **Expulsión manual**: Llama a `s.Kick("maintenance")` sobre una sesión concreta, o utiliza `node.SessionsByUID(uid)` y `node.KickByUID(uid, "account suspended")` en un nodo Gate o Standalone.
+- **TLS para gRPC entre nodos**: Por defecto, la comunicación gRPC entre nodos utiliza credenciales sin cifrar pensadas para VPCs privadas o redes Docker de confianza. En entornos zero-trust, proporciona credenciales mTLS mediante `nano.WithGrpcOptions(grpc.WithTransportCredentials(creds))`.
