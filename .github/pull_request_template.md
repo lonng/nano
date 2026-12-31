@@ -1,30 +1,20 @@
 <!--
-Thank you for contributing to Nano! Please read the [CONTRIBUTING](https://github.com/lonng/nano/blob/main/CONTRIBUTING.md) document **BEFORE** filing this PR.
+Thank you for contributing to Nano! Please read CONTRIBUTING.md before opening a pull request:
+https://github.com/lonng/nano/blob/main/CONTRIBUTING.md
 -->
 
-### What problem does this PR solve? <!--add issue link with summary if exists-->
+### What problem does this PR solve?
+<!-- Reference any related issue (e.g., Fixes #123) and summarize the problem. -->
 
+### What is changed and how does it work?
+<!-- Explain the design, key changes, and any compatibility considerations. -->
 
-### What is changed and how it works?
+### Checklist
+<!-- Check all items that apply. -->
 
-
-### Check List <!--REMOVE the items that are not applicable-->
-
-Tests <!-- At least one of them must be included. -->
-
- - Unit test
- - Integration test
- - Manual test (add detailed scripts or steps below)
- - No code
-
-Side effects
-
- - Possible performance regression
- - Increased code complexity
- - Breaking backward compatibility
-
-Related changes
-
- - Need to cherry-pick to the release branch
- - Need to update the documentation
- - Need to be included in the release note
+- [ ] Unit tests added or updated
+- [ ] `gofmt -l .` produces no output
+- [ ] `go vet ./...` passes
+- [ ] `golangci-lint run ./...` passes
+- [ ] `go test -race -count=1 ./...` passes
+- [ ] Documentation updated (if applicable)

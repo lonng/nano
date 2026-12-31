@@ -1,20 +1,19 @@
 ---
-name: "\U0001F680 Feature Request"
-labels: "feature-request"
-about: I have a suggestion
-
+name: "Feature Request"
+labels: "enhancement"
+about: Suggest an improvement or new capability for Nano
 ---
 
 ## Feature Request
 
-**Is your feature request related to a problem? Please describe:**
-<!-- A clear and concise description of what the problem is. Ex. I'm always frustrated when [...] -->
+**Problem statement**
+<!-- Describe the problem or limitation this feature addresses. -->
 
-**Describe the feature you'd like:**
-<!-- A clear and concise description of what you want to happen. -->
+**Proposed solution**
+<!-- Describe the API, behavior, or architecture you would like to see. -->
 
-**Describe alternatives you've considered:**
-<!-- A clear and concise description of any alternative solutions or features you've considered. -->
+**Alternatives considered**
+<!-- Describe any alternative designs or workarounds you have evaluated. -->
 
-**Teachability, Documentation, Adoption, Optimization:**
-<!-- If you can, explain some scenarios how users might use this, situations it would be helpful in. Any API designs, mockups, or diagrams are also helpful. -->
+**Additional context**
+<!-- Add any examples, diagrams, compatibility notes, or references. -->
