@@ -235,6 +235,17 @@ func WithHandshakeValidator(fn func(*session.Session, []byte) error) Option {
 	}
 }
 
+// WithHandshakeHandler sets a callback invoked during the client handshake
+// phase. It may return a custom user payload to include under the "user" field
+// of the handshake response, or an error (optionally *cluster.HandshakeError
+// for custom status codes such as 501) to reject the handshake with a response
+// packet before disconnecting.
+func WithHandshakeHandler(fn func(*session.Session, []byte) (any, error)) Option {
+	return func(_ *cluster.Options) {
+		env.HandshakeHandler = fn
+	}
+}
+
 // WithErrorHandler registers a callback invoked whenever a component handler
 // returns a non-nil error or panics during execution. The callback runs on the
 // handler's scheduler goroutine so it may safely inspect the session or send an

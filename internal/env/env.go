@@ -57,6 +57,10 @@ var (
 	// handshake phase.
 	HandshakeValidator func(*session.Session, []byte) error
 
+	// HandshakeHandler optionally validates client handshake payloads and
+	// returns a custom "user" object to embed in the handshake response.
+	HandshakeHandler func(*session.Session, []byte) (any, error)
+
 	// ErrorHandler handles non-nil errors returned by component handlers and
 	// recovered handler panics. When nil, handler errors are logged.
 	ErrorHandler func(*session.Session, string, error)

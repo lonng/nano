@@ -20,7 +20,33 @@
 
 package cluster
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
+
+// Standard handshake response status codes returned to clients.
+const (
+	HandshakeCodeOK        = 200
+	HandshakeCodeError     = 500
+	HandshakeCodeOldClient = 501
+)
+
+// HandshakeError represents a handshake rejection with an explicit protocol
+// status code (for example, HandshakeCodeOldClient = 501) sent back to the
+// client before disconnecting.
+type HandshakeError struct {
+	Code    int
+	Message string
+}
+
+// Error implements the error interface.
+func (e *HandshakeError) Error() string {
+	if e.Message != "" {
+		return fmt.Sprintf("cluster: handshake rejected (code=%d): %s", e.Code, e.Message)
+	}
+	return fmt.Sprintf("cluster: handshake rejected (code=%d)", e.Code)
+}
 
 // Sentinel errors returned during cluster session and registration handling.
 var (
