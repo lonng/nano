@@ -1,0 +1,479 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 780" width="1200" height="780" role="img" aria-labelledby="title desc">
+  <title id="title">Nano Architecture</title>
+  <desc id="desc">Architecture diagram of the Nano Go game server framework, illustrating client transports, packet codec, inbound and outbound pipelines, single-goroutine logic scheduler with optional LocalScheduler, component lifecycle, session groups, async workers, and optional gRPC clustering with Master, Gate, and Backend nodes.</desc>
+
+  <defs>
+    <!-- Canvas & Surface Gradients -->
+    <linearGradient id="canvasBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#F1F5F9"/>
+    </linearGradient>
+
+    <linearGradient id="brandGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0284C7"/>
+      <stop offset="100%" stop-color="#0D9488"/>
+    </linearGradient>
+
+    <linearGradient id="nodeHeaderGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#1E293B"/>
+    </linearGradient>
+
+    <linearGradient id="masterGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FAF5FF"/>
+      <stop offset="100%" stop-color="#F3E8FF"/>
+    </linearGradient>
+
+    <linearGradient id="schedGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F0FDFA"/>
+      <stop offset="100%" stop-color="#CCFBF1"/>
+    </linearGradient>
+
+    <!-- Subtle Card Shadows -->
+    <filter id="cardShadow" x="-4%" y="-4%" width="108%" height="112%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+    <filter id="softShadow" x="-3%" y="-3%" width="106%" height="110%">
+      <feDropShadow dx="0" dy="1" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.05"/>
+    </filter>
+
+    <!-- Arrow Markers -->
+    <marker id="arrowBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0284C7"/>
+    </marker>
+    <marker id="arrowIndigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#4F46E5"/>
+    </marker>
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0D9488"/>
+    </marker>
+    <marker id="arrowPurple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#9333EA"/>
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#D97706"/>
+    </marker>
+    <marker id="arrowCyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0891B2"/>
+    </marker>
+    <marker id="arrowViolet" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#7C3AED"/>
+    </marker>
+
+    <style>
+      .sans { font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; }
+      .mono { font-family: 'JetBrains Mono', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; }
+      .title { font-size: 21px; font-weight: 700; fill: #0F172A; letter-spacing: -0.3px; }
+      .subtitle { font-size: 12px; font-weight: 400; fill: #475569; }
+      .section-kicker { font-size: 10.5px; font-weight: 700; letter-spacing: 0.75px; text-transform: uppercase; }
+      .card-title { font-size: 12.2px; font-weight: 700; fill: #0F172A; }
+      .card-sub { font-size: 10.3px; font-weight: 400; fill: #475569; }
+      .chip-text { font-size: 9.2px; font-weight: 600; }
+      .mono-sm { font-size: 10px; font-weight: 500; }
+      .mono-xs { font-size: 9.3px; font-weight: 500; }
+      .legend-text { font-size: 10.5px; font-weight: 500; fill: #475569; }
+    </style>
+  </defs>
+
+  <!-- Outer Canvas Background -->
+  <rect x="0.5" y="0.5" width="1199" height="779" rx="16" fill="url(#canvasBg)" stroke="#CBD5E1" stroke-width="1"/>
+
+  <!-- Subtle Dot Grid Accent -->
+  <pattern id="dotGrid" width="24" height="24" patternUnits="userSpaceOnUse">
+    <circle cx="2" cy="2" r="0.85" fill="#CBD5E1" opacity="0.55"/>
+  </pattern>
+  <rect x="1" y="1" width="1198" height="778" rx="16" fill="url(#dotGrid)"/>
+
+  <!-- ==================== HEADER ==================== -->
+  <g id="header">
+    <!-- Brand Mark -->
+    <rect x="24" y="20" width="38" height="38" rx="10" fill="url(#brandGrad)" filter="url(#softShadow)"/>
+    <path d="M 35 48 L 35 30 L 51 48 L 51 30" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="35" cy="30" r="2.2" fill="#BAE6FD"/>
+    <circle cx="51" cy="48" r="2.2" fill="#99F6E4"/>
+
+    <text x="74" y="37" class="sans title">Nano Architecture</text>
+    <text x="74" y="55" class="sans subtitle">Component-based Go game server runtime with single-goroutine scheduling and built-in gRPC clustering</text>
+
+    <!-- Legend Card -->
+    <rect x="756" y="20" width="420" height="38" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" filter="url(#softShadow)"/>
+    <!-- Legend item 1 -->
+    <line x1="772" y1="39" x2="796" y2="39" stroke="#0284C7" stroke-width="2" marker-end="url(#arrowBlue)"/>
+    <text x="804" y="43" class="sans legend-text">Client / Local</text>
+    <!-- Legend item 2 -->
+    <line x1="890" y1="39" x2="918" y2="39" stroke="#4F46E5" stroke-width="2" marker-start="url(#arrowIndigo)" marker-end="url(#arrowIndigo)"/>
+    <text x="926" y="43" class="sans legend-text">gRPC Cluster</text>
+    <!-- Legend item 3 -->
+    <line x1="1012" y1="39" x2="1040" y2="39" stroke="#9333EA" stroke-width="1.8" stroke-dasharray="4 3" marker-start="url(#arrowPurple)" marker-end="url(#arrowPurple)"/>
+    <text x="1048" y="43" class="sans legend-text">Control / Heartbeat</text>
+  </g>
+
+  <!-- ==================== LEFT COLUMN: CLIENTS & WIRE PROTOCOL ==================== -->
+  <!-- x: 24..206 (w=182) -->
+  <g id="clients-column">
+    <!-- Clients Container -->
+    <rect x="24" y="78" width="182" height="468" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2" filter="url(#cardShadow)"/>
+    <rect x="24" y="78" width="182" height="36" rx="14" fill="#F1F5F9"/>
+    <rect x="24" y="100" width="182" height="14" fill="#F1F5F9"/>
+    <line x1="24" y1="114" x2="206" y2="114" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="38" y="101" class="sans section-kicker" fill="#334155">Clients</text>
+    <rect x="142" y="88" width="52" height="18" rx="9" fill="#E0F2FE"/>
+    <text x="168" y="100" text-anchor="middle" class="sans chip-text" fill="#0369A1">SDKs</text>
+
+    <!-- Client 1: Mobile & Game -->
+    <g transform="translate(35, 126)">
+      <rect width="160" height="66" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+      <rect x="10" y="15" width="32" height="36" rx="8" fill="#E0F2FE"/>
+      <rect x="20" y="21" width="12" height="22" rx="2" fill="none" stroke="#0284C7" stroke-width="1.6"/>
+      <circle cx="26" cy="39" r="1.2" fill="#0284C7"/>
+      <text x="50" y="30" class="sans card-title">Mobile Games</text>
+      <text x="50" y="47" class="sans card-sub">Unity • Cocos • iOS</text>
+    </g>
+
+    <!-- Client 2: Web / H5 -->
+    <g transform="translate(35, 204)">
+      <rect width="160" height="66" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+      <rect x="10" y="15" width="32" height="36" rx="8" fill="#E0F2FE"/>
+      <rect x="16" y="23" width="20" height="18" rx="2.5" fill="none" stroke="#0284C7" stroke-width="1.6"/>
+      <line x1="16" y1="28.5" x2="36" y2="28.5" stroke="#0284C7" stroke-width="1.3"/>
+      <text x="50" y="30" class="sans card-title">Web &amp; H5</text>
+      <text x="50" y="47" class="sans card-sub">JS / TS WebSocket</text>
+    </g>
+
+    <!-- Client 3: Desktop & Native -->
+    <g transform="translate(35, 282)">
+      <rect width="160" height="66" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+      <rect x="10" y="15" width="32" height="36" rx="8" fill="#E0F2FE"/>
+      <rect x="16" y="22" width="20" height="15" rx="2" fill="none" stroke="#0284C7" stroke-width="1.6"/>
+      <line x1="26" y1="37" x2="26" y2="42" stroke="#0284C7" stroke-width="1.6"/>
+      <line x1="21" y1="42" x2="31" y2="42" stroke="#0284C7" stroke-width="1.6" stroke-linecap="round"/>
+      <text x="50" y="30" class="sans card-title">Desktop &amp; PC</text>
+      <text x="50" y="47" class="sans card-sub">Native TCP / TLS</text>
+    </g>
+
+    <!-- Client 4: Realtime Apps -->
+    <g transform="translate(35, 360)">
+      <rect width="160" height="66" rx="10" fill="#F8FAFC" stroke="#E2E8F0" stroke-width="1"/>
+      <rect x="10" y="15" width="32" height="36" rx="8" fill="#E0F2FE"/>
+      <path d="M 16 33 L 21 33 L 24 25 L 28 40 L 31 33 L 36 33" fill="none" stroke="#0284C7" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="50" y="30" class="sans card-title">Real-Time Apps</text>
+      <text x="50" y="47" class="sans card-sub">Chat • Social • IoT</text>
+    </g>
+
+    <!-- Transport Badges inside Clients Box -->
+    <line x1="38" y1="442" x2="192" y2="442" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="115" y="461" text-anchor="middle" class="sans section-kicker" fill="#64748B">Wire Protocol</text>
+    <rect x="36" y="472" width="46" height="22" rx="6" fill="#F0F9FF" stroke="#BAE6FD"/>
+    <text x="59" y="486.5" text-anchor="middle" class="mono mono-xs" fill="#0369A1">TCP</text>
+    <rect x="89" y="472" width="44" height="22" rx="6" fill="#F0F9FF" stroke="#BAE6FD"/>
+    <text x="111" y="486.5" text-anchor="middle" class="mono mono-xs" fill="#0369A1">WS</text>
+    <rect x="140" y="472" width="54" height="22" rx="6" fill="#F0F9FF" stroke="#BAE6FD"/>
+    <text x="167" y="486.5" text-anchor="middle" class="mono mono-xs" fill="#0369A1">WSS</text>
+    <text x="115" y="512" text-anchor="middle" class="sans card-sub">Pomelo-compatible</text>
+    <text x="115" y="528" text-anchor="middle" class="sans card-sub">Handshake • Heartbeat</text>
+
+    <!-- Message Semantics Card -->
+    <rect x="24" y="562" width="182" height="192" rx="14" fill="#FFFFFF" stroke="#CBD5E1" stroke-width="1.2" filter="url(#cardShadow)"/>
+    <rect x="24" y="562" width="182" height="34" rx="14" fill="#F8FAFC"/>
+    <rect x="24" y="582" width="182" height="14" fill="#F8FAFC"/>
+    <line x1="24" y1="596" x2="206" y2="596" stroke="#E2E8F0" stroke-width="1"/>
+    <text x="38" y="584" class="sans section-kicker" fill="#334155">Message Types</text>
+
+    <!-- Request -->
+    <g transform="translate(36, 610)">
+      <rect width="60" height="22" rx="6" fill="#E0F2FE"/>
+      <text x="30" y="14.5" text-anchor="middle" class="mono mono-xs" fill="#0369A1">Request</text>
+      <text x="68" y="14.5" class="sans card-sub">C → S (RPC)</text>
+    </g>
+    <!-- Response -->
+    <g transform="translate(36, 642)">
+      <rect width="60" height="22" rx="6" fill="#CCFBF1"/>
+      <text x="30" y="14.5" text-anchor="middle" class="mono mono-xs" fill="#0F766E">Response</text>
+      <text x="68" y="14.5" class="sans card-sub">S → C (Reply)</text>
+    </g>
+    <!-- Notify -->
+    <g transform="translate(36, 674)">
+      <rect width="60" height="22" rx="6" fill="#EEF2FF"/>
+      <text x="30" y="14.5" text-anchor="middle" class="mono mono-xs" fill="#4338CA">Notify</text>
+      <text x="68" y="14.5" class="sans card-sub">C → S (One-way)</text>
+    </g>
+    <!-- Push -->
+    <g transform="translate(36, 706)">
+      <rect width="60" height="22" rx="6" fill="#FEF3C7"/>
+      <text x="30" y="14.5" text-anchor="middle" class="mono mono-xs" fill="#B45309">Push</text>
+      <text x="68" y="14.5" class="sans card-sub">S → C (Event)</text>
+    </g>
+  </g>
+
+  <!-- ==================== CENTER COLUMN: NANO NODE (GATE / STANDALONE) ==================== -->
+  <!-- x: 276..824 (w=548) -->
+  <g id="nano-node">
+    <rect x="276" y="78" width="548" height="676" rx="16" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.4" filter="url(#cardShadow)"/>
+    <!-- Dark Slate Header Bar -->
+    <rect x="276" y="78" width="548" height="42" rx="16" fill="url(#nodeHeaderGrad)"/>
+    <rect x="276" y="104" width="548" height="16" fill="url(#nodeHeaderGrad)"/>
+    <circle cx="298" cy="99" r="5" fill="#38BDF8"/>
+    <text x="312" y="104" class="sans" font-size="13.5" font-weight="700" fill="#FFFFFF">Nano Node</text>
+    <text x="396" y="103" class="sans" font-size="11" fill="#94A3B8">Standalone Server or Cluster Gate</text>
+    <rect x="692" y="88" width="118" height="22" rx="11" fill="#0F766E" fill-opacity="0.35" stroke="#2DD4BF" stroke-width="0.9"/>
+    <text x="751" y="102.5" text-anchor="middle" class="mono mono-xs" fill="#99F6E4">nano.Listen()</text>
+
+    <!-- LAYER 1: TRANSPORT & PROTOCOL (y: 136..230, h=94) -->
+    <g id="layer-transport">
+      <rect x="292" y="136" width="516" height="94" rx="12" fill="#F0F9FF" stroke="#7DD3FC" stroke-width="1.2"/>
+      <text x="306" y="155" class="sans section-kicker" fill="#0369A1">1. Transport &amp; Codec Layer</text>
+
+      <!-- Sub-box 1: Listener (x=304..456, center=380) -->
+      <rect x="304" y="165" width="152" height="54" rx="8" fill="#FFFFFF" stroke="#BAE6FD" stroke-width="1" filter="url(#softShadow)"/>
+      <text x="380" y="185" text-anchor="middle" class="sans card-title">TCP / WS Listener</text>
+      <text x="380" y="202" text-anchor="middle" class="sans card-sub">Raw TCP • WS • WSS/TLS</text>
+
+      <!-- Sub-box 2: Codec (x=474..630, center=552) -->
+      <rect x="474" y="165" width="156" height="54" rx="8" fill="#FFFFFF" stroke="#BAE6FD" stroke-width="1" filter="url(#softShadow)"/>
+      <text x="552" y="185" text-anchor="middle" class="sans card-title">Codec &amp; Serializer</text>
+      <text x="552" y="202" text-anchor="middle" class="sans card-sub">Route Dict • Protobuf / JSON</text>
+
+      <!-- Sub-box 3: Agent (x=648..796, center=722) -->
+      <rect x="648" y="165" width="148" height="54" rx="8" fill="#FFFFFF" stroke="#BAE6FD" stroke-width="1" filter="url(#softShadow)"/>
+      <text x="722" y="185" text-anchor="middle" class="sans card-title">Session Agent</text>
+      <text x="722" y="202" text-anchor="middle" class="sans card-sub">Heartbeat • Snowflake ID</text>
+
+      <!-- Internal arrows -->
+      <line x1="458" y1="192" x2="471" y2="192" stroke="#0284C7" stroke-width="1.6" marker-start="url(#arrowBlue)" marker-end="url(#arrowBlue)"/>
+      <line x1="632" y1="192" x2="645" y2="192" stroke="#0284C7" stroke-width="1.6" marker-start="url(#arrowBlue)" marker-end="url(#arrowBlue)"/>
+    </g>
+
+    <!-- LAYER 2: PIPELINE & ROUTE DISPATCHER (y: 266..360, h=94) -->
+    <!-- Clockwise clean flow: Outbound (left) <- Runtime | Codec -> Inbound (mid) -> Route Dispatcher (right) -->
+    <g id="layer-pipeline">
+      <rect x="292" y="266" width="516" height="94" rx="12" fill="#EEF2FF" stroke="#A5B4FC" stroke-width="1.2"/>
+      <text x="306" y="285" class="sans section-kicker" fill="#4338CA">2. Pipeline &amp; Route Dispatcher</text>
+
+      <!-- Sub-box 1: Outbound Pipeline (x=304..456, center=380) -->
+      <rect x="304" y="295" width="152" height="54" rx="8" fill="#FFFFFF" stroke="#99F6E4" stroke-width="1.1" filter="url(#softShadow)"/>
+      <text x="380" y="315" text-anchor="middle" class="sans card-title">Outbound Pipeline</text>
+      <text x="380" y="332" text-anchor="middle" class="sans card-sub">Encrypt • Compress • Audit</text>
+
+      <!-- Sub-box 2: Inbound Pipeline (x=474..630, center=552) -->
+      <rect x="474" y="295" width="156" height="54" rx="8" fill="#FFFFFF" stroke="#C7D2FE" stroke-width="1" filter="url(#softShadow)"/>
+      <text x="552" y="315" text-anchor="middle" class="sans card-title">Inbound Pipeline</text>
+      <text x="552" y="332" text-anchor="middle" class="sans card-sub">Auth • Rate Limit • Metrics</text>
+
+      <!-- Sub-box 3: Route Dispatcher (x=648..796, center=722) -->
+      <rect x="648" y="295" width="148" height="54" rx="8" fill="#FFFFFF" stroke="#818CF8" stroke-width="1.3" filter="url(#softShadow)"/>
+      <text x="722" y="315" text-anchor="middle" class="sans card-title">Route Dispatcher</text>
+      <text x="722" y="332" text-anchor="middle" class="mono mono-xs" fill="#4338CA">&lt;Component&gt;.&lt;Handler&gt;</text>
+
+      <!-- Internal arrow: Inbound -> Route Dispatcher -->
+      <line x1="632" y1="322" x2="645" y2="322" stroke="#4F46E5" stroke-width="1.6" marker-end="url(#arrowIndigo)"/>
+    </g>
+
+    <!-- Arrows between Layer 1 & Layer 2 (strictly in 36px corridor y: 230..266, zero overlap with text!) -->
+    <!-- Upward: Outbound Pipeline -> Layer 1 (x=380) -->
+    <line x1="380" y1="265" x2="380" y2="233" stroke="#0D9488" stroke-width="1.8" marker-end="url(#arrowTeal)"/>
+    <rect x="390" y="240" width="90" height="17" rx="8.5" fill="#FFFFFF" stroke="#99F6E4"/>
+    <text x="435" y="251.5" text-anchor="middle" class="sans chip-text" fill="#0F766E">Response / Push</text>
+
+    <!-- Downward: Codec/Agent -> Inbound Pipeline (x=552) -->
+    <line x1="552" y1="231" x2="552" y2="263" stroke="#0284C7" stroke-width="1.8" marker-end="url(#arrowBlue)"/>
+    <rect x="562" y="240" width="84" height="17" rx="8.5" fill="#FFFFFF" stroke="#BAE6FD"/>
+    <text x="604" y="251.5" text-anchor="middle" class="sans chip-text" fill="#0369A1">Decoded Msg</text>
+
+    <!-- LAYER 3: SCHEDULER & COMPONENT RUNTIME (y: 396..592, h=196) -->
+    <g id="layer-runtime">
+      <rect x="292" y="396" width="516" height="196" rx="12" fill="url(#schedGrad)" stroke="#5EEAD4" stroke-width="1.3"/>
+      <text x="306" y="415" class="sans section-kicker" fill="#0F766E">3. Scheduler &amp; Component Runtime</text>
+      <rect x="662" y="402" width="134" height="18" rx="9" fill="#FFFFFF" stroke="#99F6E4"/>
+      <text x="729" y="414" text-anchor="middle" class="sans chip-text" fill="#0F766E">Lock-Free Game Logic</text>
+
+      <!-- Main Logic Goroutine -->
+      <rect x="304" y="425" width="316" height="56" rx="9" fill="#FFFFFF" stroke="#2DD4BF" stroke-width="1.2" filter="url(#softShadow)"/>
+      <text x="318" y="444" class="sans card-title">Main Logic Goroutine</text>
+      <rect x="464" y="431" width="114" height="18" rx="6" fill="#CCFBF1"/>
+      <text x="521" y="443" text-anchor="middle" class="mono mono-xs" fill="#0F766E">scheduler.Sched</text>
+      <text x="318" y="463" class="sans card-sub">Sequential task queue &amp; scheduler.Timer callbacks</text>
+
+      <!-- Optional LocalScheduler -->
+      <rect x="630" y="425" width="166" height="56" rx="9" fill="#FFFFFF" stroke="#5EEAD4" stroke-width="1.1" stroke-dasharray="4 3" filter="url(#softShadow)"/>
+      <text x="642" y="444" class="sans card-title">LocalScheduler</text>
+      <rect x="742" y="431" width="44" height="17" rx="6" fill="#F1F5F9"/>
+      <text x="764" y="442.5" text-anchor="middle" class="sans chip-text" fill="#475569">Opt.</text>
+      <text x="642" y="463" class="sans card-sub">Per-room / session workers</text>
+
+      <!-- Components Container -->
+      <rect x="304" y="492" width="492" height="88" rx="10" fill="#FFFFFF" stroke="#99F6E4" stroke-width="1" filter="url(#softShadow)"/>
+      <text x="316" y="509" class="sans" font-size="10.2" font-weight="700" fill="#0F766E">Components (component.Base)</text>
+      <text x="784" y="509" text-anchor="end" class="sans" font-size="9.5" fill="#64748B">Reflection handlers: func(*session.Session, *T) error</text>
+
+      <!-- Component cards -->
+      <rect x="316" y="518" width="144" height="36" rx="7" fill="#F8FAFC" stroke="#CBD5E1"/>
+      <text x="388" y="533" text-anchor="middle" class="sans" font-size="11.2" font-weight="700" fill="#0F172A">Room</text>
+      <text x="388" y="546.5" text-anchor="middle" class="mono mono-xs" fill="#475569">Join • Message</text>
+
+      <rect x="478" y="518" width="144" height="36" rx="7" fill="#F8FAFC" stroke="#CBD5E1"/>
+      <text x="550" y="533" text-anchor="middle" class="sans" font-size="11.2" font-weight="700" fill="#0F172A">Player</text>
+      <text x="550" y="546.5" text-anchor="middle" class="mono mono-xs" fill="#475569">Login • Move</text>
+
+      <rect x="640" y="518" width="144" height="36" rx="7" fill="#F8FAFC" stroke="#CBD5E1"/>
+      <text x="712" y="533" text-anchor="middle" class="sans" font-size="11.2" font-weight="700" fill="#0F172A">Custom Service</text>
+      <text x="712" y="546.5" text-anchor="middle" class="mono mono-xs" fill="#475569">Match • Inventory</text>
+
+      <!-- Lifecycle Strip -->
+      <text x="550" y="572" text-anchor="middle" class="mono mono-xs" fill="#0F766E">Lifecycle:  Init()  →  AfterInit()  →  BeforeShutdown()  →  Shutdown()</text>
+    </g>
+
+    <!-- Arrows between Layer 2 & Layer 3 (strictly in 36px corridor y: 360..396) -->
+    <!-- Upward: Runtime -> Outbound Pipeline (x=380) -->
+    <line x1="380" y1="395" x2="380" y2="363" stroke="#0D9488" stroke-width="1.8" marker-end="url(#arrowTeal)"/>
+    <rect x="390" y="370" width="96" height="17" rx="8.5" fill="#FFFFFF" stroke="#99F6E4"/>
+    <text x="438" y="381.5" text-anchor="middle" class="sans chip-text" fill="#0F766E">Reply / Broadcast</text>
+
+    <!-- Downward: Route Dispatcher -> Runtime (x=722) -->
+    <line x1="722" y1="361" x2="722" y2="393" stroke="#0284C7" stroke-width="1.8" marker-end="url(#arrowBlue)"/>
+    <rect x="626" y="370" width="84" height="17" rx="8.5" fill="#FFFFFF" stroke="#BAE6FD"/>
+    <text x="668" y="381.5" text-anchor="middle" class="sans chip-text" fill="#0369A1">Local Route</text>
+
+    <!-- LAYER 4: SESSION, GROUP & ASYNC WORKERS (y: 626..738, h=112) -->
+    <g id="layer-state">
+      <!-- Session Card (x=292..456, w=164, center=374) -->
+      <rect x="292" y="626" width="164" height="112" rx="12" fill="#FFFBEB" stroke="#FCD34D" stroke-width="1.2" filter="url(#softShadow)"/>
+      <text x="306" y="646" class="sans section-kicker" fill="#B45309">Session State</text>
+      <text x="306" y="665" class="mono mono-sm" fill="#0F172A">*session.Session</text>
+      <text x="306" y="684" class="sans card-sub">• UID Binding &amp; KV Store</text>
+      <text x="306" y="700" class="sans card-sub">• Lifetime.OnClosed hooks</text>
+      <text x="306" y="716" class="sans card-sub">• Response / Push / RPC</text>
+
+      <!-- Group Card (x=468..632, w=164, center=550) -->
+      <rect x="468" y="626" width="164" height="112" rx="12" fill="#ECFEFF" stroke="#67E8F9" stroke-width="1.2" filter="url(#softShadow)"/>
+      <text x="482" y="646" class="sans section-kicker" fill="#0E7490">Fan-Out Groups</text>
+      <text x="482" y="665" class="mono mono-sm" fill="#0F172A">*nano.Group</text>
+      <text x="482" y="684" class="sans card-sub">• Named session channels</text>
+      <text x="482" y="700" class="sans card-sub">• Single-marshal Broadcast</text>
+      <text x="482" y="716" class="sans card-sub">• Filtered Multicast</text>
+
+      <!-- Async Workers Card (x=644..808, w=164, center=726) -->
+      <rect x="644" y="626" width="164" height="112" rx="12" fill="#F5F3FF" stroke="#C4B5FD" stroke-width="1.2" filter="url(#softShadow)"/>
+      <text x="658" y="646" class="sans section-kicker" fill="#6D28D9">Async I/O Pool</text>
+      <text x="658" y="665" class="mono mono-sm" fill="#0F172A">go func() + PushTask</text>
+      <text x="658" y="684" class="sans card-sub">• SQL / Redis / HTTP I/O</text>
+      <text x="658" y="700" class="sans card-sub">• Off main logic goroutine</text>
+      <text x="658" y="716" class="sans card-sub">• Marshal back via Sched</text>
+    </g>
+
+    <!-- Arrows between Layer 3 & Layer 4 (34px corridor y: 592..626, labels cleanly beside arrows) -->
+    <line x1="374" y1="595" x2="374" y2="623" stroke="#D97706" stroke-width="1.7" marker-start="url(#arrowAmber)" marker-end="url(#arrowAmber)"/>
+    <rect x="384" y="601" width="66" height="16" rx="8" fill="#FFFFFF" stroke="#FDE68A"/>
+    <text x="417" y="612" text-anchor="middle" class="sans chip-text" fill="#B45309">KV / Bind</text>
+
+    <line x1="550" y1="595" x2="550" y2="623" stroke="#0891B2" stroke-width="1.7" marker-start="url(#arrowCyan)" marker-end="url(#arrowCyan)"/>
+    <rect x="560" y="601" width="62" height="16" rx="8" fill="#FFFFFF" stroke="#A5F3FC"/>
+    <text x="591" y="612" text-anchor="middle" class="sans chip-text" fill="#0E7490">Fan-Out</text>
+
+    <line x1="726" y1="595" x2="726" y2="623" stroke="#7C3AED" stroke-width="1.7" marker-start="url(#arrowViolet)" marker-end="url(#arrowViolet)"/>
+    <rect x="736" y="601" width="68" height="16" rx="8" fill="#FFFFFF" stroke="#DDD6FE"/>
+    <text x="770" y="612" text-anchor="middle" class="mono" font-size="8.6" font-weight="600" fill="#6D28D9">PushTask</text>
+  </g>
+
+  <!-- ==================== RIGHT COLUMN: DISTRIBUTED CLUSTER ==================== -->
+  <!-- x: 896..1176 (w=280) -->
+  <g id="cluster-column">
+    <rect x="896" y="78" width="280" height="676" rx="16" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.4" stroke-dasharray="6 4"/>
+    <!-- Cluster Title Header -->
+    <text x="912" y="104" class="sans section-kicker" fill="#334155">Distributed Cluster</text>
+    <rect x="1072" y="90" width="88" height="20" rx="10" fill="#EEF2FF" stroke="#C7D2FE"/>
+    <text x="1116" y="103.5" text-anchor="middle" class="sans chip-text" fill="#4338CA">Optional • gRPC</text>
+
+    <!-- Master Node Card (x=910..1148, w=238) -->
+    <g id="master-node">
+      <rect x="910" y="130" width="238" height="128" rx="12" fill="url(#masterGrad)" stroke="#C084FC" stroke-width="1.3" filter="url(#cardShadow)"/>
+      <text x="924" y="151" class="sans section-kicker" fill="#7E22CE">Control Plane</text>
+      <rect x="1056" y="138" width="80" height="18" rx="9" fill="#FFFFFF" stroke="#D8B4FE"/>
+      <text x="1096" y="150" text-anchor="middle" class="mono mono-xs" fill="#7E22CE">WithMaster</text>
+      <text x="924" y="173" class="sans card-title">Master Node</text>
+      <text x="924" y="194" class="sans card-sub">• Service &amp; member directory</text>
+      <text x="924" y="212" class="sans card-sub">• Member heartbeat monitoring</text>
+      <text x="924" y="230" class="sans card-sub">• Join / leave topology broadcast</text>
+    </g>
+
+    <!-- gRPC Routing & Connection Pool Card (y: 276..368, h=92, vertical center = 322 aligned with Route Dispatcher!) -->
+    <g id="grpc-router">
+      <rect x="910" y="276" width="238" height="92" rx="12" fill="#EEF2FF" stroke="#818CF8" stroke-width="1.3" filter="url(#cardShadow)"/>
+      <text x="924" y="296" class="sans section-kicker" fill="#4338CA">gRPC Mesh &amp; Routing</text>
+      <text x="924" y="317" class="sans card-sub">• Sticky <tspan class="mono mono-xs" fill="#312E81">session.Router</tspan> bindings</text>
+      <text x="924" y="335" class="sans card-sub">• <tspan class="mono mono-xs" fill="#312E81">CustomerRemoteServiceRoute</tspan></text>
+      <text x="924" y="353" class="sans card-sub">• Pooled gRPC client connections</text>
+    </g>
+
+    <!-- Backend Service Nodes Section (header cleanly left, arrow cleanly centered at x=1066) -->
+    <g id="backend-nodes">
+      <text x="914" y="401" class="sans section-kicker" fill="#334155">Backend Nodes</text>
+
+      <!-- Internal gRPC Dispatch Arrow (clear of "Backend Nodes" text!) -->
+      <line x1="1062" y1="371" x2="1062" y2="415" stroke="#4F46E5" stroke-width="2" marker-start="url(#arrowIndigo)" marker-end="url(#arrowIndigo)"/>
+      <rect x="1074" y="385" width="62" height="17" rx="8.5" fill="#FFFFFF" stroke="#C7D2FE"/>
+      <text x="1105" y="396.5" text-anchor="middle" class="sans chip-text" fill="#4338CA">Dispatch</text>
+
+      <!-- Backend Node 1 (Detailed) -->
+      <rect x="910" y="418" width="238" height="134" rx="12" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2" filter="url(#cardShadow)"/>
+      <rect x="910" y="418" width="238" height="30" rx="12" fill="#0F172A"/>
+      <rect x="910" y="436" width="238" height="12" fill="#0F172A"/>
+      <circle cx="926" cy="433" r="4" fill="#2DD4BF"/>
+      <text x="938" y="437" class="sans" font-size="11.5" font-weight="700" fill="#FFFFFF">Game / Room Node</text>
+      <text x="1136" y="437" text-anchor="end" class="mono" font-size="9" fill="#94A3B8">:3450</text>
+
+      <!-- Mini internal stack -->
+      <rect x="922" y="458" width="214" height="22" rx="5" fill="#EEF2FF" stroke="#C7D2FE"/>
+      <text x="1029" y="473" text-anchor="middle" class="sans" font-size="10" font-weight="600" fill="#4338CA">gRPC Handler &amp; Pipeline</text>
+      <rect x="922" y="486" width="214" height="22" rx="5" fill="#F0FDFA" stroke="#5EEAD4"/>
+      <text x="1029" y="501" text-anchor="middle" class="sans" font-size="10" font-weight="600" fill="#0F766E">Scheduler &amp; Stateful Components</text>
+      <text x="1029" y="527" text-anchor="middle" class="sans card-sub">Replies &amp; pushes routed via Gate</text>
+      <text x="1029" y="542" text-anchor="middle" class="mono mono-xs" fill="#64748B">s.Response • s.Push • s.RPC</text>
+
+      <!-- Backend Node 2 -->
+      <rect x="910" y="566" width="238" height="78" rx="12" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2" filter="url(#softShadow)"/>
+      <rect x="910" y="566" width="238" height="28" rx="12" fill="#1E293B"/>
+      <rect x="910" y="582" width="238" height="12" fill="#1E293B"/>
+      <circle cx="926" cy="580" r="4" fill="#38BDF8"/>
+      <text x="938" y="584" class="sans" font-size="11.5" font-weight="700" fill="#FFFFFF">Chat / Social Node</text>
+      <text x="1136" y="584" text-anchor="end" class="mono" font-size="9" fill="#94A3B8">:3451</text>
+      <text x="924" y="611" class="sans card-sub">• Dedicated chat &amp; guild services</text>
+      <text x="924" y="629" class="sans card-sub">• Independent Nano runtime loop</text>
+
+      <!-- Backend Node N (Scale-out card) -->
+      <rect x="910" y="658" width="238" height="78" rx="12" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2" stroke-dasharray="5 3"/>
+      <circle cx="926" cy="679" r="4" fill="#A855F7"/>
+      <text x="938" y="683" class="sans card-title">Auth / Match / Node N...</text>
+      <text x="924" y="704" class="sans card-sub">• Stateless or sharded stateful nodes</text>
+      <text x="924" y="721" class="sans card-sub">• Dynamic service discovery via Master</text>
+    </g>
+
+    <!-- Master -> Backend Membership Sync (clean right spine with generous breathing room at x=1162) -->
+    <path d="M 1150 194 L 1162 194 L 1162 486 L 1151 486" fill="none" stroke="#9333EA" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrowPurple)"/>
+    <path d="M 1162 486 L 1162 606 L 1151 606" fill="none" stroke="#9333EA" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrowPurple)"/>
+    <path d="M 1162 606 L 1162 696 L 1151 696" fill="none" stroke="#9333EA" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#arrowPurple)"/>
+  </g>
+
+  <!-- ==================== INTER-COLUMN CONNECTORS ==================== -->
+  <g id="connectors">
+    <!-- Clients <-> Nano Node Transport (Corridor x: 206..276, center=241) -->
+    <line x1="209" y1="192" x2="299" y2="192" stroke="#0284C7" stroke-width="2.3" marker-start="url(#arrowBlue)" marker-end="url(#arrowBlue)"/>
+    <rect x="213" y="162" width="56" height="21" rx="6" fill="#FFFFFF" stroke="#7DD3FC"/>
+    <text x="241" y="176" text-anchor="middle" class="sans chip-text" fill="#0369A1">TCP / WS</text>
+    <text x="241" y="210" text-anchor="middle" class="sans" font-size="9.5" fill="#64748B">Binary</text>
+    <text x="241" y="222" text-anchor="middle" class="sans" font-size="9.5" fill="#64748B">Packets</text>
+
+    <!-- Nano Node <-> Master Node (Control Plane, Corridor x: 824..896, center=860) -->
+    <line x1="827" y1="194" x2="907" y2="194" stroke="#9333EA" stroke-width="1.9" stroke-dasharray="5 3" marker-start="url(#arrowPurple)" marker-end="url(#arrowPurple)"/>
+    <rect x="833" y="164" width="54" height="21" rx="6" fill="#FFFFFF" stroke="#D8B4FE"/>
+    <text x="860" y="178" text-anchor="middle" class="sans chip-text" fill="#7E22CE">Sync</text>
+    <text x="860" y="212" text-anchor="middle" class="sans" font-size="9.5" fill="#7E22CE">Register &amp;</text>
+    <text x="860" y="224" text-anchor="middle" class="sans" font-size="9.5" fill="#7E22CE">Heartbeat</text>
+
+    <!-- Route Dispatcher <-> gRPC Mesh (Data Plane, straight horizontal line at y=322! Zero bends!) -->
+    <line x1="799" y1="322" x2="907" y2="322" stroke="#4F46E5" stroke-width="2.2" marker-start="url(#arrowIndigo)" marker-end="url(#arrowIndigo)"/>
+    <rect x="832" y="292" width="56" height="21" rx="6" fill="#FFFFFF" stroke="#A5B4FC"/>
+    <text x="860" y="306" text-anchor="middle" class="sans chip-text" fill="#4338CA">gRPC</text>
+    <text x="860" y="340" text-anchor="middle" class="sans" font-size="9.5" fill="#4338CA">Remote</text>
+    <text x="860" y="352" text-anchor="middle" class="sans" font-size="9.5" fill="#4338CA">Forward</text>
+  </g>
+</svg>
