@@ -1,3 +1,23 @@
+// Copyright (c) nano Authors. All Rights Reserved.
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
 package nano
 
 import (
@@ -16,23 +36,27 @@ import (
 	"google.golang.org/grpc"
 )
 
+// Option configures a Nano node passed to Listen.
 type Option func(*cluster.Options)
 
-func WithPipeline(pipeline pipeline.Pipeline) Option {
+// WithPipeline attaches an inbound and outbound message interceptor pipeline.
+func WithPipeline(p pipeline.Pipeline) Option {
 	return func(opt *cluster.Options) {
-		opt.Pipeline = pipeline
+		opt.Pipeline = p
 	}
 }
 
-// WithCustomerRemoteServiceRoute register remote service route
+// WithCustomerRemoteServiceRoute registers a custom routing function used to
+// select a remote cluster member for a given service and session.
 func WithCustomerRemoteServiceRoute(route cluster.CustomerRemoteServiceRoute) Option {
 	return func(opt *cluster.Options) {
 		opt.RemoteServiceRoute = route
 	}
 }
 
-// WithAdvertiseAddr sets the advertise address option, it will be the listen address in
-// master node and an advertise address which cluster member to connect
+// WithAdvertiseAddr configures the master node address that a non-master node
+// registers with. An optional retryInterval overrides the default 3-second
+// registration retry delay.
 func WithAdvertiseAddr(addr string, retryInterval ...time.Duration) Option {
 	return func(opt *cluster.Options) {
 		opt.AdvertiseAddr = addr
@@ -42,105 +66,113 @@ func WithAdvertiseAddr(addr string, retryInterval ...time.Duration) Option {
 	}
 }
 
-// WithMemberAddr sets the listen address which is used to establish connection between
-// cluster members. Will select an available port automatically if no member address
-// setting and panic if no available port
+// WithClientAddr sets the network address on which the node accepts client
+// TCP or WebSocket connections.
 func WithClientAddr(addr string) Option {
 	return func(opt *cluster.Options) {
 		opt.ClientAddr = addr
 	}
 }
 
-// WithMaster sets the option to indicate whether the current node is master node
+// WithMaster configures the node to act as the cluster master.
 func WithMaster() Option {
 	return func(opt *cluster.Options) {
 		opt.IsMaster = true
 	}
 }
 
-// WithGrpcOptions sets the grpc dial options
+// WithGrpcOptions appends additional gRPC dial options used for inter-node
+// cluster communication.
 func WithGrpcOptions(opts ...grpc.DialOption) Option {
 	return func(_ *cluster.Options) {
 		env.GrpcOptions = append(env.GrpcOptions, opts...)
 	}
 }
 
-// WithComponents sets the Components
+// WithComponents registers the component set served by the node.
 func WithComponents(components *component.Components) Option {
 	return func(opt *cluster.Options) {
 		opt.Components = components
 	}
 }
 
-// WithHeartbeatInterval sets Heartbeat time interval
+// WithHeartbeatInterval sets the heartbeat interval used for client connections
+// and cluster member keepalive checks.
 func WithHeartbeatInterval(d time.Duration) Option {
 	return func(_ *cluster.Options) {
 		env.Heartbeat = d
 	}
 }
 
-// WithCheckOriginFunc sets the function that check `Origin` in http headers
+// WithCheckOriginFunc sets the WebSocket origin validation callback.
 func WithCheckOriginFunc(fn func(*http.Request) bool) Option {
-	return func(opt *cluster.Options) {
+	return func(_ *cluster.Options) {
 		env.CheckOrigin = fn
 	}
 }
 
-// WithDebugMode let 'nano' to run under Debug mode.
+// WithDebugMode enables verbose diagnostic logging.
 func WithDebugMode() Option {
 	return func(_ *cluster.Options) {
 		env.Debug = true
 	}
 }
 
-// SetDictionary sets routes map
+// WithDictionary configures the route-compression dictionary mapping route
+// names to 16-bit integer codes.
 func WithDictionary(dict map[string]uint16) Option {
 	return func(_ *cluster.Options) {
 		message.SetDictionary(dict)
 	}
 }
 
+// WithWSPath sets the HTTP path for WebSocket upgrade requests (for example,
+// "/ws" or "/nano").
 func WithWSPath(path string) Option {
 	return func(_ *cluster.Options) {
 		env.WSPath = path
 	}
 }
 
-// SetTimerPrecision sets the ticker precision, and time precision can not less
-// than a Millisecond, and can not change after application running. The default
-// precision is time.Second
+// WithTimerPrecision sets the scheduler timer tick precision.
+// It panics if precision is less than time.Millisecond.
 func WithTimerPrecision(precision time.Duration) Option {
 	if precision < time.Millisecond {
-		panic("time precision can not less than a Millisecond")
+		panic("nano: timer precision cannot be less than 1ms")
 	}
 	return func(_ *cluster.Options) {
 		env.TimerPrecision = precision
 	}
 }
 
-// WithSerializer customizes application serializer, which automatically Marshal
-// and UnMarshal handler payload
+// WithSerializer overrides the default payload serializer used to marshal and
+// unmarshal handler arguments and responses.
 func WithSerializer(serializer serialize.Serializer) Option {
-	return func(opt *cluster.Options) {
+	return func(_ *cluster.Options) {
 		env.Serializer = serializer
 	}
 }
 
-// WithLabel sets the current node label in cluster
+// WithLabel assigns a human-readable label to the node in cluster metadata.
 func WithLabel(label string) Option {
 	return func(opt *cluster.Options) {
 		opt.Label = label
 	}
 }
 
-// WithIsWebsocket indicates whether current node WebSocket is enabled
-func WithIsWebsocket(enableWs bool) Option {
+// WithIsWebsocket enables or disables WebSocket transport for client
+// connections.
+func WithIsWebsocket(enableWS bool) Option {
 	return func(opt *cluster.Options) {
-		opt.IsWebsocket = enableWs
+		opt.IsWebsocket = enableWS
 	}
 }
 
-// WithTSLConfig sets the `key` and `certificate` of TSL
+// WithTSLConfig sets the TLS certificate and private key file paths for WSS
+// (WebSocket over TLS) listeners.
+//
+// Kept under its historical name for backward compatibility; see also
+// WithTLSConfig.
 func WithTSLConfig(certificate, key string) Option {
 	return func(opt *cluster.Options) {
 		opt.TSLCertificate = certificate
@@ -148,28 +180,37 @@ func WithTSLConfig(certificate, key string) Option {
 	}
 }
 
-// WithLogger overrides the default logger
+// WithTLSConfig sets the TLS certificate and private key file paths for WSS
+// (WebSocket over TLS) listeners.
+func WithTLSConfig(certificate, key string) Option {
+	return WithTSLConfig(certificate, key)
+}
+
+// WithLogger overrides the default logger used internally by Nano.
 func WithLogger(l log.Logger) Option {
-	return func(opt *cluster.Options) {
+	return func(_ *cluster.Options) {
 		log.SetLogger(l)
 	}
 }
 
-// WithHandshakeValidator sets the function that Verify `handshake` data
+// WithHandshakeValidator sets a callback invoked to validate client handshake
+// payloads before completing the handshake.
 func WithHandshakeValidator(fn func(*session.Session, []byte) error) Option {
-	return func(opt *cluster.Options) {
+	return func(_ *cluster.Options) {
 		env.HandshakeValidator = fn
 	}
 }
 
-// WithNodeId set nodeId use snowflake nodeId generate sessionId, default: pid
-func WithNodeId(nodeId uint64) Option {
-	return func(opt *cluster.Options) {
-		service.ResetNodeId(nodeId)
+// WithNodeId configures the Snowflake node ID used to generate unique session
+// IDs across multiple gate nodes. By default, the OS process ID is used.
+func WithNodeId(nodeID uint64) Option {
+	return func(_ *cluster.Options) {
+		service.ResetNodeId(nodeID)
 	}
 }
 
-// WithUnregisterCallback master unregister member event call fn
+// WithUnregisterCallback registers a hook invoked on the master node whenever a
+// cluster member unregisters or times out.
 func WithUnregisterCallback(fn func(member cluster.Member)) Option {
 	return func(opt *cluster.Options) {
 		opt.UnregisterCallback = fn

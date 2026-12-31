@@ -1,3 +1,25 @@
+// Copyright (c) nano Authors. All Rights Reserved.
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+// Package pipeline provides composable inbound and outbound message
+// interceptors for Nano servers.
 package pipeline
 
 import (
@@ -8,11 +30,16 @@ import (
 )
 
 type (
-	// Message is the alias of `message.Message`
+	// Message aliases internal/message.Message so pipeline interceptors can
+	// inspect or transform messages without importing internal packages.
 	Message = message.Message
 
+	// Func is an interceptor function invoked for each message passing through
+	// a pipeline Channel. Returning a non-nil error aborts processing.
 	Func func(s *session.Session, msg *message.Message) error
 
+	// Pipeline groups the inbound and outbound interceptor channels attached to
+	// a Nano node.
 	Pipeline interface {
 		Outbound() Channel
 		Inbound() Channel
@@ -22,6 +49,7 @@ type (
 		outbound, inbound *pipelineChannel
 	}
 
+	// Channel manages an ordered chain of interceptor functions.
 	Channel interface {
 		PushFront(h Func)
 		PushBack(h Func)
@@ -34,6 +62,8 @@ type (
 	}
 )
 
+// New creates and returns a new Pipeline with empty inbound and outbound
+// channels.
 func New() Pipeline {
 	return &pipeline{
 		outbound: &pipelineChannel{},
@@ -44,7 +74,7 @@ func New() Pipeline {
 func (p *pipeline) Outbound() Channel { return p.outbound }
 func (p *pipeline) Inbound() Channel  { return p.inbound }
 
-// PushFront push a function to the front of the pipeline
+// PushFront prepends h to the beginning of the interceptor chain.
 func (p *pipelineChannel) PushFront(h Func) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -54,23 +84,20 @@ func (p *pipelineChannel) PushFront(h Func) {
 	p.handlers = handlers
 }
 
-// PushFront push a function to the end of the pipeline
+// PushBack appends h to the end of the interceptor chain.
 func (p *pipelineChannel) PushBack(h Func) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.handlers = append(p.handlers, h)
 }
 
-// Process process message with all pipeline functions
+// Process executes all registered interceptors in order, stopping at the first
+// non-nil error.
 func (p *pipelineChannel) Process(s *session.Session, msg *message.Message) error {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
-	if len(p.handlers) < 1 {
-		return nil
-	}
 	for _, h := range p.handlers {
-		err := h(s, msg)
-		if err != nil {
+		if err := h(s, msg); err != nil {
 			return err
 		}
 	}

@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+// Package mock provides in-memory test doubles for Nano network interfaces.
 package mock
 
 import (
@@ -25,94 +26,96 @@ import (
 	"net"
 )
 
-// NetAddr mock the net.Addr interface
+// NetAddr is a mock implementation of net.Addr.
 type NetAddr struct{}
 
-// Network implements the net.Addr interface
+// Network implements net.Addr.
 func (a NetAddr) Network() string { return "mock" }
 
-// String implements the net.Addr interface
+// String implements net.Addr.
 func (a NetAddr) String() string { return "mock-addr" }
 
 type message struct {
 	route string
-	data  interface{}
+	data  any
 }
 
-// NetworkEntity represents an network entity which can be used to construct the
-// session object.
+// NetworkEntity is an in-memory mock implementation of session.NetworkEntity
+// for unit testing components and handlers without opening network sockets.
 type NetworkEntity struct {
 	messages  []message
-	responses []interface{}
-	msgmap    map[uint64]interface{}
+	responses []any
+	msgmap    map[uint64]any
 	rpcCall   []message
 }
 
-// NewNetworkEntity returns an mock network entity
+// NewNetworkEntity returns a new initialized mock NetworkEntity.
 func NewNetworkEntity() *NetworkEntity {
 	return &NetworkEntity{
-		msgmap: map[uint64]interface{}{},
+		msgmap: make(map[uint64]any),
 	}
 }
 
-// RPC implements the session.NetworkEntity interface
-func (n *NetworkEntity) RPC(route string, v interface{}) error {
+// RPC records an outbound RPC call on route with payload v.
+func (n *NetworkEntity) RPC(route string, v any) error {
 	n.rpcCall = append(n.rpcCall, message{route: route, data: v})
 	return nil
 }
 
-// Push implements the session.NetworkEntity interface
-func (n *NetworkEntity) Push(route string, v interface{}) error {
+// Push records a server push on route with payload v.
+func (n *NetworkEntity) Push(route string, v any) error {
 	n.messages = append(n.messages, message{route: route, data: v})
 	return nil
 }
 
-// LastMid implements the session.NetworkEntity interface
+// LastMid returns a fixed message ID of 1.
 func (n *NetworkEntity) LastMid() uint64 {
 	return 1
 }
 
-// Response implements the session.NetworkEntity interface
-func (n *NetworkEntity) Response(v interface{}) error {
+// Response records a response payload v.
+func (n *NetworkEntity) Response(v any) error {
 	n.responses = append(n.responses, v)
 	return nil
 }
 
-// ResponseMid implements the session.NetworkEntity interface
-func (n *NetworkEntity) ResponseMid(mid uint64, v interface{}) error {
-	_, found := n.msgmap[mid]
-	if found {
-		return fmt.Errorf("duplicated message id: %v", mid)
+// ResponseMid records a response payload v keyed by mid.
+// It returns an error if mid has already been recorded.
+func (n *NetworkEntity) ResponseMid(mid uint64, v any) error {
+	if _, found := n.msgmap[mid]; found {
+		return fmt.Errorf("mock: duplicate message id %d", mid)
 	}
 	n.msgmap[mid] = v
 	return nil
 }
 
-// Close implements the session.NetworkEntity interface
+// Close implements session.NetworkEntity as a no-op.
 func (n *NetworkEntity) Close() error {
 	return nil
 }
 
-// RemoteAddr implements the session.NetworkEntity interface
+// RemoteAddr returns a mock NetAddr.
 func (n *NetworkEntity) RemoteAddr() net.Addr {
 	return NetAddr{}
 }
 
-// LastResponse returns the last respond message
-func (n *NetworkEntity) LastResponse() interface{} {
-	if len(n.responses) < 1 {
+// LastResponse returns the most recently recorded Response payload, or nil if
+// none has been recorded.
+func (n *NetworkEntity) LastResponse() any {
+	if len(n.responses) == 0 {
 		return nil
 	}
 	return n.responses[len(n.responses)-1]
 }
 
-// FindResponseByMID returns the response respective the message id
-func (n *NetworkEntity) FindResponseByMID(mid uint64) interface{} {
+// FindResponseByMID returns the payload recorded for mid via ResponseMid.
+func (n *NetworkEntity) FindResponseByMID(mid uint64) any {
 	return n.msgmap[mid]
 }
 
-// FindResponseByRoute returns the response respective the route
-func (n *NetworkEntity) FindResponseByRoute(route string) interface{} {
+// FindResponseByRoute returns the first payload pushed on route via Push, or
+// nil if none matches.
+func (n *NetworkEntity) FindResponseByRoute(route string) any {
 	for i := range n.messages {
 		if n.messages[i].route == route {
 			return n.messages[i].data

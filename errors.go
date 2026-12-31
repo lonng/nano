@@ -22,10 +22,14 @@ package nano
 
 import "errors"
 
-// Errors that could be occurred during message handling.
+// Sentinel errors returned by Group operations.
 var (
-	ErrCloseClosedGroup   = errors.New("close closed group")
-	ErrClosedGroup        = errors.New("group closed")
-	ErrMemberNotFound     = errors.New("member not found in the group")
-	ErrSessionDuplication = errors.New("session has existed in the current group")
+	// ErrCloseClosedGroup is returned when Close is called on an already closed group.
+	ErrCloseClosedGroup = errors.New("nano: group is already closed")
+	// ErrClosedGroup is returned when an operation is attempted on a closed group.
+	ErrClosedGroup = errors.New("nano: group is closed")
+	// ErrMemberNotFound is returned when no matching session exists in the group.
+	ErrMemberNotFound = errors.New("nano: member not found in group")
+	// ErrSessionDuplication is returned when adding a session that is already in the group.
+	ErrSessionDuplication = errors.New("nano: session already exists in group")
 )

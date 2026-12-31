@@ -24,33 +24,51 @@ import (
 	"testing"
 
 	"github.com/lonng/nano/mock"
-	. "github.com/pingcap/check"
 )
 
-type networkEntitySuite struct{}
-
 func TestNetworkEntity(t *testing.T) {
-	TestingT(t)
-}
-
-var _ = Suite(&networkEntitySuite{})
-
-func (s *networkEntitySuite) TestNetworkEntity(c *C) {
 	entity := mock.NewNetworkEntity()
 
-	c.Assert(entity.LastResponse(), IsNil)
-	c.Assert(entity.LastMid(), Equals, uint64(1))
-	c.Assert(entity.Response("hello"), IsNil)
-	c.Assert(entity.LastResponse().(string), Equals, "hello")
+	if entity.LastResponse() != nil {
+		t.Fatalf("expected nil LastResponse, got %v", entity.LastResponse())
+	}
+	if entity.LastMid() != 1 {
+		t.Fatalf("LastMid() = %d, want 1", entity.LastMid())
+	}
+	if err := entity.Response("hello"); err != nil {
+		t.Fatalf("Response failed: %v", err)
+	}
+	if got, ok := entity.LastResponse().(string); !ok || got != "hello" {
+		t.Fatalf("LastResponse() = %v, want hello", entity.LastResponse())
+	}
 
-	c.Assert(entity.FindResponseByMID(1), IsNil)
-	c.Assert(entity.ResponseMid(1, "test"), IsNil)
-	c.Assert(entity.FindResponseByMID(1).(string), Equals, "test")
+	if entity.FindResponseByMID(1) != nil {
+		t.Fatalf("expected nil FindResponseByMID(1), got %v", entity.FindResponseByMID(1))
+	}
+	if err := entity.ResponseMid(1, "test"); err != nil {
+		t.Fatalf("ResponseMid failed: %v", err)
+	}
+	if got, ok := entity.FindResponseByMID(1).(string); !ok || got != "test" {
+		t.Fatalf("FindResponseByMID(1) = %v, want test", entity.FindResponseByMID(1))
+	}
+	if err := entity.ResponseMid(1, "dup"); err == nil {
+		t.Fatal("expected duplicate message id error")
+	}
 
-	c.Assert(entity.FindResponseByRoute("t.tt"), IsNil)
-	c.Assert(entity.Push("t.tt", "test"), IsNil)
-	c.Assert(entity.FindResponseByRoute("t.tt").(string), Equals, "test")
+	if entity.FindResponseByRoute("t.tt") != nil {
+		t.Fatalf("expected nil FindResponseByRoute, got %v", entity.FindResponseByRoute("t.tt"))
+	}
+	if err := entity.Push("t.tt", "test"); err != nil {
+		t.Fatalf("Push failed: %v", err)
+	}
+	if got, ok := entity.FindResponseByRoute("t.tt").(string); !ok || got != "test" {
+		t.Fatalf("FindResponseByRoute(t.tt) = %v, want test", entity.FindResponseByRoute("t.tt"))
+	}
 
-	c.Assert(entity.RemoteAddr().String(), Equals, "mock-addr")
-	c.Assert(entity.Close(), IsNil)
+	if entity.RemoteAddr().String() != "mock-addr" {
+		t.Fatalf("RemoteAddr() = %q, want mock-addr", entity.RemoteAddr().String())
+	}
+	if err := entity.Close(); err != nil {
+		t.Fatalf("Close failed: %v", err)
+	}
 }

@@ -1,175 +1,128 @@
+// Copyright (c) nano Authors. All Rights Reserved.
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
 package session
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 func TestNewSession(t *testing.T) {
 	s := New(nil)
 	if s.ID() < 1 {
-		t.Fail()
+		t.Fatalf("expected positive session ID, got %d", s.ID())
 	}
 }
 
-func TestSession_Bind(t *testing.T) {
+func TestSessionBind(t *testing.T) {
 	s := New(nil)
+	if err := s.Bind(0); !errors.Is(err, ErrIllegalUID) {
+		t.Fatalf("expected ErrIllegalUID for uid=0, got %v", err)
+	}
+	if err := s.Bind(-1); !errors.Is(err, ErrIllegalUID) {
+		t.Fatalf("expected ErrIllegalUID for uid=-1, got %v", err)
+	}
+
 	uids := []int64{100, 1000, 10000000}
-	for i, uid := range uids {
-		s.Bind(uid)
-		if s.UID() != uids[i] {
-			t.Fail()
+	for _, uid := range uids {
+		if err := s.Bind(uid); err != nil {
+			t.Fatalf("Bind(%d) failed: %v", uid, err)
+		}
+		if s.UID() != uid {
+			t.Fatalf("UID() = %d, want %d", s.UID(), uid)
 		}
 	}
 }
 
-func TestSession_HasKey(t *testing.T) {
+func TestSessionTypedGettersAndClear(t *testing.T) {
 	s := New(nil)
-	key := "hello"
-	value := "world"
-	s.Set(key, value)
-	if !s.HasKey(key) {
-		t.Fail()
+	if err := s.Bind(42); err != nil {
+		t.Fatal(err)
 	}
-}
 
-func TestSession_Float32(t *testing.T) {
-	s := New(nil)
-	key := "hello"
-	value := float32(1.2000)
-	s.Set(key, value)
-	if value != s.Float32(key) {
-		t.Fail()
+	s.Set("str", "world")
+	s.Set("f32", float32(1.25))
+	s.Set("f64", float64(2.5))
+	s.Set("int", 234)
+	s.Set("i8", int8(123))
+	s.Set("i16", int16(3245))
+	s.Set("i32", int32(5454))
+	s.Set("i64", int64(444454))
+	s.Set("uint", uint(24254))
+	s.Set("u8", uint8(34))
+	s.Set("u16", uint16(4645))
+	s.Set("u32", uint32(12365))
+	s.Set("u64", uint64(1000))
+
+	if !s.HasKey("str") || s.String("str") != "world" {
+		t.Fatalf("String() = %q, want world", s.String("str"))
 	}
-}
-
-func TestSession_Float64(t *testing.T) {
-	s := New(nil)
-	key := "hello"
-	value := 1.2000
-	s.Set(key, value)
-	if value != s.Float64(key) {
-		t.Fail()
+	if s.Float32("f32") != 1.25 || s.Float64("f64") != 2.5 {
+		t.Fatal("float getter mismatch")
 	}
-}
-
-func TestSession_Int(t *testing.T) {
-	s := New(nil)
-	key := "testkey"
-	value := 234
-	s.Set(key, value)
-	if value != s.Int(key) {
-		t.Fail()
+	if s.Int("int") != 234 || s.Int8("i8") != 123 || s.Int16("i16") != 3245 || s.Int32("i32") != 5454 || s.Int64("i64") != 444454 {
+		t.Fatal("signed int getter mismatch")
 	}
-}
-
-func TestSession_Int8(t *testing.T) {
-	s := New(nil)
-	key := "testkey"
-	value := int8(123)
-	s.Set(key, value)
-	if value != s.Int8(key) {
-		t.Fail()
+	if s.Uint("uint") != 24254 || s.Uint8("u8") != 34 || s.Uint16("u16") != 4645 || s.Uint32("u32") != 12365 || s.Uint64("u64") != 1000 {
+		t.Fatal("unsigned int getter mismatch")
 	}
-}
-
-func TestSession_Int16(t *testing.T) {
-	s := New(nil)
-	key := "testkey"
-	value := int16(3245)
-	s.Set(key, value)
-	if value != s.Int16(key) {
-		t.Fail()
+	if s.Int("str") != 0 || s.String("int") != "" {
+		t.Fatal("expected zero value on type mismatch")
 	}
-}
 
-func TestSession_Int32(t *testing.T) {
-	s := New(nil)
-	key := "testkey"
-	value := int32(5454)
-	s.Set(key, value)
-	if value != s.Int32(key) {
-		t.Fail()
+	s.Remove("str")
+	if s.HasKey("str") {
+		t.Fatal("expected key str to be removed")
 	}
-}
 
-func TestSession_Int64(t *testing.T) {
-	s := New(nil)
-	key := "testkey"
-	value := int64(444454)
-	s.Set(key, value)
-	if value != s.Int64(key) {
-		t.Fail()
-	}
-}
-
-func TestSession_Uint(t *testing.T) {
-	s := New(nil)
-	key := "testkey"
-	value := uint(24254)
-	s.Set(key, value)
-	if value != s.Uint(key) {
-		t.Fail()
-	}
-}
-
-func TestSession_Uint8(t *testing.T) {
-	s := New(nil)
-	key := "testkey"
-	value := uint8(34)
-	s.Set(key, value)
-	if value != s.Uint8(key) {
-		t.Fail()
-	}
-}
-
-func TestSession_Uint16(t *testing.T) {
-	s := New(nil)
-	key := "testkey"
-	value := uint16(4645)
-	s.Set(key, value)
-	if value != s.Uint16(key) {
-		t.Fail()
-	}
-}
-
-func TestSession_Uint32(t *testing.T) {
-	s := New(nil)
-	key := "testkey"
-	value := uint32(12365)
-	s.Set(key, value)
-	if value != s.Uint32(key) {
-		t.Fail()
-	}
-}
-
-func TestSession_Uint64(t *testing.T) {
-	s := New(nil)
-	key := "testkey"
-	value := uint64(1000)
-	s.Set(key, value)
-	if value != s.Uint64(key) {
-		t.Fail()
-	}
-}
-
-func TestSession_State(t *testing.T) {
-	s := New(nil)
-	key := "testkey"
-	value := uint64(1000)
-	s.Set(key, value)
 	state := s.State()
-	if value != state[key].(uint64) {
-		t.Fail()
+	state["mutated"] = true
+	if s.HasKey("mutated") {
+		t.Fatal("State() must return an isolated copy")
 	}
-}
 
-func TestSession_Restore(t *testing.T) {
-	s := New(nil)
 	s2 := New(nil)
-	key := "testkey"
-	value := uint64(1000)
-	s.Set(key, value)
-	state := s.State()
 	s2.Restore(state)
-	if value != s2.Uint64(key) {
-		t.Fail()
+	if s2.Uint64("u64") != 1000 {
+		t.Fatalf("Restore failed: got %d, want 1000", s2.Uint64("u64"))
+	}
+
+	s.Clear()
+	if s.UID() != 0 || s.HasKey("u64") {
+		t.Fatal("Clear did not reset uid and data")
+	}
+}
+
+func TestRouter(t *testing.T) {
+	r := newRouter()
+	if _, ok := r.Find("room"); ok {
+		t.Fatal("expected empty router")
+	}
+	r.Bind("room", "127.0.0.1:9000")
+	addr, ok := r.Find("room")
+	if !ok || addr != "127.0.0.1:9000" {
+		t.Fatalf("Find(room) = (%q, %v), want (127.0.0.1:9000, true)", addr, ok)
+	}
+	r.Delete("room")
+	if _, ok := r.Find("room"); ok {
+		t.Fatal("expected binding to be deleted")
 	}
 }

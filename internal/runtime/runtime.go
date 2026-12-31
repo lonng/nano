@@ -18,8 +18,11 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+// Package runtime holds process-level runtime references for the active Nano
+// node.
 package runtime
 
 import "github.com/lonng/nano/cluster"
 
+// CurrentNode points to the active cluster.Node started by nano.Listen.
 var CurrentNode *cluster.Node

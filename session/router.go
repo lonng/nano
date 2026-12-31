@@ -22,7 +22,7 @@ package session
 
 import "sync"
 
-// Router is used to select remote service address
+// Router caches sticky remote service-to-member address bindings for a Session.
 type Router struct {
 	routes sync.Map
 }
@@ -31,19 +31,20 @@ func newRouter() *Router {
 	return &Router{}
 }
 
-// Bind bound an address to remote service
+// Bind associates service with a remote cluster member address.
 func (r *Router) Bind(service, address string) {
 	r.routes.Store(service, address)
 }
 
-// Delete route delete bind for
-// 1. some son-service restart, sadly it's not auto bind new son-service
-// 2. some game have match to some service, delete bind and match customer service
+// Delete removes any cached member binding for service so that subsequent
+// requests select a fresh target (for example, after a backend node restarts
+// or when re-matching a session to another server).
 func (r *Router) Delete(service string) {
 	r.routes.Delete(service)
 }
 
-// Find finds the address corresponding a remote service
+// Find returns the member address currently bound to service and reports
+// whether a binding was found.
 func (r *Router) Find(service string) (string, bool) {
 	v, found := r.routes.Load(service)
 	if !found {

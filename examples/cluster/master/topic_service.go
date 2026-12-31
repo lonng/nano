@@ -1,90 +1,94 @@
 package master
 
 import (
+	"fmt"
 	"log"
 	"strings"
 
 	"github.com/lonng/nano/component"
 	"github.com/lonng/nano/examples/cluster/protocol"
 	"github.com/lonng/nano/session"
-	"github.com/pingcap/errors"
 )
 
+// User tracks a connected user on the master node.
 type User struct {
 	session  *session.Session
 	nickname string
-	gateId   int64
-	masterId int64
+	gateID   int64
+	masterID int64
 	balance  int64
 	message  int
 }
 
+// TopicService manages global user records and message balance on the master node.
 type TopicService struct {
 	component.Base
-	nextUid int64
+	nextUID int64
 	users   map[int64]*User
 }
 
 func newTopicService() *TopicService {
 	return &TopicService{
-		users: map[int64]*User{},
+		users: make(map[int64]*User),
 	}
 }
 
+// ExistsMembersResponse lists nicknames of users already in the chat room.
 type ExistsMembersResponse struct {
 	Members string `json:"members"`
 }
 
+// NewUser registers a user on the master node and forwards them to RoomService.
 func (ts *TopicService) NewUser(s *session.Session, msg *protocol.NewUserRequest) error {
-	ts.nextUid++
-	uid := ts.nextUid
+	ts.nextUID++
+	uid := ts.nextUID
 	if err := s.Bind(uid); err != nil {
-		return errors.Trace(err)
+		return err
 	}
 
-	var members []string
+	members := make([]string, 0, len(ts.users))
 	for _, u := range ts.users {
 		members = append(members, u.nickname)
 	}
-	err := s.Push("onMembers", &ExistsMembersResponse{Members: strings.Join(members, ",")})
-	if err != nil {
-		return errors.Trace(err)
+	if err := s.Push("onMembers", &ExistsMembersResponse{Members: strings.Join(members, ",")}); err != nil {
+		return err
 	}
 
-	user := &User{
+	ts.users[uid] = &User{
 		session:  s,
 		nickname: msg.Nickname,
-		gateId:   msg.GateUid,
-		masterId: uid,
+		gateID:   msg.GateUid,
+		masterID: uid,
 		balance:  1000,
 	}
-	ts.users[uid] = user
 
-	chat := &protocol.JoinRoomRequest{
+	chatReq := &protocol.JoinRoomRequest{
 		Nickname:  msg.Nickname,
 		GateUid:   msg.GateUid,
 		MasterUid: uid,
 	}
-	return s.RPC("RoomService.JoinRoom", chat)
+	return s.RPC("RoomService.JoinRoom", chatReq)
 }
 
+// UserBalanceResponse reports the user's remaining message balance.
 type UserBalanceResponse struct {
 	CurrentBalance int64 `json:"currentBalance"`
 }
 
+// Stats records a sent message for the user and pushes their updated balance.
 func (ts *TopicService) Stats(s *session.Session, msg *protocol.MasterStats) error {
-	// It's OK to use map without lock because of this service running in main thread
+	// Safe without a mutex because Nano dispatches handlers sequentially on the
+	// main scheduler goroutine.
 	user, found := ts.users[msg.Uid]
 	if !found {
-		return errors.Errorf("User not found: %v", msg.Uid)
+		return fmt.Errorf("user not found: %d", msg.Uid)
 	}
 	user.message++
 	user.balance--
-	return s.Push("onBalance", &UserBalanceResponse{user.balance})
+	return s.Push("onBalance", &UserBalanceResponse{CurrentBalance: user.balance})
 }
 
 func (ts *TopicService) userDisconnected(s *session.Session) {
-	uid := s.UID()
-	delete(ts.users, uid)
-	log.Println("User session disconnected", s.UID())
+	delete(ts.users, s.UID())
+	log.Println("User session disconnected:", s.UID())
 }

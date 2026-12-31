@@ -20,21 +20,26 @@
 
 package component
 
+// CompWithOptions pairs a Component with the registration options configured
+// for it.
 type CompWithOptions struct {
 	Comp Component
 	Opts []Option
 }
 
+// Components holds an ordered registry of components to be mounted on a Nano
+// node.
 type Components struct {
 	comps []CompWithOptions
 }
 
-// Register registers a component to hub with options
+// Register appends c along with its registration options to the registry.
 func (cs *Components) Register(c Component, options ...Option) {
-	cs.comps = append(cs.comps, CompWithOptions{c, options})
+	cs.comps = append(cs.comps, CompWithOptions{Comp: c, Opts: options})
 }
 
-// List returns all components with it's options
+// List returns all registered components and their options in registration
+// order.
 func (cs *Components) List() []CompWithOptions {
 	return cs.comps
 }

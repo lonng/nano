@@ -14,25 +14,23 @@ import (
 
 func main() {
 	app := cli.NewApp()
-
 	app.Name = "tadpole"
-	app.Author = "nano authors"
+	app.Author = "Nano Authors"
 	app.Version = "0.0.1"
-	app.Copyright = "nano authors reserved"
-	app.Usage = "tadpole"
-
-	// flags
+	app.Copyright = "Nano Authors"
+	app.Usage = "Real-time multiplayer tadpole demo"
 	app.Flags = []cli.Flag{
 		cli.StringFlag{
 			Name:  "addr",
 			Value: ":23456",
-			Usage: "game server address",
+			Usage: "Game server listen address",
 		},
 	}
-
 	app.Action = serve
 
-	app.Run(os.Args)
+	if err := app.Run(os.Args); err != nil {
+		log.Fatal(err)
+	}
 }
 
 func serve(ctx *cli.Context) error {
@@ -40,7 +38,6 @@ func serve(ctx *cli.Context) error {
 	components.Register(logic.NewManager())
 	components.Register(logic.NewWorld())
 
-	// register all service
 	options := []nano.Option{
 		nano.WithIsWebsocket(true),
 		nano.WithComponents(components),
@@ -48,12 +45,9 @@ func serve(ctx *cli.Context) error {
 		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
 	}
 
-	//nano.EnableDebug()
 	log.SetFlags(log.LstdFlags | log.Llongfile)
-
 	http.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
 
-	addr := ctx.String("addr")
-	nano.Listen(addr, options...)
+	nano.Listen(ctx.String("addr"), options...)
 	return nil
 }

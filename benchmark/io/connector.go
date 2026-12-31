@@ -18,6 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+// Package io provides a lightweight TCP Nano client connector and I/O
+// benchmark harness.
 package io
 
 import (
@@ -32,8 +34,8 @@ import (
 )
 
 var (
-	hsd []byte // handshake data
-	had []byte // handshake ack data
+	hsd []byte // handshake packet
+	had []byte // handshake ack packet
 )
 
 func init() {
@@ -50,44 +52,42 @@ func init() {
 }
 
 type (
+	// Callback handles incoming server push events or request responses.
+	Callback func(data any)
 
-	// Callback represents the callback type which will be called
-	// when the correspond events is occurred.
-	Callback func(data interface{})
-
-	// Connector is a tiny Nano client
+	// Connector is a lightweight TCP client speaking Nano's wire protocol.
 	Connector struct {
-		conn   net.Conn       // low-level connection
-		codec  *codec.Decoder // decoder
-		die    chan struct{}  // connector close channel
-		chSend chan []byte    // send queue
-		mid    uint64         // message id
+		conn      net.Conn
+		codec     *codec.Decoder
+		die       chan struct{}
+		closeOnce sync.Once
+		chSend    chan []byte
+		mid       uint64
 
-		// events handler
 		muEvents sync.RWMutex
 		events   map[string]Callback
 
-		// response handler
 		muResponses sync.RWMutex
 		responses   map[uint64]Callback
 
-		connectedCallback func() // connected callback
+		connectedCallback func()
 	}
 )
 
-// NewConnector create a new Connector
+// NewConnector creates and returns a new Connector.
 func NewConnector() *Connector {
 	return &Connector{
 		die:       make(chan struct{}),
 		codec:     codec.NewDecoder(),
 		chSend:    make(chan []byte, 64),
 		mid:       1,
-		events:    map[string]Callback{},
-		responses: map[uint64]Callback{},
+		events:    make(map[string]Callback),
+		responses: make(map[uint64]Callback),
 	}
 }
 
-// Start connect to the server and send/recv between the c/s
+// Start dials addr over TCP, performs the Nano handshake, and starts read and
+// write loops.
 func (c *Connector) Start(addr string) error {
 	conn, err := net.Dial("tcp", addr)
 	if err != nil {
@@ -98,21 +98,20 @@ func (c *Connector) Start(addr string) error {
 
 	go c.write()
 
-	// send handshake packet
 	c.send(hsd)
 
-	// read and process network message
 	go c.read()
 
 	return nil
 }
 
-// OnConnected set the callback which will be called when the client connected to the server
+// OnConnected registers a callback invoked after the handshake succeeds.
 func (c *Connector) OnConnected(callback func()) {
 	c.connectedCallback = callback
 }
 
-// Request send a request to server and register a callbck for the response
+// Request sends a protobuf request on route and registers callback for the
+// corresponding server response.
 func (c *Connector) Request(route string, v proto.Message, callback Callback) error {
 	data, err := serialize(v)
 	if err != nil {
@@ -135,7 +134,7 @@ func (c *Connector) Request(route string, v proto.Message, callback Callback) er
 	return nil
 }
 
-// Notify send a notification to server
+// Notify sends a fire-and-forget protobuf notification on route.
 func (c *Connector) Notify(route string, v proto.Message) error {
 	data, err := serialize(v)
 	if err != nil {
@@ -150,7 +149,7 @@ func (c *Connector) Notify(route string, v proto.Message) error {
 	return c.sendMessage(msg)
 }
 
-// On add the callback for the event
+// On registers callback to handle server push messages sent on event.
 func (c *Connector) On(event string, callback Callback) {
 	c.muEvents.Lock()
 	defer c.muEvents.Unlock()
@@ -158,10 +157,15 @@ func (c *Connector) On(event string, callback Callback) {
 	c.events[event] = callback
 }
 
-// Close close the connection, and shutdown the benchmark
+// Close terminates the underlying TCP connection and stops the Connector.
+// Close is safe to call more than once.
 func (c *Connector) Close() {
-	c.conn.Close()
-	close(c.die)
+	c.closeOnce.Do(func() {
+		if c.conn != nil {
+			_ = c.conn.Close()
+		}
+		close(c.die)
+	})
 }
 
 func (c *Connector) eventHandler(event string) (Callback, bool) {
@@ -197,8 +201,6 @@ func (c *Connector) sendMessage(msg *message.Message) error {
 		return err
 	}
 
-	//log.Printf("%+v",msg)
-
 	payload, err := codec.Encode(packet.Data, data)
 	if err != nil {
 		return err
@@ -211,14 +213,13 @@ func (c *Connector) sendMessage(msg *message.Message) error {
 }
 
 func (c *Connector) write() {
-	defer close(c.chSend)
-
 	for {
 		select {
 		case data := <-c.chSend:
 			if _, err := c.conn.Write(data); err != nil {
 				log.Println(err.Error())
 				c.Close()
+				return
 			}
 
 		case <-c.die:
@@ -228,7 +229,10 @@ func (c *Connector) write() {
 }
 
 func (c *Connector) send(data []byte) {
-	c.chSend <- data
+	select {
+	case c.chSend <- data:
+	case <-c.die:
+	}
 }
 
 func (c *Connector) read() {
@@ -250,8 +254,7 @@ func (c *Connector) read() {
 		}
 
 		for i := range packets {
-			p := packets[i]
-			c.processPacket(p)
+			c.processPacket(packets[i])
 		}
 	}
 }
@@ -260,7 +263,9 @@ func (c *Connector) processPacket(p *packet.Packet) {
 	switch p.Type {
 	case packet.Handshake:
 		c.send(had)
-		c.connectedCallback()
+		if c.connectedCallback != nil {
+			c.connectedCallback()
+		}
 	case packet.Data:
 		msg, err := message.Decode(p.Data)
 		if err != nil {
@@ -279,7 +284,7 @@ func (c *Connector) processMessage(msg *message.Message) {
 	case message.Push:
 		cb, ok := c.eventHandler(msg.Route)
 		if !ok {
-			log.Println("event handler not found", msg.Route)
+			log.Println("event handler not found:", msg.Route)
 			return
 		}
 
@@ -288,7 +293,7 @@ func (c *Connector) processMessage(msg *message.Message) {
 	case message.Response:
 		cb, ok := c.responseHandler(msg.ID)
 		if !ok {
-			log.Println("response handler not found", msg.ID)
+			log.Println("response handler not found:", msg.ID)
 			return
 		}
 
@@ -298,9 +303,5 @@ func (c *Connector) processMessage(msg *message.Message) {
 }
 
 func serialize(v proto.Message) ([]byte, error) {
-	data, err := proto.Marshal(v)
-	if err != nil {
-		return nil, err
-	}
-	return data, nil
+	return proto.Marshal(v)
 }

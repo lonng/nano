@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+// Package log provides the pluggable logging facade used internally by Nano.
 package log
 
 import (
@@ -25,11 +26,11 @@ import (
 	"os"
 )
 
-// Logger represents  the log interface
+// Logger defines the minimal logging interface accepted by nano.WithLogger.
 type Logger interface {
-	Println(v ...interface{})
-	Fatal(v ...interface{})
-	Fatalf(format string, v ...interface{})
+	Println(v ...any)
+	Fatal(v ...any)
+	Fatalf(format string, v ...any)
 }
 
 func init() {
@@ -37,12 +38,15 @@ func init() {
 }
 
 var (
-	Println func(v ...interface{})
-	Fatal   func(v ...interface{})
-	Fatalf  func(format string, v ...interface{})
+	// Println logs a line using the active logger.
+	Println func(v ...any)
+	// Fatal logs a line and terminates the process using the active logger.
+	Fatal func(v ...any)
+	// Fatalf logs a formatted line and terminates the process using the active logger.
+	Fatalf func(format string, v ...any)
 )
 
-// SetLogger rewrites the default logger
+// SetLogger replaces the active internal logger if logger is non-nil.
 func SetLogger(logger Logger) {
 	if logger == nil {
 		return

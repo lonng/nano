@@ -31,50 +31,58 @@ import (
 	"github.com/lonng/nano/internal/log"
 )
 
-// cluster represents a nano cluster, which contains a bunch of nano nodes
-// and each of them provide a group of different services. All services requests
-// from client will send to gate firstly and be forwarded to appropriate node.
+// cluster manages membership state on a Nano node and implements the
+// clusterpb.MasterServer gRPC service when the node is the cluster master.
 type cluster struct {
-	// If cluster is not large enough, use slice is OK
 	currentNode *Node
 	rpcClient   *rpcClient
 
 	mu      sync.RWMutex
 	members []*Member
+
+	stopOnce sync.Once
+	stopCh   chan struct{}
 }
 
 func newCluster(currentNode *Node) *cluster {
-	c := &cluster{currentNode: currentNode}
+	c := &cluster{
+		currentNode: currentNode,
+		stopCh:      make(chan struct{}),
+	}
 	if currentNode.IsMaster {
 		c.checkMemberHeartbeat()
 	}
 	return c
 }
 
-// Register implements the MasterServer gRPC service
+func (c *cluster) stop() {
+	c.stopOnce.Do(func() {
+		close(c.stopCh)
+	})
+}
+
+// Register implements clusterpb.MasterServer.
 func (c *cluster) Register(_ context.Context, req *clusterpb.RegisterRequest) (*clusterpb.RegisterResponse, error) {
 	if req.MemberInfo == nil {
 		return nil, ErrInvalidRegisterReq
 	}
-	resp := &clusterpb.RegisterResponse{}
+
+	// Remove any stale registration for the same service address so a node that
+	// crashed without unregistering can rejoin cleanly.
 	c.mu.Lock()
-	for k, m := range c.members {
+	for i, m := range c.members {
 		if m.memberInfo.ServiceAddr == req.MemberInfo.ServiceAddr {
-			// 节点异常崩溃，不会执行unregister，此时再次启动该节点，由于已存在注册信息，将再也无法成功注册，这里做个修改，先移除后重新注册
-			if k >= len(c.members)-1 {
-				c.members = c.members[:k]
-			} else {
-				c.members = append(c.members[:k], c.members[k+1:]...)
-			}
+			c.members = append(c.members[:i], c.members[i+1:]...)
 			break
-			//return nil, fmt.Errorf("address %s has registered", req.MemberInfo.ServiceAddr)
 		}
 	}
+	snapshot := make([]*Member, len(c.members))
+	copy(snapshot, c.members)
 	c.mu.Unlock()
 
-	// Notify registered node to update remote services
+	resp := &clusterpb.RegisterResponse{}
 	newMember := &clusterpb.NewMemberRequest{MemberInfo: req.MemberInfo}
-	for _, m := range c.members {
+	for _, m := range snapshot {
 		resp.Members = append(resp.Members, m.memberInfo)
 		if m.isMaster {
 			continue
@@ -84,81 +92,75 @@ func (c *cluster) Register(_ context.Context, req *clusterpb.RegisterRequest) (*
 			return nil, err
 		}
 		client := clusterpb.NewMemberClient(pool.Get())
-		_, err = client.NewMember(context.Background(), newMember)
-		if err != nil {
+		if _, err = client.NewMember(context.Background(), newMember); err != nil {
 			return nil, err
 		}
 	}
 
-	log.Println("New peer register to cluster", req.MemberInfo.ServiceAddr)
+	log.Println("New peer registered to cluster:", req.MemberInfo.ServiceAddr)
 
-	// Register services to current node
 	c.currentNode.handler.addRemoteService(req.MemberInfo)
 	c.mu.Lock()
-	c.members = append(c.members, &Member{isMaster: false, memberInfo: req.MemberInfo, lastHeartbeatAt: time.Now()})
+	c.members = append(c.members, &Member{
+		isMaster:        false,
+		memberInfo:      req.MemberInfo,
+		lastHeartbeatAt: time.Now(),
+	})
 	c.mu.Unlock()
 	return resp, nil
 }
 
-// Unregister implements the MasterServer gRPC service
+// Unregister implements clusterpb.MasterServer.
 func (c *cluster) Unregister(_ context.Context, req *clusterpb.UnregisterRequest) (*clusterpb.UnregisterResponse, error) {
 	if req.ServiceAddr == "" {
 		return nil, ErrInvalidRegisterReq
 	}
 
-	var index = -1
-	resp := &clusterpb.UnregisterResponse{}
-	for i, m := range c.members {
+	c.mu.RLock()
+	var target *Member
+	var peers []*Member
+	for _, m := range c.members {
 		if m.memberInfo.ServiceAddr == req.ServiceAddr {
-			index = i
-			break
-		}
-	}
-	if index < 0 {
-		return nil, fmt.Errorf("address %s has not registered", req.ServiceAddr)
-	}
-
-	// Notify registered node to update remote services
-	delMember := &clusterpb.DelMemberRequest{ServiceAddr: req.ServiceAddr}
-	for i, m := range c.members {
-		if i == index {
-			// this node is down.
+			copied := *m
+			target = &copied
 			continue
 		}
-
 		if m.MemberInfo().ServiceAddr == c.currentNode.ServiceAddr {
 			continue
 		}
+		peers = append(peers, m)
+	}
+	c.mu.RUnlock()
+
+	if target == nil {
+		return nil, fmt.Errorf("cluster: address %s is not registered", req.ServiceAddr)
+	}
+
+	delMember := &clusterpb.DelMemberRequest{ServiceAddr: req.ServiceAddr}
+	for _, m := range peers {
 		pool, err := c.rpcClient.getConnPool(m.memberInfo.ServiceAddr)
 		if err != nil {
 			return nil, err
 		}
 		client := clusterpb.NewMemberClient(pool.Get())
-		_, err = client.DelMember(context.Background(), delMember)
-		if err != nil {
+		if _, err = client.DelMember(context.Background(), delMember); err != nil {
 			return nil, err
 		}
 	}
 
-	log.Println("Exists peer unregister to cluster", req.ServiceAddr)
+	log.Println("Peer unregistered from cluster:", req.ServiceAddr)
 
 	if c.currentNode.UnregisterCallback != nil {
-		c.currentNode.UnregisterCallback(*c.members[index])
+		c.currentNode.UnregisterCallback(*target)
 	}
 
-	// Register services to current node
 	c.currentNode.handler.delMember(req.ServiceAddr)
-	c.mu.Lock()
-	if index >= len(c.members)-1 {
-		c.members = c.members[:index]
-	} else {
-		c.members = append(c.members[:index], c.members[index+1:]...)
-	}
-	c.mu.Unlock()
+	c.delMember(req.ServiceAddr)
 
-	return resp, nil
+	return &clusterpb.UnregisterResponse{}, nil
 }
 
+// Heartbeat implements clusterpb.MasterServer.
 func (c *cluster) Heartbeat(_ context.Context, req *clusterpb.HeartbeatRequest) (*clusterpb.HeartbeatResponse, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -171,8 +173,7 @@ func (c *cluster) Heartbeat(_ context.Context, req *clusterpb.HeartbeatRequest) 
 		}
 	}
 	if !isHit {
-		// master local not binding this node, other members do not need to be notified, because this node registered.
-		// maybe the master process reload
+		// Re-register a member that sends a heartbeat after the master restarted.
 		m := &Member{
 			isMaster:        false,
 			memberInfo:      req.GetMemberInfo(),
@@ -180,55 +181,60 @@ func (c *cluster) Heartbeat(_ context.Context, req *clusterpb.HeartbeatRequest) 
 		}
 		c.members = append(c.members, m)
 		c.currentNode.handler.addRemoteService(req.MemberInfo)
-		log.Println("Heartbeat peer register to cluster", req.MemberInfo.ServiceAddr)
+		log.Println("Re-registered peer via heartbeat:", req.MemberInfo.ServiceAddr)
 	}
 	return &clusterpb.HeartbeatResponse{}, nil
 }
 
 func (c *cluster) checkMemberHeartbeat() {
 	check := func() {
-		unregisterMembers := make([]*Member, 0)
-		// check heartbeat time
+		c.mu.RLock()
+		var expired []string
 		for _, m := range c.members {
-			if time.Now().Sub(m.lastHeartbeatAt) > 4*env.Heartbeat && !m.isMaster {
-				unregisterMembers = append(unregisterMembers, m)
+			if !m.isMaster && time.Since(m.lastHeartbeatAt) > 4*env.Heartbeat {
+				expired = append(expired, m.MemberInfo().ServiceAddr)
 			}
 		}
+		c.mu.RUnlock()
 
-		for _, m := range unregisterMembers {
+		for _, addr := range expired {
 			if _, err := c.Unregister(context.Background(), &clusterpb.UnregisterRequest{
-				ServiceAddr: m.MemberInfo().ServiceAddr,
+				ServiceAddr: addr,
 			}); err != nil {
-				log.Println("Heartbeat unregister error", err)
+				log.Println("Heartbeat unregister failed:", err)
 			}
 		}
 	}
+
 	go func() {
 		ticker := time.NewTicker(env.Heartbeat)
+		defer ticker.Stop()
 		for {
 			select {
 			case <-ticker.C:
 				if !c.currentNode.IsMaster {
-					ticker.Stop()
 					return
 				}
 				check()
+			case <-c.stopCh:
+				return
 			}
 		}
 	}()
 }
 
-func (c *cluster) setRpcClient(client *rpcClient) {
+func (c *cluster) setRPCClient(client *rpcClient) {
 	c.rpcClient = client
 }
 
 func (c *cluster) remoteAddrs() []string {
-	var addrs []string
 	c.mu.RLock()
+	defer c.mu.RUnlock()
+
+	addrs := make([]string, 0, len(c.members))
 	for _, m := range c.members {
 		addrs = append(addrs, m.memberInfo.ServiceAddr)
 	}
-	c.mu.RUnlock()
 	return addrs
 }
 
@@ -244,37 +250,27 @@ func (c *cluster) initMembers(members []*clusterpb.MemberInfo) {
 
 func (c *cluster) addMember(info *clusterpb.MemberInfo) {
 	c.mu.Lock()
-	var found bool
+	defer c.mu.Unlock()
+
 	for _, member := range c.members {
 		if member.memberInfo.ServiceAddr == info.ServiceAddr {
 			member.memberInfo = info
-			found = true
-			break
+			return
 		}
 	}
-	if !found {
-		c.members = append(c.members, &Member{
-			memberInfo: info,
-		})
-	}
-	c.mu.Unlock()
+	c.members = append(c.members, &Member{
+		memberInfo: info,
+	})
 }
 
 func (c *cluster) delMember(addr string) {
 	c.mu.Lock()
-	var index = -1
+	defer c.mu.Unlock()
+
 	for i, member := range c.members {
 		if member.memberInfo.ServiceAddr == addr {
-			index = i
-			break
+			c.members = append(c.members[:i], c.members[i+1:]...)
+			return
 		}
 	}
-	if index != -1 {
-		if index >= len(c.members)-1 {
-			c.members = c.members[:index]
-		} else {
-			c.members = append(c.members[:index], c.members[index+1:]...)
-		}
-	}
-	c.mu.Unlock()
 }

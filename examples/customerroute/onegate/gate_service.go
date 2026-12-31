@@ -2,15 +2,17 @@ package onegate
 
 import (
 	"fmt"
+
 	"github.com/lonng/nano/component"
 	"github.com/lonng/nano/examples/cluster/protocol"
 	"github.com/lonng/nano/session"
-	"github.com/pingcap/errors"
 )
 
+// RegisterService registers clients on the gate node and forwards them to a
+// chat room backend selected by the custom router.
 type RegisterService struct {
 	component.Base
-	nextGateUid int64
+	nextGateUID int64
 }
 
 func newRegisterService() *RegisterService {
@@ -18,18 +20,24 @@ func newRegisterService() *RegisterService {
 }
 
 type (
+	// RegisterRequest carries the joining client's nickname.
 	RegisterRequest struct {
 		Nickname string `json:"nickname"`
 	}
+
+	// RegisterResponse acknowledges client registration.
 	RegisterResponse struct {
 		Code int `json:"code"`
 	}
 )
 
-func (bs *RegisterService) Login(s *session.Session, msg *RegisterRequest) error {
-	bs.nextGateUid++
-	uid := bs.nextGateUid
-	s.Bind(uid)
+// Login binds a monotonically increasing UID and joins ChatRoomService.
+func (rs *RegisterService) Login(s *session.Session, msg *RegisterRequest) error {
+	rs.nextGateUID++
+	uid := rs.nextGateUID
+	if err := s.Bind(uid); err != nil {
+		return err
+	}
 	fmt.Println("Login uid:", uid)
 	chat := &protocol.JoinRoomRequest{
 		Nickname:  msg.Nickname,
@@ -37,7 +45,7 @@ func (bs *RegisterService) Login(s *session.Session, msg *RegisterRequest) error
 		MasterUid: uid,
 	}
 	if err := s.RPC("ChatRoomService.JoinRoom", chat); err != nil {
-		return errors.Trace(err)
+		return err
 	}
 	return s.Response(&RegisterResponse{})
 }

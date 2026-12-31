@@ -27,16 +27,20 @@ import (
 	"github.com/lonng/nano/cluster/clusterpb"
 )
 
+// Member describes a node registered in a Nano cluster.
 type Member struct {
 	isMaster        bool
 	memberInfo      *clusterpb.MemberInfo
-	lastHeartbeatAt time.Time // cluster member report heartbeat time to the master
+	lastHeartbeatAt time.Time
 }
 
+// MemberInfo returns the protobuf metadata describing the member.
 func (m *Member) MemberInfo() *clusterpb.MemberInfo {
 	return m.memberInfo
 }
 
+// String implements fmt.Stringer.
 func (m *Member) String() string {
-	return fmt.Sprintf("Master: %t MemberInfo: %s LastHeartbeatAt: %s", m.isMaster, m.memberInfo.String(), m.lastHeartbeatAt.String())
+	return fmt.Sprintf("Master: %t MemberInfo: %s LastHeartbeatAt: %s",
+		m.isMaster, m.memberInfo.String(), m.lastHeartbeatAt.String())
 }

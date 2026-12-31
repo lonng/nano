@@ -8,21 +8,23 @@ import (
 	"github.com/lonng/nano/session"
 )
 
-// Manager component
+// Manager handles guest authentication for the tadpole demo.
 type Manager struct {
 	component.Base
 }
 
-// NewManager returns  a new manager instance
+// NewManager creates a new Manager component.
 func NewManager() *Manager {
 	return &Manager{}
 }
 
-// Login handler was used to guest login
+// Login binds the guest's session ID as its UID and acknowledges login.
 func (m *Manager) Login(s *session.Session, msg *protocol.JoyLoginRequest) error {
 	log.Println(msg)
 	id := s.ID()
-	s.Bind(id)
+	if err := s.Bind(id); err != nil {
+		return err
+	}
 	return s.Response(protocol.LoginResponse{
 		Status: protocol.LoginStatusSucc,
 		ID:     id,

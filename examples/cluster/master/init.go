@@ -6,18 +6,17 @@ import (
 )
 
 var (
-	// All services in master server
+	// Services contains all components registered on the master server.
 	Services = &component.Components{}
 
-	// Topic service
 	topicService = newTopicService()
-	// ... other services
 )
 
 func init() {
 	Services.Register(topicService)
 }
 
+// OnSessionClosed removes a disconnected user from the master topic service.
 func OnSessionClosed(s *session.Session) {
 	topicService.userDisconnected(s)
 }

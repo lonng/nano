@@ -1,3 +1,23 @@
+// Copyright (c) nano Authors. All Rights Reserved.
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
 package json
 
 import (
@@ -10,47 +30,48 @@ type Message struct {
 	Data string `json:"data"`
 }
 
-func TestSerializer_Serialize(t *testing.T) {
-	m := Message{1, "hello world"}
+func TestSerializerSerialize(t *testing.T) {
+	m := Message{Code: 1, Data: "hello world"}
 	s := NewSerializer()
+
 	b, err := s.Marshal(m)
 	if err != nil {
-		t.Fail()
+		t.Fatalf("Marshal failed: %v", err)
 	}
 
-	m2 := Message{}
+	var m2 Message
 	if err := s.Unmarshal(b, &m2); err != nil {
-		t.Fail()
+		t.Fatalf("Unmarshal failed: %v", err)
 	}
 
 	if !reflect.DeepEqual(m, m2) {
-		t.Fail()
+		t.Fatalf("got %+v, want %+v", m2, m)
 	}
 }
 
-func BenchmarkSerializer_Serialize(b *testing.B) {
-	m := &Message{100, "hell world"}
+func BenchmarkSerializerSerialize(b *testing.B) {
+	m := &Message{Code: 100, Data: "hello world"}
 	s := NewSerializer()
 
-	for i := 0; i < b.N; i++ {
+	b.ReportAllocs()
+	for b.Loop() {
 		if _, err := s.Marshal(m); err != nil {
-			b.Fatalf("unmarshal failed: %v", err)
+			b.Fatalf("marshal failed: %v", err)
 		}
 	}
-
-	b.ReportAllocs()
 }
 
-func BenchmarkSerializer_Deserialize(b *testing.B) {
-	m := &Message{100, "hell world"}
+func BenchmarkSerializerDeserialize(b *testing.B) {
+	m := &Message{Code: 100, Data: "hello world"}
 	s := NewSerializer()
 
 	d, err := s.Marshal(m)
 	if err != nil {
-		b.Error(err)
+		b.Fatal(err)
 	}
 
-	for i := 0; i < b.N; i++ {
+	b.ReportAllocs()
+	for b.Loop() {
 		m1 := &Message{}
 		if err := s.Unmarshal(d, m1); err != nil {
 			b.Fatalf("unmarshal failed: %v", err)

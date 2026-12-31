@@ -18,6 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+// Package codec implements the streaming binary packet encoder and decoder for
+// Nano's Pomelo-compatible wire framing layer.
 package codec
 
 import (
@@ -27,23 +29,25 @@ import (
 	"github.com/lonng/nano/internal/packet"
 )
 
-// Codec constants.
+// Packet framing constants.
 const (
 	HeadLength    = 4
 	MaxPacketSize = 64 * 1024
 )
 
-// ErrPacketSizeExcced is the error used for encode/decode.
-var ErrPacketSizeExcced = errors.New("codec: packet size exceed")
+// ErrPacketSizeExceeded is returned when an incoming packet header declares a
+// payload length greater than MaxPacketSize.
+var ErrPacketSizeExceeded = errors.New("codec: packet size exceeded")
 
-// A Decoder reads and decodes network data slice
+// Decoder incrementally buffers incoming stream bytes and decodes complete
+// packets from the wire.
 type Decoder struct {
 	buf  *bytes.Buffer
-	size int  // last packet length
-	typ  byte // last packet type
+	size int  // expected payload length of the current packet, or -1 if awaiting header
+	typ  byte // packet type of the current packet
 }
 
-// NewDecoder returns a new decoder that used for decode network bytes slice.
+// NewDecoder returns a new initialized Decoder.
 func NewDecoder() *Decoder {
 	return &Decoder{
 		buf:  bytes.NewBuffer(nil),
@@ -59,15 +63,15 @@ func (c *Decoder) forward() error {
 	}
 	c.size = bytesToInt(header[1:])
 
-	// packet length limitation
 	if c.size > MaxPacketSize {
-		return ErrPacketSizeExcced
+		return ErrPacketSizeExceeded
 	}
 	return nil
 }
 
-// Decode decode the network bytes slice to packet.Packet(s)
-// TODO(Warning): shared slice
+// Decode appends data to the internal buffer and returns all complete packets
+// decoded so far. Callers should copy each packet's Data slice before the next
+// Decode call if the data must outlive the current read iteration.
 func (c *Decoder) Decode(data []byte) ([]*packet.Packet, error) {
 	c.buf.Write(data)
 
@@ -88,7 +92,6 @@ func (c *Decoder) Decode(data []byte) ([]*packet.Packet, error) {
 		p := &packet.Packet{Type: packet.Type(c.typ), Length: c.size, Data: c.buf.Next(c.size)}
 		packets = append(packets, p)
 
-		// more packet
 		if c.buf.Len() < HeadLength {
 			c.size = -1
 			break
@@ -102,12 +105,13 @@ func (c *Decoder) Decode(data []byte) ([]*packet.Packet, error) {
 	return packets, nil
 }
 
-// Encode create a packet.Packet from  the raw bytes slice and then encode to network bytes slice
-// Protocol refs: https://github.com/NetEase/pomelo/wiki/Communication-Protocol
+// Encode frames typ and data into Nano's wire packet format:
 //
-// -<type>-|--------<length>--------|-<data>-
-// --------|------------------------|--------
-// 1 byte packet type, 3 bytes packet data length(big end), and data segment
+//	-<type>-|--------<length>--------|-<data>-
+//	--------|------------------------|--------
+//	1 byte packet type, 3-byte big-endian payload length, followed by data.
+//
+// See https://github.com/lonng/nano/blob/master/docs/communication_protocol.md.
 func Encode(typ packet.Type, data []byte) ([]byte, error) {
 	if typ < packet.Handshake || typ > packet.Kick {
 		return nil, packet.ErrWrongPacketType
@@ -123,7 +127,7 @@ func Encode(typ packet.Type, data []byte) ([]byte, error) {
 	return buf, nil
 }
 
-// Decode packet data length byte to int(Big end)
+// bytesToInt decodes a big-endian byte slice into an int.
 func bytesToInt(b []byte) int {
 	result := 0
 	for _, v := range b {
@@ -132,7 +136,7 @@ func bytesToInt(b []byte) int {
 	return result
 }
 
-// Encode packet data length to bytes(Big end)
+// intToBytes encodes a 24-bit integer into a 3-byte big-endian slice.
 func intToBytes(n int) []byte {
 	buf := make([]byte, 3)
 	buf[0] = byte((n >> 16) & 0xFF)

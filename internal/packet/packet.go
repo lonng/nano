@@ -18,6 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+// Package packet defines the wire packet types and structures used by Nano's
+// framing layer.
 package packet
 
 import (
@@ -25,43 +27,45 @@ import (
 	"fmt"
 )
 
-// Type represents the network packet's type such as: handshake and so on.
+// Type identifies the kind of control or data packet on the wire.
 type Type byte
 
 const (
 	_ Type = iota
-	// Handshake represents a handshake: request(client) <====> handshake response(server)
+
+	// Handshake carries a client handshake request or a server handshake response.
 	Handshake = 0x01
 
-	// HandshakeAck represents a handshake ack from client to server
+	// HandshakeAck acknowledges a server handshake response from the client.
 	HandshakeAck = 0x02
 
-	// Heartbeat represents a heartbeat
+	// Heartbeat keeps a connection alive and checks peer liveness.
 	Heartbeat = 0x03
 
-	// Data represents a common data packet
+	// Data carries an encoded application message.
 	Data = 0x04
 
-	// Kick represents a kick off packet
-	Kick = 0x05 // disconnect message from server
+	// Kick notifies a client that the server is closing the connection.
+	Kick = 0x05
 )
 
-// ErrWrongPacketType represents a wrong packet type.
-var ErrWrongPacketType = errors.New("wrong packet type")
+// ErrWrongPacketType is returned when an unknown packet type byte is encoded
+// or decoded.
+var ErrWrongPacketType = errors.New("packet: wrong packet type")
 
-// Packet represents a network packet.
+// Packet represents a decoded network packet.
 type Packet struct {
 	Type   Type
 	Length int
 	Data   []byte
 }
 
-//New create a Packet instance.
+// New returns an empty Packet.
 func New() *Packet {
 	return &Packet{}
 }
 
-//String represents the Packet's in text mode.
+// String implements fmt.Stringer.
 func (p *Packet) String() string {
 	return fmt.Sprintf("Type: %d, Length: %d, Data: %s", p.Type, p.Length, string(p.Data))
 }

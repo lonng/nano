@@ -1,6 +1,27 @@
+// Copyright (c) nano Authors. All Rights Reserved.
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
 package cluster_test
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -10,12 +31,7 @@ import (
 	"github.com/lonng/nano/component"
 	"github.com/lonng/nano/scheduler"
 	"github.com/lonng/nano/session"
-	. "github.com/pingcap/check"
 )
-
-type nodeSuite struct{}
-
-var _ = Suite(&nodeSuite{})
 
 type (
 	MasterComponent struct{ component.Base }
@@ -23,31 +39,34 @@ type (
 	GameComponent   struct{ component.Base }
 )
 
-func (c *MasterComponent) Test(session *session.Session, _ []byte) error {
-	return session.Push("test", &testdata.Pong{Content: "master server pong"})
+func (c *MasterComponent) Test(s *session.Session, _ []byte) error {
+	return s.Push("test", &testdata.Pong{Content: "master server pong"})
 }
 
-func (c *GateComponent) Test(session *session.Session, ping *testdata.Ping) error {
-	return session.Push("test", &testdata.Pong{Content: "gate server pong"})
+func (c *GateComponent) Test(s *session.Session, _ *testdata.Ping) error {
+	return s.Push("test", &testdata.Pong{Content: "gate server pong"})
 }
 
-func (c *GateComponent) Test2(session *session.Session, ping *testdata.Ping) error {
-	return session.Response(&testdata.Pong{Content: "gate server pong2"})
+func (c *GateComponent) Test2(s *session.Session, _ *testdata.Ping) error {
+	return s.Response(&testdata.Pong{Content: "gate server pong2"})
 }
 
-func (c *GameComponent) Test(session *session.Session, _ []byte) error {
-	return session.Push("test", &testdata.Pong{Content: "game server pong"})
+func (c *GameComponent) Test(s *session.Session, _ []byte) error {
+	return s.Push("test", &testdata.Pong{Content: "game server pong"})
 }
 
-func (c *GameComponent) Test2(session *session.Session, ping *testdata.Ping) error {
-	return session.Response(&testdata.Pong{Content: "game server pong2"})
+func (c *GameComponent) Test2(s *session.Session, _ *testdata.Ping) error {
+	return s.Response(&testdata.Pong{Content: "game server pong2"})
 }
 
-func TestNode(t *testing.T) {
-	TestingT(t)
+func assertStringSlice(t *testing.T, got, want []string) {
+	t.Helper()
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
 }
 
-func (s *nodeSuite) TestNodeStartup(c *C) {
+func TestNodeStartup(t *testing.T) {
 	go scheduler.Sched()
 	defer scheduler.Close()
 
@@ -60,10 +79,13 @@ func (s *nodeSuite) TestNodeStartup(c *C) {
 		},
 		ServiceAddr: "127.0.0.1:4450",
 	}
-	err := masterNode.Startup()
-	c.Assert(err, IsNil)
+	if err := masterNode.Startup(); err != nil {
+		t.Fatalf("masterNode.Startup failed: %v", err)
+	}
+	defer masterNode.Shutdown()
+
 	masterHandler := masterNode.Handler()
-	c.Assert(masterHandler.LocalService(), DeepEquals, []string{"MasterComponent"})
+	assertStringSlice(t, masterHandler.LocalService(), []string{"MasterComponent"})
 
 	member1Comps := &component.Components{}
 	member1Comps.Register(&GateComponent{})
@@ -75,13 +97,16 @@ func (s *nodeSuite) TestNodeStartup(c *C) {
 		},
 		ServiceAddr: "127.0.0.1:14451",
 	}
-	err = memberNode1.Startup()
-	c.Assert(err, IsNil)
+	if err := memberNode1.Startup(); err != nil {
+		t.Fatalf("memberNode1.Startup failed: %v", err)
+	}
+	defer memberNode1.Shutdown()
+
 	member1Handler := memberNode1.Handler()
-	c.Assert(masterHandler.LocalService(), DeepEquals, []string{"MasterComponent"})
-	c.Assert(masterHandler.RemoteService(), DeepEquals, []string{"GateComponent"})
-	c.Assert(member1Handler.LocalService(), DeepEquals, []string{"GateComponent"})
-	c.Assert(member1Handler.RemoteService(), DeepEquals, []string{"MasterComponent"})
+	assertStringSlice(t, masterHandler.LocalService(), []string{"MasterComponent"})
+	assertStringSlice(t, masterHandler.RemoteService(), []string{"GateComponent"})
+	assertStringSlice(t, member1Handler.LocalService(), []string{"GateComponent"})
+	assertStringSlice(t, member1Handler.RemoteService(), []string{"MasterComponent"})
 
 	member2Comps := &component.Components{}
 	member2Comps.Register(&GameComponent{})
@@ -92,53 +117,73 @@ func (s *nodeSuite) TestNodeStartup(c *C) {
 		},
 		ServiceAddr: "127.0.0.1:24451",
 	}
-	err = memberNode2.Startup()
-	c.Assert(err, IsNil)
+	if err := memberNode2.Startup(); err != nil {
+		t.Fatalf("memberNode2.Startup failed: %v", err)
+	}
+	defer memberNode2.Shutdown()
+
 	member2Handler := memberNode2.Handler()
-	c.Assert(masterHandler.LocalService(), DeepEquals, []string{"MasterComponent"})
-	c.Assert(masterHandler.RemoteService(), DeepEquals, []string{"GameComponent", "GateComponent"})
-	c.Assert(member1Handler.LocalService(), DeepEquals, []string{"GateComponent"})
-	c.Assert(member1Handler.RemoteService(), DeepEquals, []string{"GameComponent", "MasterComponent"})
-	c.Assert(member2Handler.LocalService(), DeepEquals, []string{"GameComponent"})
-	c.Assert(member2Handler.RemoteService(), DeepEquals, []string{"GateComponent", "MasterComponent"})
+	assertStringSlice(t, masterHandler.LocalService(), []string{"MasterComponent"})
+	assertStringSlice(t, masterHandler.RemoteService(), []string{"GameComponent", "GateComponent"})
+	assertStringSlice(t, member1Handler.LocalService(), []string{"GateComponent"})
+	assertStringSlice(t, member1Handler.RemoteService(), []string{"GameComponent", "MasterComponent"})
+	assertStringSlice(t, member2Handler.LocalService(), []string{"GameComponent"})
+	assertStringSlice(t, member2Handler.RemoteService(), []string{"GateComponent", "MasterComponent"})
 
 	connector := io.NewConnector()
+	defer connector.Close()
 
 	chWait := make(chan struct{})
 	connector.OnConnected(func() {
 		chWait <- struct{}{}
 	})
 
-	// Connect to gate server
 	if err := connector.Start("127.0.0.1:14452"); err != nil {
-		c.Assert(err, IsNil)
+		t.Fatalf("connector.Start failed: %v", err)
 	}
 	<-chWait
+
 	onResult := make(chan string)
-	connector.On("test", func(data interface{}) {
+	connector.On("test", func(data any) {
 		onResult <- string(data.([]byte))
 	})
-	err = connector.Notify("GateComponent.Test", &testdata.Ping{Content: "ping"})
-	c.Assert(err, IsNil)
-	c.Assert(strings.Contains(<-onResult, "gate server pong"), IsTrue)
 
-	err = connector.Notify("GameComponent.Test", &testdata.Ping{Content: "ping"})
-	c.Assert(err, IsNil)
-	c.Assert(strings.Contains(<-onResult, "game server pong"), IsTrue)
+	if err := connector.Notify("GateComponent.Test", &testdata.Ping{Content: "ping"}); err != nil {
+		t.Fatalf("Notify GateComponent.Test failed: %v", err)
+	}
+	if got := <-onResult; !strings.Contains(got, "gate server pong") {
+		t.Fatalf("unexpected response %q", got)
+	}
 
-	err = connector.Request("GateComponent.Test2", &testdata.Ping{Content: "ping"}, func(data interface{}) {
+	if err := connector.Notify("GameComponent.Test", &testdata.Ping{Content: "ping"}); err != nil {
+		t.Fatalf("Notify GameComponent.Test failed: %v", err)
+	}
+	if got := <-onResult; !strings.Contains(got, "game server pong") {
+		t.Fatalf("unexpected response %q", got)
+	}
+
+	if err := connector.Request("GateComponent.Test2", &testdata.Ping{Content: "ping"}, func(data any) {
 		onResult <- string(data.([]byte))
-	})
-	c.Assert(err, IsNil)
-	c.Assert(strings.Contains(<-onResult, "gate server pong2"), IsTrue)
+	}); err != nil {
+		t.Fatalf("Request GateComponent.Test2 failed: %v", err)
+	}
+	if got := <-onResult; !strings.Contains(got, "gate server pong2") {
+		t.Fatalf("unexpected response %q", got)
+	}
 
-	err = connector.Request("GameComponent.Test2", &testdata.Ping{Content: "ping"}, func(data interface{}) {
+	if err := connector.Request("GameComponent.Test2", &testdata.Ping{Content: "ping"}, func(data any) {
 		onResult <- string(data.([]byte))
-	})
-	c.Assert(err, IsNil)
-	c.Assert(strings.Contains(<-onResult, "game server pong2"), IsTrue)
+	}); err != nil {
+		t.Fatalf("Request GameComponent.Test2 failed: %v", err)
+	}
+	if got := <-onResult; !strings.Contains(got, "game server pong2") {
+		t.Fatalf("unexpected response %q", got)
+	}
 
-	err = connector.Notify("MasterComponent.Test", &testdata.Ping{Content: "ping"})
-	c.Assert(err, IsNil)
-	c.Assert(strings.Contains(<-onResult, "master server pong"), IsTrue)
+	if err := connector.Notify("MasterComponent.Test", &testdata.Ping{Content: "ping"}); err != nil {
+		t.Fatalf("Notify MasterComponent.Test failed: %v", err)
+	}
+	if got := <-onResult; !strings.Contains(got, "master server pong") {
+		t.Fatalf("unexpected response %q", got)
+	}
 }

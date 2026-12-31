@@ -1,7 +1,6 @@
 package logic
 
 import (
-	"fmt"
 	"log"
 
 	"github.com/google/uuid"
@@ -11,41 +10,47 @@ import (
 	"github.com/lonng/nano/session"
 )
 
-// World contains all tadpoles
+// World manages all tadpoles currently in the shared game world.
 type World struct {
 	component.Base
 	*nano.Group
 }
 
-// NewWorld returns a world instance
+// NewWorld creates a new World component.
 func NewWorld() *World {
 	return &World{
 		Group: nano.NewGroup(uuid.New().String()),
 	}
 }
 
-// Init initialize world component
+// Init registers the session close hook to notify peers when a tadpole leaves.
 func (w *World) Init() {
 	session.Lifetime.OnClosed(func(s *session.Session) {
-		w.Leave(s)
-		w.Broadcast("leave", &protocol.LeaveWorldResponse{ID: s.ID()})
-		log.Println(fmt.Sprintf("session count: %d", w.Count()))
+		if err := w.Leave(s); err != nil {
+			log.Printf("leave world failed: %v", err)
+		}
+		if err := w.Broadcast("leave", &protocol.LeaveWorldResponse{ID: s.ID()}); err != nil {
+			log.Printf("broadcast leave failed: %v", err)
+		}
+		log.Printf("session count: %d", w.Count())
 	})
 }
 
-// Enter was called when new guest enter
-func (w *World) Enter(s *session.Session, msg []byte) error {
-	w.Add(s)
-	log.Println(fmt.Sprintf("session count: %d", w.Count()))
+// Enter adds a newly connected guest to the world.
+func (w *World) Enter(s *session.Session, _ []byte) error {
+	if err := w.Add(s); err != nil {
+		return err
+	}
+	log.Printf("session count: %d", w.Count())
 	return s.Response(&protocol.EnterWorldResponse{ID: s.ID()})
 }
 
-// Update refresh tadpole's position
-func (w *World) Update(s *session.Session, msg []byte) error {
+// Update broadcasts a tadpole's updated position to all peers.
+func (w *World) Update(_ *session.Session, msg []byte) error {
 	return w.Broadcast("update", msg)
 }
 
-// Message handler was used to communicate with each other
+// Message broadcasts a chat message to all peers in the world.
 func (w *World) Message(s *session.Session, msg *protocol.WorldMessage) error {
 	msg.ID = s.ID()
 	return w.Broadcast("message", msg)

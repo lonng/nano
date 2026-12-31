@@ -18,8 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-// env represents the environment of the current process, includes
-// work path and config path etc.
+// Package env holds process-wide runtime configuration shared across Nano's
+// internal packages.
 package env
 
 import (
@@ -34,23 +34,35 @@ import (
 )
 
 var (
-	Wd                 string                                // working path
-	Die                chan bool                             // wait for end application
-	Heartbeat          time.Duration                         // Heartbeat internal
-	CheckOrigin        func(*http.Request) bool              // check origin when websocket enabled
-	Debug              bool                                  // enable Debug
-	WSPath             string                                // WebSocket path(eg: ws://127.0.0.1/WSPath)
-	HandshakeValidator func(*session.Session, []byte) error  // When you need to verify the custom data of the handshake request
+	// Wd is the absolute working directory captured at server startup.
+	Wd string
 
-	// timerPrecision indicates the precision of timer, default is time.Second
+	// Die is closed to trigger graceful server shutdown.
+	Die chan bool
+
+	// Heartbeat is the interval for client heartbeats and cluster keepalives.
+	Heartbeat time.Duration
+
+	// CheckOrigin validates the Origin header of incoming WebSocket requests.
+	CheckOrigin func(*http.Request) bool
+
+	// Debug toggles verbose internal logging.
+	Debug bool
+
+	// WSPath is the HTTP route path registered for WebSocket upgrades.
+	WSPath string
+
+	// HandshakeValidator validates custom payloads received during the client
+	// handshake phase.
+	HandshakeValidator func(*session.Session, []byte) error
+
+	// TimerPrecision controls the tick interval of the global scheduler timer.
 	TimerPrecision = time.Second
 
-	// globalTicker represents global ticker that all cron job will be executed
-	// in globalTicker.
-	GlobalTicker *time.Ticker
-
+	// Serializer encodes and decodes handler message payloads.
 	Serializer serialize.Serializer
 
+	// GrpcOptions holds the dial options used for inter-node gRPC connections.
 	GrpcOptions = []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}
 )
 

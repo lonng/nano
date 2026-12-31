@@ -32,9 +32,28 @@ import (
 	"github.com/lonng/nano/session"
 )
 
+func waitForSingleSession(t *testing.T, node *Node) (int64, *session.Session) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		node.mu.RLock()
+		if len(node.sessions) == 1 {
+			for id, sess := range node.sessions {
+				node.mu.RUnlock()
+				return id, sess
+			}
+		}
+		node.mu.RUnlock()
+		if time.Now().After(deadline) {
+			t.Fatal("timed out waiting for session to be stored in node")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 func TestLocalSessionRemovedOnClientDisconnect(t *testing.T) {
 	node := &Node{
-		sessions: map[int64]*session.Session{},
+		sessions: make(map[int64]*session.Session),
 	}
 	h := NewHandler(node, nil)
 
@@ -46,25 +65,7 @@ func TestLocalSessionRemovedOnClientDisconnect(t *testing.T) {
 		close(done)
 	}()
 
-	var sid int64
-	deadline := time.Now().Add(2 * time.Second)
-	for {
-		node.mu.RLock()
-		count := len(node.sessions)
-		if count == 1 {
-			for id := range node.sessions {
-				sid = id
-			}
-			node.mu.RUnlock()
-			break
-		}
-		node.mu.RUnlock()
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for session to be stored in node")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-
+	sid, _ := waitForSingleSession(t, node)
 	if s := node.findSession(sid); s == nil {
 		t.Fatalf("expected session %d to be found, got nil", sid)
 	}
@@ -76,7 +77,7 @@ func TestLocalSessionRemovedOnClientDisconnect(t *testing.T) {
 	select {
 	case <-done:
 	case <-time.After(2 * time.Second):
-		t.Fatalf("timed out waiting for handle goroutine to exit")
+		t.Fatal("timed out waiting for handle goroutine to exit")
 	}
 
 	node.mu.RLock()
@@ -93,7 +94,7 @@ func TestLocalSessionRemovedOnClientDisconnect(t *testing.T) {
 
 func TestMultipleClientsConcurrentDisconnect(t *testing.T) {
 	node := &Node{
-		sessions: map[int64]*session.Session{},
+		sessions: make(map[int64]*session.Session),
 	}
 	h := NewHandler(node, nil)
 
@@ -102,7 +103,7 @@ func TestMultipleClientsConcurrentDisconnect(t *testing.T) {
 	serverConns := make([]net.Conn, numClients)
 	dones := make([]chan struct{}, numClients)
 
-	for i := 0; i < numClients; i++ {
+	for i := range numClients {
 		clientConns[i], serverConns[i] = net.Pipe()
 		dones[i] = make(chan struct{})
 		go func(idx int) {
@@ -126,11 +127,11 @@ func TestMultipleClientsConcurrentDisconnect(t *testing.T) {
 	}
 
 	var wg sync.WaitGroup
-	for i := 0; i < numClients/2; i++ {
+	for i := range numClients / 2 {
 		wg.Add(1)
 		go func(idx int) {
 			defer wg.Done()
-			clientConns[idx].Close()
+			_ = clientConns[idx].Close()
 			<-dones[idx]
 		}(i)
 	}
@@ -147,7 +148,7 @@ func TestMultipleClientsConcurrentDisconnect(t *testing.T) {
 		wg.Add(1)
 		go func(idx int) {
 			defer wg.Done()
-			clientConns[idx].Close()
+			_ = clientConns[idx].Close()
 			<-dones[idx]
 		}(i)
 	}
@@ -163,11 +164,12 @@ func TestMultipleClientsConcurrentDisconnect(t *testing.T) {
 
 func TestLocalSessionRemovedOnServerSideClose(t *testing.T) {
 	node := &Node{
-		sessions: map[int64]*session.Session{},
+		sessions: make(map[int64]*session.Session),
 	}
 	h := NewHandler(node, nil)
 
 	clientConn, serverConn := net.Pipe()
+	defer func() { _ = clientConn.Close() }()
 
 	done := make(chan struct{})
 	go func() {
@@ -175,49 +177,28 @@ func TestLocalSessionRemovedOnServerSideClose(t *testing.T) {
 		close(done)
 	}()
 
-	var sid int64
-	var s *session.Session
-	deadline := time.Now().Add(2 * time.Second)
-	for {
-		node.mu.RLock()
-		if len(node.sessions) == 1 {
-			for id, sess := range node.sessions {
-				sid = id
-				s = sess
-			}
-			node.mu.RUnlock()
-			break
-		}
-		node.mu.RUnlock()
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for session store")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-
+	sid, s := waitForSingleSession(t, node)
 	s.Close()
 
 	select {
 	case <-done:
 	case <-time.After(2 * time.Second):
-		t.Fatalf("timed out waiting for handle to exit after server close")
+		t.Fatal("timed out waiting for handle to exit after server close")
 	}
 
 	if sess := node.findSession(sid); sess != nil {
 		t.Fatalf("expected session %d to be removed, but still found", sid)
 	}
-
-	clientConn.Close()
 }
 
 func TestCloseSessionRPC(t *testing.T) {
 	node := &Node{
-		sessions: map[int64]*session.Session{},
+		sessions: make(map[int64]*session.Session),
 	}
 	h := NewHandler(node, nil)
 
 	clientConn, serverConn := net.Pipe()
-	defer clientConn.Close()
+	defer func() { _ = clientConn.Close() }()
 
 	done := make(chan struct{})
 	go func() {
@@ -225,33 +206,16 @@ func TestCloseSessionRPC(t *testing.T) {
 		close(done)
 	}()
 
-	var sid int64
-	deadline := time.Now().Add(2 * time.Second)
-	for {
-		node.mu.RLock()
-		if len(node.sessions) == 1 {
-			for id := range node.sessions {
-				sid = id
-			}
-			node.mu.RUnlock()
-			break
-		}
-		node.mu.RUnlock()
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for session store")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	sid, _ := waitForSingleSession(t, node)
 
-	_, err := node.CloseSession(context.Background(), &clusterpb.CloseSessionRequest{SessionId: sid})
-	if err != nil {
+	if _, err := node.CloseSession(context.Background(), &clusterpb.CloseSessionRequest{SessionId: sid}); err != nil {
 		t.Fatalf("CloseSession failed: %v", err)
 	}
 
 	select {
 	case <-done:
 	case <-time.After(2 * time.Second):
-		t.Fatalf("timed out waiting for handle to exit after CloseSession RPC")
+		t.Fatal("timed out waiting for handle to exit after CloseSession RPC")
 	}
 
 	if sess := node.findSession(sid); sess != nil {
@@ -261,7 +225,7 @@ func TestCloseSessionRPC(t *testing.T) {
 
 func TestDeleteSessionIdempotency(t *testing.T) {
 	node := &Node{
-		sessions: map[int64]*session.Session{},
+		sessions: make(map[int64]*session.Session),
 	}
 
 	node.deleteSession(12345)
@@ -285,14 +249,13 @@ func TestDeleteSessionIdempotency(t *testing.T) {
 
 func TestSessionClosedRPC(t *testing.T) {
 	node := &Node{
-		sessions: map[int64]*session.Session{},
+		sessions: make(map[int64]*session.Session),
 	}
 
 	s := session.New(nil)
 	node.storeSession(s)
 
-	_, err := node.SessionClosed(context.Background(), &clusterpb.SessionClosedRequest{SessionId: s.ID()})
-	if err != nil {
+	if _, err := node.SessionClosed(context.Background(), &clusterpb.SessionClosedRequest{SessionId: s.ID()}); err != nil {
 		t.Fatalf("SessionClosed failed: %v", err)
 	}
 
@@ -303,16 +266,16 @@ func TestSessionClosedRPC(t *testing.T) {
 
 func TestSessionLifetimeOnClosedFiredOnce(t *testing.T) {
 	node := &Node{
-		sessions: map[int64]*session.Session{},
+		sessions: make(map[int64]*session.Session),
 	}
 	h := NewHandler(node, nil)
 
-	var closedCount int64
-	var targetSid int64
+	var closedCount atomic.Int64
+	var targetSID atomic.Int64
 
 	session.Lifetime.OnClosed(func(s *session.Session) {
-		if s.ID() == targetSid {
-			atomic.AddInt64(&closedCount, 1)
+		if sid := targetSID.Load(); sid != 0 && s.ID() == sid {
+			closedCount.Add(1)
 		}
 	})
 
@@ -324,32 +287,21 @@ func TestSessionLifetimeOnClosedFiredOnce(t *testing.T) {
 		close(done)
 	}()
 
-	deadline := time.Now().Add(2 * time.Second)
-	for {
-		node.mu.RLock()
-		if len(node.sessions) == 1 {
-			for id := range node.sessions {
-				targetSid = id
-			}
-			node.mu.RUnlock()
-			break
-		}
-		node.mu.RUnlock()
-		if time.Now().After(deadline) {
-			t.Fatalf("timed out waiting for session store")
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	sid, _ := waitForSingleSession(t, node)
+	targetSID.Store(sid)
 
-	clientConn.Close()
+	_ = clientConn.Close()
 
 	select {
 	case <-done:
 	case <-time.After(2 * time.Second):
-		t.Fatalf("timed out waiting for handle exit")
+		t.Fatal("timed out waiting for handle exit")
 	}
 
-	if node.findSession(targetSid) != nil {
-		t.Fatalf("expected session %d to be removed", targetSid)
+	if node.findSession(sid) != nil {
+		t.Fatalf("expected session %d to be removed", sid)
+	}
+	if closedCount.Load() > 1 {
+		t.Fatalf("expected OnClosed to fire at most once, got %d", closedCount.Load())
 	}
 }

@@ -1,6 +1,6 @@
 package protocol
 
-// UpdateMessage contains latest position information of tadpole
+// UpdateMessage carries a tadpole's latest position and movement state.
 type UpdateMessage struct {
 	ID       int     `json:"id"`
 	X        float32 `json:"x"`
@@ -10,17 +10,17 @@ type UpdateMessage struct {
 	Angle    float32 `json:"angle"`
 }
 
-// EnterWorldResponse indicates a new tadpole enter current scene
+// EnterWorldResponse notifies a client of its assigned ID upon entering the world.
 type EnterWorldResponse struct {
 	ID int64 `json:"id"`
 }
 
-// LeaveWorldResponse indicates tadpole leave current scene
+// LeaveWorldResponse notifies peers that a tadpole left the world.
 type LeaveWorldResponse struct {
 	ID int64 `json:"id"`
 }
 
-// WorldMessage represent a guest message
+// WorldMessage carries a chat message sent in the world.
 type WorldMessage struct {
 	ID      int64  `json:"id"`
 	Message string `json:"message"`

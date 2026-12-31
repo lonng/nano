@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"log"
 	"net/http"
 	"os"
@@ -14,7 +15,6 @@ import (
 	"github.com/lonng/nano/examples/cluster/master"
 	"github.com/lonng/nano/serialize/json"
 	"github.com/lonng/nano/session"
-	"github.com/pingcap/errors"
 	"github.com/urfave/cli"
 )
 
@@ -41,7 +41,7 @@ func main() {
 			Flags: []cli.Flag{
 				cli.StringFlag{
 					Name:  "master",
-					Usage: "master server address",
+					Usage: "Master server address",
 					Value: "127.0.0.1:34567",
 				},
 				cli.StringFlag{
@@ -51,7 +51,7 @@ func main() {
 				},
 				cli.StringFlag{
 					Name:  "gate-address",
-					Usage: "Client connect address",
+					Usage: "Client WebSocket listen address",
 					Value: "",
 				},
 			},
@@ -62,7 +62,7 @@ func main() {
 			Flags: []cli.Flag{
 				cli.StringFlag{
 					Name:  "master",
-					Usage: "master server address",
+					Usage: "Master server address",
 					Value: "127.0.0.1:34567",
 				},
 				cli.StringFlag{
@@ -76,7 +76,7 @@ func main() {
 	}
 	log.SetFlags(log.LstdFlags | log.Lshortfile)
 	if err := app.Run(os.Args); err != nil {
-		log.Fatalf("Startup server error %+v", err)
+		log.Fatalf("Startup server error: %+v", err)
 	}
 }
 
@@ -88,13 +88,13 @@ func srcPath() string {
 func runMaster(args *cli.Context) error {
 	listen := args.String("listen")
 	if listen == "" {
-		return errors.Errorf("master listen address cannot empty")
+		return errors.New("master listen address cannot be empty")
 	}
 
 	webDir := filepath.Join(srcPath(), "master", "web")
-	log.Println("Nano master server web content directory", webDir)
-	log.Println("Nano master listen address", listen)
-	log.Println("Open http://127.0.0.1:12345/web/ in browser")
+	log.Println("Nano master server web directory:", webDir)
+	log.Println("Nano master listen address:", listen)
+	log.Println("Open http://127.0.0.1:12345/web/ in your browser")
 
 	http.Handle("/web/", http.StripPrefix("/web/", http.FileServer(http.Dir(webDir))))
 	go func() {
@@ -103,17 +103,15 @@ func runMaster(args *cli.Context) error {
 		}
 	}()
 
-	// Register session closed callback
 	session.Lifetime.OnClosed(master.OnSessionClosed)
 
-	// Startup Nano server with the specified listen address
 	nano.Listen(listen,
 		nano.WithMaster(),
 		nano.WithComponents(master.Services),
 		nano.WithSerializer(json.NewSerializer()),
 		nano.WithDebugMode(),
 		nano.WithUnregisterCallback(func(m cluster.Member) {
-			log.Println("Todo alarm unregister:", m.String())
+			log.Println("Member unregistered:", m.String())
 		}),
 	)
 
@@ -123,24 +121,23 @@ func runMaster(args *cli.Context) error {
 func runGate(args *cli.Context) error {
 	listen := args.String("listen")
 	if listen == "" {
-		return errors.Errorf("gate listen address cannot empty")
+		return errors.New("gate listen address cannot be empty")
 	}
 
 	masterAddr := args.String("master")
 	if masterAddr == "" {
-		return errors.Errorf("master address cannot empty")
+		return errors.New("master address cannot be empty")
 	}
 
 	gateAddr := args.String("gate-address")
 	if gateAddr == "" {
-		return errors.Errorf("gate address cannot empty")
+		return errors.New("gate address cannot be empty")
 	}
 
-	log.Println("Current server listen address", listen)
-	log.Println("Current gate server address", gateAddr)
-	log.Println("Remote master server address", masterAddr)
+	log.Println("Gate service listen address:", listen)
+	log.Println("Gate client address:", gateAddr)
+	log.Println("Master server address:", masterAddr)
 
-	// Startup Nano server with the specified listen address
 	nano.Listen(listen,
 		nano.WithAdvertiseAddr(masterAddr),
 		nano.WithClientAddr(gateAddr),
@@ -150,7 +147,7 @@ func runGate(args *cli.Context) error {
 		nano.WithWSPath("/nano"),
 		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
 		nano.WithDebugMode(),
-		nano.WithNodeId(2), // if you deploy multi gate, option set nodeId, default nodeId = os.Getpid()
+		nano.WithNodeId(2),
 	)
 	return nil
 }
@@ -158,21 +155,19 @@ func runGate(args *cli.Context) error {
 func runChat(args *cli.Context) error {
 	listen := args.String("listen")
 	if listen == "" {
-		return errors.Errorf("chat listen address cannot empty")
+		return errors.New("chat listen address cannot be empty")
 	}
 
 	masterAddr := args.String("master")
-	if listen == "" {
-		return errors.Errorf("master address cannot empty")
+	if masterAddr == "" {
+		return errors.New("master address cannot be empty")
 	}
 
-	log.Println("Current chat server listen address", listen)
-	log.Println("Remote master server address", masterAddr)
+	log.Println("Chat service listen address:", listen)
+	log.Println("Master server address:", masterAddr)
 
-	// Register session closed callback
 	session.Lifetime.OnClosed(chat.OnSessionClosed)
 
-	// Startup Nano server with the specified listen address
 	nano.Listen(listen,
 		nano.WithAdvertiseAddr(masterAddr),
 		nano.WithComponents(chat.Services),

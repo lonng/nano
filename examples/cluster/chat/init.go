@@ -6,7 +6,7 @@ import (
 )
 
 var (
-	// All services in master server
+	// Services contains all components registered on the chat server.
 	Services = &component.Components{}
 
 	roomService = newRoomService()
@@ -16,6 +16,7 @@ func init() {
 	Services.Register(roomService)
 }
 
+// OnSessionClosed removes a disconnected user from the chat room.
 func OnSessionClosed(s *session.Session) {
 	roomService.userDisconnected(s)
 }
