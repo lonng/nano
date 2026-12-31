@@ -199,6 +199,18 @@ make test
 go test -v -race -count=1 ./...
 ```
 
+### End-to-End (E2E) Containerized Tests
+
+Nano ships a multi-topology containerized E2E suite under [`tests/e2e`](./tests/e2e/README.md) covering standalone TCP/TLS/Hybrid transports, multi-node sharded clusters, `examples/cluster`, container fault-injection chaos tests, and concurrency stress tests:
+
+```bash
+make e2e-standalone-tcp-tls
+make e2e-cluster-sharded
+make e2e-chaos
+# or run all topologies sequentially:
+make e2e
+```
+
 ### Linting & Formatting
 
 ```bash
