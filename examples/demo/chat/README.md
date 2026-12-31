@@ -1,15 +1,17 @@
-# starx-chat-demo
-chat room demo base on [nano](https://github.com/lonnng/nano) in 100 lines
+# Nano WebSocket Chat Demo
 
-refs: https://github.com/lonnng/nano
+A real-time WebSocket chat room server built with [Nano](https://github.com/lonng/nano) in roughly 100 lines of Go.
 
-## Required
-- golang
-- websocket
+## Prerequisites
 
-## Run
+- Go 1.26 or later
+- A WebSocket-capable web browser
+
+## Running the Demo
+
+```bash
+cd examples/demo/chat
+go run .
 ```
-go run main.go
-```
 
-open browser => http://localhost:3250/web/
+Then open `http://localhost:3250/web/` in one or more browser tabs.
