@@ -195,17 +195,29 @@ func (n *Node) initNode() error {
 	n.rpcClient = newRPCClient()
 	clusterpb.RegisterMemberServer(n.server, n)
 
-	go func() {
-		if err := n.server.Serve(listener); err != nil && !errors.Is(err, grpc.ErrServerStopped) {
-			log.Fatalf("Failed to start gRPC server: %v", err)
-		}
-	}()
-
 	selfInfo := &clusterpb.MemberInfo{
 		Label:       n.Label,
 		ServiceAddr: n.ServiceAddr,
 		Services:    n.handler.LocalService(),
 	}
+
+	if n.IsMaster && n.Discovery == nil {
+		clusterpb.RegisterMasterServer(n.server, n.cluster)
+		member := &Member{
+			isMaster:   true,
+			memberInfo: selfInfo,
+		}
+		n.cluster.mu.Lock()
+		n.cluster.members = append(n.cluster.members, member)
+		n.cluster.mu.Unlock()
+		n.cluster.setRPCClient(n.rpcClient)
+	}
+
+	go func() {
+		if err := n.server.Serve(listener); err != nil && !errors.Is(err, grpc.ErrServerStopped) {
+			log.Fatalf("Failed to start gRPC server: %v", err)
+		}
+	}()
 
 	if n.Discovery != nil {
 		n.Discovery.Watch(
@@ -243,17 +255,7 @@ func (n *Node) initNode() error {
 		return nil
 	}
 
-	if n.IsMaster {
-		clusterpb.RegisterMasterServer(n.server, n.cluster)
-		member := &Member{
-			isMaster:   true,
-			memberInfo: selfInfo,
-		}
-		n.cluster.mu.Lock()
-		n.cluster.members = append(n.cluster.members, member)
-		n.cluster.mu.Unlock()
-		n.cluster.setRPCClient(n.rpcClient)
-	} else {
+	if !n.IsMaster {
 		pool, err := n.rpcClient.getConnPool(n.AdvertiseAddr)
 		if err != nil {
 			return err
