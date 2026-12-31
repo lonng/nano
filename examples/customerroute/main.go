@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"time"
 
 	"github.com/lonng/nano"
 	"github.com/lonng/nano/cluster/clusterpb"
@@ -29,9 +30,22 @@ func main() {
 			Name: "master",
 			Flags: []cli.Flag{
 				cli.StringFlag{
-					Name:  "listen,l",
-					Usage: "Master service listen address",
-					Value: "127.0.0.1:34567",
+					Name:   "listen,l",
+					Usage:  "Master service listen address",
+					Value:  "127.0.0.1:34567",
+					EnvVar: "NANO_LISTEN",
+				},
+				cli.StringFlag{
+					Name:   "health-addr",
+					Usage:  "HTTP health and stats listen address",
+					Value:  "",
+					EnvVar: "NANO_HEALTH_ADDR",
+				},
+				cli.StringFlag{
+					Name:   "web-addr",
+					Usage:  "Demo static web UI listen address (empty to disable)",
+					Value:  ":12345",
+					EnvVar: "NANO_WEB_ADDR",
 				},
 			},
 			Action: runMaster,
@@ -40,19 +54,40 @@ func main() {
 			Name: "gate",
 			Flags: []cli.Flag{
 				cli.StringFlag{
-					Name:  "master",
-					Usage: "Master server address",
-					Value: "127.0.0.1:34567",
+					Name:   "master",
+					Usage:  "Master server address",
+					Value:  "127.0.0.1:34567",
+					EnvVar: "NANO_MASTER",
 				},
 				cli.StringFlag{
-					Name:  "listen,l",
-					Usage: "Gate service listen address",
-					Value: "",
+					Name:   "listen,l",
+					Usage:  "Gate service listen address",
+					Value:  "",
+					EnvVar: "NANO_LISTEN",
 				},
 				cli.StringFlag{
-					Name:  "gate-address",
-					Usage: "Client WebSocket listen address",
-					Value: "",
+					Name:   "gate-address",
+					Usage:  "Client listen address",
+					Value:  "",
+					EnvVar: "NANO_CLIENT_ADDR",
+				},
+				cli.Uint64Flag{
+					Name:   "node-id",
+					Usage:  "Unique Snowflake node ID",
+					Value:  2,
+					EnvVar: "NANO_NODE_ID",
+				},
+				cli.StringFlag{
+					Name:   "transport",
+					Usage:  "Client transport mode: ws, tcp, or hybrid",
+					Value:  "ws",
+					EnvVar: "NANO_TRANSPORT",
+				},
+				cli.StringFlag{
+					Name:   "health-addr",
+					Usage:  "HTTP health and stats listen address",
+					Value:  "",
+					EnvVar: "NANO_HEALTH_ADDR",
 				},
 			},
 			Action: runGate,
@@ -61,14 +96,22 @@ func main() {
 			Name: "chat",
 			Flags: []cli.Flag{
 				cli.StringFlag{
-					Name:  "master",
-					Usage: "Master server address",
-					Value: "127.0.0.1:34567",
+					Name:   "master",
+					Usage:  "Master server address",
+					Value:  "127.0.0.1:34567",
+					EnvVar: "NANO_MASTER",
 				},
 				cli.StringFlag{
-					Name:  "listen,l",
-					Usage: "Chat service listen address",
-					Value: "",
+					Name:   "listen,l",
+					Usage:  "Chat service listen address",
+					Value:  "",
+					EnvVar: "NANO_LISTEN",
+				},
+				cli.StringFlag{
+					Name:   "health-addr",
+					Usage:  "HTTP health and stats listen address",
+					Value:  "",
+					EnvVar: "NANO_HEALTH_ADDR",
 				},
 			},
 			Action: runChat,
@@ -91,24 +134,34 @@ func runMaster(args *cli.Context) error {
 		return errors.New("master listen address cannot be empty")
 	}
 
-	webDir := filepath.Join(srcPath(), "onemaster", "web")
-	log.Println("Nano master server web directory:", webDir)
-	log.Println("Nano master listen address:", listen)
-	log.Println("Open http://127.0.0.1:12345/web/ in your browser")
-
-	http.Handle("/web/", http.StripPrefix("/web/", http.FileServer(http.Dir(webDir))))
-	go func() {
-		if err := http.ListenAndServe(":12345", nil); err != nil {
-			panic(err)
+	if webAddr := args.String("web-addr"); webAddr != "" {
+		webDir := filepath.Join(srcPath(), "onemaster", "web")
+		if _, err := os.Stat(webDir); err == nil {
+			log.Println("Nano master server web directory:", webDir)
+			mux := http.NewServeMux()
+			mux.Handle("/web/", http.StripPrefix("/web/", http.FileServer(http.Dir(webDir))))
+			srv := &http.Server{
+				Addr:              webAddr,
+				Handler:           mux,
+				ReadHeaderTimeout: 5 * time.Second,
+			}
+			go func() {
+				if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+					log.Printf("Demo web server stopped: %v", err)
+				}
+			}()
 		}
-	}()
+	}
 
-	nano.Listen(listen,
+	opts := []nano.Option{
 		nano.WithMaster(),
 		nano.WithSerializer(json.NewSerializer()),
 		nano.WithDebugMode(),
-	)
-
+	}
+	if addr := args.String("health-addr"); addr != "" {
+		opts = append(opts, nano.WithHealthAddr(addr))
+	}
+	nano.Listen(listen, opts...)
 	return nil
 }
 
@@ -128,22 +181,33 @@ func runGate(args *cli.Context) error {
 		return errors.New("gate address cannot be empty")
 	}
 
-	log.Println("Gate service listen address:", listen)
-	log.Println("Gate client address:", gateAddr)
-	log.Println("Master server address:", masterAddr)
-
-	nano.Listen(listen,
+	opts := []nano.Option{
 		nano.WithAdvertiseAddr(masterAddr),
 		nano.WithClientAddr(gateAddr),
 		nano.WithComponents(onegate.Services),
 		nano.WithSerializer(json.NewSerializer()),
-		nano.WithIsWebsocket(true),
 		nano.WithWSPath("/nano"),
 		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
 		nano.WithDebugMode(),
 		nano.WithCustomerRemoteServiceRoute(customRemoteServiceRoute),
-		nano.WithNodeId(2),
-	)
+		nano.WithNodeId(args.Uint64("node-id")),
+		nano.WithErrorHandler(func(s *session.Session, route string, err error) {
+			log.Printf("gate handler error route=%s sid=%d err=%v", route, s.ID(), err)
+		}),
+	}
+	switch args.String("transport") {
+	case "tcp":
+		opts = append(opts, nano.WithIsWebsocket(false))
+	case "hybrid":
+		opts = append(opts, nano.WithHybridTransport(true))
+	default:
+		opts = append(opts, nano.WithIsWebsocket(true))
+	}
+	if addr := args.String("health-addr"); addr != "" {
+		opts = append(opts, nano.WithHealthAddr(addr))
+	}
+
+	nano.Listen(listen, opts...)
 	return nil
 }
 
@@ -158,23 +222,30 @@ func runChat(args *cli.Context) error {
 		return errors.New("master address cannot be empty")
 	}
 
-	log.Println("Chat service listen address:", listen)
-	log.Println("Master server address:", masterAddr)
-
 	session.Lifetime.OnClosed(tworoom.OnSessionClosed)
 
-	nano.Listen(listen,
+	opts := []nano.Option{
 		nano.WithAdvertiseAddr(masterAddr),
 		nano.WithComponents(tworoom.Services),
 		nano.WithSerializer(json.NewSerializer()),
 		nano.WithDebugMode(),
-	)
+	}
+	if addr := args.String("health-addr"); addr != "" {
+		opts = append(opts, nano.WithHealthAddr(addr))
+	}
 
+	nano.Listen(listen, opts...)
 	return nil
 }
 
 func customRemoteServiceRoute(service string, s *session.Session, members []*clusterpb.MemberInfo) *clusterpb.MemberInfo {
+	if len(members) == 0 {
+		return nil
+	}
 	index := s.UID() % int64(len(members))
+	if index < 0 {
+		index = -index
+	}
 	fmt.Printf("routing remote service %s to %v\n", service, members[index])
 	return members[index]
 }
