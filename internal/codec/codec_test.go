@@ -74,6 +74,29 @@ func TestPack(t *testing.T) {
 	}
 }
 
+func TestDecodeFragmentedShortPayload(t *testing.T) {
+	data := []byte("{}")
+	encoded, err := Encode(Handshake, data)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	decoder := NewDecoder()
+	packets, err := decoder.Decode(encoded[:HeadLength+1])
+	if err != nil || len(packets) != 0 {
+		t.Fatalf("incomplete packet: got %d packets, error %v; want no packets or error", len(packets), err)
+	}
+
+	packets, err = decoder.Decode(encoded[HeadLength+1:])
+	if err != nil || len(packets) != 1 {
+		t.Fatalf("complete packet: got %d packets, error %v; want one packet and no error", len(packets), err)
+	}
+	want := &Packet{Type: Handshake, Length: len(data), Data: data}
+	if !reflect.DeepEqual(packets[0], want) {
+		t.Fatalf("got %+v; want %+v", packets[0], want)
+	}
+}
+
 func BenchmarkDecoder_Decode(b *testing.B) {
 	data := []byte("hello world")
 	pp1, err := Encode(Handshake, data)
