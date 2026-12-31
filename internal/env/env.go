@@ -30,16 +30,17 @@ import (
 	"github.com/lonng/nano/serialize/protobuf"
 	"github.com/lonng/nano/session"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 )
 
 var (
-	Wd                 string                   // working path
-	Die                chan bool                // wait for end application
-	Heartbeat          time.Duration            // Heartbeat internal
-	CheckOrigin        func(*http.Request) bool // check origin when websocket enabled
-	Debug              bool                     // enable Debug
-	WSPath             string                   // WebSocket path(eg: ws://127.0.0.1/WSPath)
-	HandshakeValidator func(*session.Session, []byte) error       // When you need to verify the custom data of the handshake request
+	Wd                 string                                // working path
+	Die                chan bool                             // wait for end application
+	Heartbeat          time.Duration                         // Heartbeat internal
+	CheckOrigin        func(*http.Request) bool              // check origin when websocket enabled
+	Debug              bool                                  // enable Debug
+	WSPath             string                                // WebSocket path(eg: ws://127.0.0.1/WSPath)
+	HandshakeValidator func(*session.Session, []byte) error  // When you need to verify the custom data of the handshake request
 
 	// timerPrecision indicates the precision of timer, default is time.Second
 	TimerPrecision = time.Second
@@ -50,7 +51,7 @@ var (
 
 	Serializer serialize.Serializer
 
-	GrpcOptions = []grpc.DialOption{grpc.WithInsecure()}
+	GrpcOptions = []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}
 )
 
 func init() {
