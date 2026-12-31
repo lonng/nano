@@ -1,153 +1,238 @@
-# Nano [![Build Status][1]][2] [![GoDoc][3]][4] [![Go Report Card][5]][6] [![MIT licensed][7]][8] 
+# Nano
 
-[1]: https://github.com/lonng/nano/actions/workflows/go.yml/badge.svg?branch=master
-[2]: https://github.com/lonng/nano/actions/workflows/go.yml
-[3]: https://godoc.org/github.com/lonng/nano?status.svg
-[4]: https://godoc.org/github.com/lonng/nano
-[5]: https://goreportcard.com/badge/github.com/lonng/nano
-[6]: https://goreportcard.com/report/github.com/lonng/nano
-[7]: https://img.shields.io/badge/license-MIT-blue.svg
-[8]: LICENSE
+[![CI][ci-badge]][ci-url]
+[![Go Reference][pkg-badge]][pkg-url]
+[![Go Report Card][report-badge]][report-url]
+[![License: MIT][license-badge]][license-url]
 
-Nano is an easy to use, fast, lightweight game server networking library for Go.
-It provides a core network architecture and a series of tools and libraries that
-can help developers eliminate boring duplicate work for common underlying logic.
-The goal of nano is to improve development efficiency by eliminating the need to
-spend time on repetitious network related programming.
+[ci-badge]: https://github.com/lonng/nano/actions/workflows/go.yml/badge.svg?branch=main
+[ci-url]: https://github.com/lonng/nano/actions/workflows/go.yml
+[pkg-badge]: https://pkg.go.dev/badge/github.com/lonng/nano.svg
+[pkg-url]: https://pkg.go.dev/github.com/lonng/nano
+[report-badge]: https://goreportcard.com/badge/github.com/lonng/nano
+[report-url]: https://goreportcard.com/report/github.com/lonng/nano
+[license-badge]: https://img.shields.io/badge/license-MIT-blue.svg
+[license-url]: LICENSE
 
-Nano was designed for server-side applications like real-time games, social games,
-mobile games, etc of all sizes.
+Nano is a lightweight, high-performance game server networking framework for Go. It provides a clean component architecture, Pomelo-compatible wire protocol, single-goroutine logic scheduling, and built-in gRPC clustering so you can focus on gameplay and application logic instead of boilerplate networking code.
 
-Join to Discord: [Nano Community](https://discord.gg/eHEDrBH5PV) 
+Nano is well suited for real-time multiplayer games, social games, mobile game backends, and interactive WebSocket services of any scale.
 
-## How to build a system with `Nano`
+Join the community on [Discord](https://discord.gg/eHEDrBH5PV) or [Reddit](https://www.reddit.com/r/nanolabs/).
 
-#### What does a `Nano` application look like?
+## Features
 
-The simplest "nano" application as shown in the following figure, you can make powerful applications by combining different components.
+- **Component-based architecture**: Group handlers into reusable components with lifecycle hooks (`Init`, `AfterInit`, `BeforeShutdown`, `Shutdown`) and automatic reflection-based route discovery.
+- **Sequential logic scheduling**: All handlers and timers execute sequentially on a single main logic goroutine by default—eliminating lock contention in game logic—with optional per-component `scheduler.LocalScheduler` routing for concurrent workloads.
+- **TCP and WebSocket (WS/WSS) transports**: First-class support for raw TCP and WebSocket/TLS client connections sharing the same binary packet and message framing.
+- **Built-in clustering**: Scale seamlessly from a standalone server to a distributed cluster (Master, Gate, and Backend nodes) with automatic service discovery, heartbeats, sticky session routing, and custom route selectors over gRPC.
+- **Pluggable serialization & pipelines**: Ships with Protocol Buffers (default) and JSON serializers, route dictionary compression, session groups for multicast/broadcast, and inbound/outbound message pipelines.
 
-![Application](media/application.png)
+## Architecture Overview
 
-In fact, the `nano` application is a collection of  [Component ](./docs/get_started.md#component) , and a component is a bundle of  [Handler](./docs/get_started.md#handler), once you register a component to nano, nano will register all methods that can be converted to `Handler` to nano service container. Service was accessed by `Component.Handler`, and the handler will be called while client request. The handler will receive two parameters while handling a message:
-  - `*session.Session`: corresponding a client that apply this request or notify.
-  - `*protocol.FooBar`: the payload of the request.
+A Nano server is composed of one or more [components](./docs/get_started.md#component). Each component exposes handler methods addressed by `<Component>.<Handler>` routes:
 
-While you had processed your logic, you can response or push message to the client by `session.Response(payload)` and `session.Push('eventName', payload)`, or returns error when some unexpected data received.
+![Nano Application Architecture](media/application.png)
 
-#### How to build distributed system with `Nano`
+When a client sends a request or notification, Nano decodes the packet, unmarshals the payload into the handler's argument type, and dispatches the call to the scheduler:
 
-Nano contains built-in distributed system solution, and make you creating a distributed game server easily.
+- `*session.Session`: represents the connected client and stores per-connection state.
+- `*PayloadType` or `[]byte`: the deserialized request payload or raw wire bytes.
 
-See: [The distributed chat demo](https://github.com/lonng/nano/tree/master/examples/cluster)
+Inside a handler, reply to the caller with `s.Response(payload)`, push server-initiated events with `s.Push("eventName", payload)`, or forward to another cluster service with `s.RPC("Service.Method", payload)`.
 
-The Nano will remain simple, but you can perform any operations in the component and get the desired goals. You can startup a group of `Nano` application as agent to dispatch message to backend servers.
+## Requirements
 
-#### How to execute the asynchronous task
-
-```golang
-func (manager *PlayerManager) Login(s *session.Session, msg *ReqPlayerLogin) error {
-    var onDBResult = func(player *Player) {
-        manager.players = append(manager.players, player)
-        s.Push("PlayerSystem.LoginSuccess", &ResPlayerLogin)
-    }
-    
-    // run slow task in new gorontine
-    go func() {
-        player, err := db.QueryPlayer(msg.PlayerId) // ignore error in demo
-        // handle result in main logical gorontine
-        nano.Invoke(func(){ onDBResult(player) })
-    }
-    return nil
-}
-```
-
-## Documents
-
-- English
-    + [How to build your first nano application](./docs/get_started.md)
-    + [Route compression](./docs/route_compression.md)
-    + [Communication protocol](./docs/communication_protocol.md)
-    + [Design patterns](./docs/design_patterns.md)
-    + [API Reference(Server)](https://godoc.org/github.com/lonnng/nano)
-    + [How to integrate `Lua` into `Nano` component(incomplete)](.)
-
-- 简体中文
-    + [如何构建你的第一个nano应用](./docs/get_started_zh_CN.md)
-    + [路由压缩](./docs/route_compression_zh_CN.md)
-    + [通信协议](./docs/communication_protocol_zh_CN.md)
-    + [API参考(服务器)](https://godoc.org/github.com/lonnng/nano)
-    + [如何将`lua`脚本集成到`nano`组件中(未完成)](.)
-
-## Resources
-
-- Javascript
-  + [nano-websocket-client](https://github.com/lonnng/nano-websocket-client)
-  + [nano-egret-client](https://github.com/lonnng/nano-egret-client)
-
-- Typescript/cocos-creator
-  + [nano-client-ts](https://github.com/adoontheway/nano-client-ts)
-
-- Demo
-  + [Implement a chat room in 100 lines with nano and WebSocket](./examples/demo/chat)
-  + [Tadpole demo](./examples/demo/tadpole)
-  + [四川麻将, 血战到底(三人模式/四人模式)完整项目实例](https://github.com/lonnng/nanoserver)
-
-## Community
-
-- ~~QQGroup: [289680347](https://jq.qq.com/?_wv=1027&k=4EMMaha)~~ Q群已满员(加微信 `gsw_945` 邀请进微信群, 需备注 `nano加群`)
-- Reddit: [nanolabs](https://www.reddit.com/r/nanolabs/)
-
-## Successful cases
-
-- [空来血战](https://fir.im/tios)
-
-## Go version
-
-`> go1.8`
+- Go 1.26 or later
 
 ## Installation
 
 ```bash
 go get github.com/lonng/nano
-
-# dependencies
-go get -u github.com/pingcap/check
-go get -u github.com/pingcap/errors
-go get -u github.com/urfave/cli
-
-go get -u google.golang.org/protobuf/proto
-go get -u github.com/gorilla/websocket
-go get -u google.golang.org/grpc
 ```
 
-## Protocol Buffers
+## Quick Start
+
+```go
+package main
+
+import (
+	"net/http"
+	"strings"
+
+	"github.com/lonng/nano"
+	"github.com/lonng/nano/component"
+	"github.com/lonng/nano/serialize/json"
+	"github.com/lonng/nano/session"
+)
+
+type (
+	Room struct {
+		component.Base
+		group *nano.Group
+	}
+
+	UserMessage struct {
+		Name    string `json:"name"`
+		Content string `json:"content"`
+	}
+
+	JoinResponse struct {
+		Code   int    `json:"code"`
+		Result string `json:"result"`
+	}
+)
+
+func NewRoom() *Room {
+	return &Room{group: nano.NewGroup("room")}
+}
+
+func (r *Room) AfterInit() {
+	session.Lifetime.OnClosed(func(s *session.Session) {
+		_ = r.group.Leave(s)
+	})
+}
+
+func (r *Room) Join(s *session.Session, _ []byte) error {
+	if err := s.Bind(s.ID()); err != nil {
+		return err
+	}
+	if err := r.group.Add(s); err != nil {
+		return err
+	}
+	return s.Response(&JoinResponse{Result: "success"})
+}
+
+func (r *Room) Message(_ *session.Session, msg *UserMessage) error {
+	return r.group.Broadcast("onMessage", msg)
+}
+
+func main() {
+	components := &component.Components{}
+	components.Register(
+		NewRoom(),
+		component.WithName("room"),
+		component.WithNameFunc(strings.ToLower),
+	)
+
+	nano.Listen(":3250",
+		nano.WithIsWebsocket(true),
+		nano.WithWSPath("/nano"),
+		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
+		nano.WithSerializer(json.NewSerializer()),
+		nano.WithComponents(components),
+	)
+}
+```
+
+### Handling Asynchronous Work
+
+Keep blocking I/O (such as database queries or external HTTP calls) off the main logic goroutine. Run slow operations in a separate goroutine and marshal state mutations back onto the scheduler with `scheduler.PushTask`:
+
+```go
+func (m *PlayerManager) Login(s *session.Session, req *LoginRequest) error {
+	go func() {
+		player, err := db.QueryPlayer(req.PlayerID)
+		scheduler.PushTask(func() {
+			if err != nil {
+				_ = s.Response(&LoginResponse{Error: err.Error()})
+				return
+			}
+			m.players[player.ID] = player
+			_ = s.Push("Player.LoginSuccess", &LoginResponse{Player: player})
+		})
+	}()
+	return nil
+}
+```
+
+### Distributed Clustering
+
+Nano supports multi-node clusters out of the box. Gate nodes terminate client TCP/WebSocket connections and transparently forward requests to backend service nodes over gRPC.
+
+See the [distributed chat cluster example](./examples/cluster) and the [custom remote routing example](./examples/customerroute) for complete runnable setups.
+
+## Package Layout
+
+| Package | Responsibility |
+| --- | --- |
+| `nano` | Server entry points (`Listen`, `Shutdown`), functional `Option`s, and session `Group`s |
+| `cluster` | Cluster `Node` lifecycle, TCP/WebSocket handlers, gRPC membership, and connection pools |
+| `component` | Component lifecycle interfaces and reflection-based handler discovery |
+| `session` | Client session state, UID binding, sticky service router, and close hooks |
+| `scheduler` | Single-goroutine task queue, timers, and `LocalScheduler` extension point |
+| `pipeline` | Composable inbound and outbound message interceptors |
+| `serialize` | Pluggable `Serializer` interface with `protobuf` and `json` implementations |
+| `service` | Connection counting and distributed Snowflake session ID generation |
+| `mock` | In-memory `NetworkEntity` test double for unit-testing handlers |
+
+## Documentation
+
+- [Getting Started](./docs/get_started.md)
+- [Communication Protocol](./docs/communication_protocol.md)
+- [Route Compression](./docs/route_compression.md)
+- [Design Patterns](./docs/design_patterns.md)
+- [API Reference (pkg.go.dev)](https://pkg.go.dev/github.com/lonng/nano)
+
+## Client SDKs & Examples
+
+### Client SDKs
+
+- **JavaScript**: [nano-websocket-client](https://github.com/lonng/nano-websocket-client), [nano-egret-client](https://github.com/lonng/nano-egret-client)
+- **TypeScript / Cocos Creator**: [nano-client-ts](https://github.com/adoontheway/nano-client-ts)
+
+### Examples
+
+- [WebSocket Chat Room](./examples/demo/chat) — a complete chat server in ~100 lines of Go
+- [Tadpole Demo](./examples/demo/tadpole) — real-time multiplayer browser demo
+- [Distributed Cluster Chat](./examples/cluster) — multi-node Master, Gate, and Chat services
+- [Custom Remote Service Routing](./examples/customerroute) — custom backend shard selection
+- [Nano Mahjong Server](https://github.com/lonng/nanoserver) — full real-world multiplayer game server
+
+## Development
+
+### Running Tests
+
 ```bash
-# protoc
-# download form: https://github.com/protocolbuffers/protobuf/releases
-# protoc-gen-go
+make test
+# or directly:
+go test -v -race -count=1 ./...
+```
+
+### Linting & Formatting
+
+```bash
+make vet
+make lint
+```
+
+### Regenerating Protocol Buffers
+
+Install the Protocol Buffers compiler and Go plugins:
+
+```bash
 go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
 go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest
-# delve
-go install github.com/go-delve/delve/cmd/dlv@latest
 ```
 
-## Test
-```bash
-go test -v ./...
-```
-
-## Benchmark
+Then regenerate cluster gRPC definitions with:
 
 ```bash
-# Case:   PingPong
-# OS:     Windows 10
-# Device: i5-6500 3.2GHz 4 Core/1000-Concurrent   => IOPS 11W(Average)
-# Other:  ...
-
-cd ./benchmark/io
-go test -v -tags "benchmark"
+make proto
 ```
+
+### Benchmarks
+
+```bash
+make bench
+# or directly:
+go test -v -tags benchmark ./benchmark/io
+```
+
+## Contributing
+
+Contributions are welcome! Please read [CONTRIBUTING.md](./CONTRIBUTING.md) before opening a pull request.
 
 ## License
 
-[MIT License](./LICENSE)
+Nano is released under the [MIT License](./LICENSE).
