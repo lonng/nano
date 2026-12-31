@@ -1,0 +1,65 @@
+services:
+  master:
+    build:
+      context: ../..
+      dockerfile: examples/cluster/Dockerfile
+    command:
+      - master
+      - --listen=master:34567
+      - --health-addr=:18080
+      - --web-addr=:12345
+      - --web-dir=/app/web
+    ports:
+      - "12345:12345"
+      - "18080:18080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:18080/readyz"]
+      interval: 1s
+      timeout: 2s
+      retries: 20
+
+  chat:
+    build:
+      context: ../..
+      dockerfile: examples/cluster/Dockerfile
+    command:
+      - chat
+      - --master=master:34567
+      - --listen=chat:34580
+      - --health-addr=:18082
+    depends_on:
+      master:
+        condition: service_healthy
+    ports:
+      - "18082:18082"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:18082/readyz"]
+      interval: 1s
+      timeout: 2s
+      retries: 20
+
+  gate:
+    build:
+      context: ../..
+      dockerfile: examples/cluster/Dockerfile
+    command:
+      - gate
+      - --master=master:34567
+      - --listen=gate:34570
+      - --gate-address=:34590
+      - --transport=hybrid
+      - --node-id=2
+      - --health-addr=:18081
+    depends_on:
+      master:
+        condition: service_healthy
+      chat:
+        condition: service_healthy
+    ports:
+      - "34590:34590"
+      - "18081:18081"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:18081/readyz"]
+      interval: 1s
+      timeout: 2s
+      retries: 20

@@ -27,6 +27,9 @@ func (rs *RoomService) JoinRoom(s *session.Session, msg *protocol.JoinRoomReques
 	if err := s.Bind(msg.MasterUid); err != nil {
 		return err
 	}
+	if err := s.Sync(); err != nil {
+		log.Println("Failed to sync session state to gate:", err)
+	}
 
 	broadcast := &protocol.NewUserBroadcast{
 		Content: fmt.Sprintf("User joined: %v", msg.Nickname),
