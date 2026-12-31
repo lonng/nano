@@ -272,7 +272,7 @@ func (h *LocalHandler) processPacket(a *agent, p *packet.Packet) error {
 			return err
 		}
 
-		if _, err := a.conn.Write(hrd); err != nil {
+		if err := a.writeConn(hrd); err != nil {
 			return err
 		}
 

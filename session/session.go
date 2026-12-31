@@ -45,6 +45,13 @@ type NetworkEntity interface {
 	RemoteAddr() net.Addr
 }
 
+// Kicker is an optional interface implemented by NetworkEntity types that
+// support sending a protocol-level kick notification before closing the
+// connection.
+type Kicker interface {
+	Kick(reason string) error
+}
+
 // ErrIllegalUID is returned by Session.Bind when uid is less than 1.
 var ErrIllegalUID = errors.New("session: illegal uid")
 
@@ -138,6 +145,19 @@ func (s *Session) Close() {
 	if s.entity != nil {
 		_ = s.entity.Close()
 	}
+}
+
+// Kick sends a protocol-level kick notification with an optional reason before
+// closing the underlying network connection. If the underlying NetworkEntity
+// does not implement Kicker, Kick falls back to closing the connection.
+func (s *Session) Kick(reason string) error {
+	if s.entity == nil {
+		return nil
+	}
+	if kicker, ok := s.entity.(Kicker); ok {
+		return kicker.Kick(reason)
+	}
+	return s.entity.Close()
 }
 
 // RemoteAddr returns the remote network address of the client connection.

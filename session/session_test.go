@@ -22,6 +22,7 @@ package session
 
 import (
 	"errors"
+	"net"
 	"testing"
 )
 
@@ -124,5 +125,56 @@ func TestRouter(t *testing.T) {
 	r.Delete("room")
 	if _, ok := r.Find("room"); ok {
 		t.Fatal("expected binding to be deleted")
+	}
+}
+
+type closeOnlyEntity struct {
+	closed bool
+}
+
+func (e *closeOnlyEntity) Push(string, any) error        { return nil }
+func (e *closeOnlyEntity) RPC(string, any) error         { return nil }
+func (e *closeOnlyEntity) LastMid() uint64               { return 0 }
+func (e *closeOnlyEntity) Response(any) error            { return nil }
+func (e *closeOnlyEntity) ResponseMid(uint64, any) error { return nil }
+func (e *closeOnlyEntity) Close() error                  { e.closed = true; return nil }
+func (e *closeOnlyEntity) RemoteAddr() net.Addr          { return nil }
+
+type kickableEntity struct {
+	closeOnlyEntity
+	kicked bool
+	reason string
+}
+
+func (e *kickableEntity) Kick(reason string) error {
+	e.kicked = true
+	e.reason = reason
+	e.closed = true
+	return nil
+}
+
+func TestSessionKick(t *testing.T) {
+	// Nil entity is a safe no-op.
+	if err := New(nil).Kick("ignored"); err != nil {
+		t.Fatalf("Kick on nil entity failed: %v", err)
+	}
+
+	// Non-Kicker entity falls back to Close.
+	closeOnly := &closeOnlyEntity{}
+	if err := New(closeOnly).Kick("fallback"); err != nil {
+		t.Fatalf("Kick fallback failed: %v", err)
+	}
+	if !closeOnly.closed {
+		t.Fatal("expected fallback Kick to close entity")
+	}
+
+	// Kicker entity receives the kick reason directly.
+	kickable := &kickableEntity{}
+	if err := New(kickable).Kick("duplicate login"); err != nil {
+		t.Fatalf("Kick on Kicker failed: %v", err)
+	}
+	if !kickable.kicked || !kickable.closed || kickable.reason != "duplicate login" {
+		t.Fatalf("unexpected kick state: kicked=%v closed=%v reason=%q",
+			kickable.kicked, kickable.closed, kickable.reason)
 	}
 }

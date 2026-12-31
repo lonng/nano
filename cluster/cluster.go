@@ -34,6 +34,7 @@ import (
 // cluster manages membership state on a Nano node and implements the
 // clusterpb.MasterServer gRPC service when the node is the cluster master.
 type cluster struct {
+	clusterpb.UnimplementedMasterServer
 	currentNode *Node
 	rpcClient   *rpcClient
 

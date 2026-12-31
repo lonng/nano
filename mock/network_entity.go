@@ -43,10 +43,13 @@ type message struct {
 // NetworkEntity is an in-memory mock implementation of session.NetworkEntity
 // for unit testing components and handlers without opening network sockets.
 type NetworkEntity struct {
-	messages  []message
-	responses []any
-	msgmap    map[uint64]any
-	rpcCall   []message
+	messages   []message
+	responses  []any
+	msgmap     map[uint64]any
+	rpcCall    []message
+	closed     bool
+	kicked     bool
+	kickReason string
 }
 
 // NewNetworkEntity returns a new initialized mock NetworkEntity.
@@ -89,9 +92,34 @@ func (n *NetworkEntity) ResponseMid(mid uint64, v any) error {
 	return nil
 }
 
-// Close implements session.NetworkEntity as a no-op.
+// Close implements session.NetworkEntity by marking the mock entity as closed.
 func (n *NetworkEntity) Close() error {
+	n.closed = true
 	return nil
+}
+
+// Kick implements session.Kicker by recording the kick reason and marking the
+// mock entity as both kicked and closed.
+func (n *NetworkEntity) Kick(reason string) error {
+	n.kicked = true
+	n.kickReason = reason
+	n.closed = true
+	return nil
+}
+
+// Closed reports whether Close or Kick has been called on the mock entity.
+func (n *NetworkEntity) Closed() bool {
+	return n.closed
+}
+
+// Kicked reports whether Kick has been called on the mock entity.
+func (n *NetworkEntity) Kicked() bool {
+	return n.kicked
+}
+
+// KickReason returns the reason recorded by the most recent Kick call.
+func (n *NetworkEntity) KickReason() string {
+	return n.kickReason
 }
 
 // RemoteAddr returns a mock NetAddr.

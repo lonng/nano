@@ -62,6 +62,7 @@ type Options struct {
 // clustered). It hosts local components, accepts optional client connections,
 // and forwards requests to remote cluster members over gRPC.
 type Node struct {
+	clusterpb.UnimplementedMemberServer
 	Options
 	ServiceAddr string // gRPC service listen address
 
@@ -435,7 +436,11 @@ func (n *Node) CloseSession(_ context.Context, req *clusterpb.CloseSessionReques
 	delete(n.sessions, req.SessionId)
 	n.mu.Unlock()
 	if found {
-		s.Close()
+		if req.Kick || req.Reason != "" {
+			_ = s.Kick(req.Reason)
+		} else {
+			s.Close()
+		}
 	}
 	return &clusterpb.CloseSessionResponse{}, nil
 }
