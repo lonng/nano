@@ -1,0 +1,120 @@
+---
+title: トランスポートとセキュリティ
+description: "TCP、ネイティブ TCP TLS 1.2+、WebSocket/WSS、単一ポート Hybrid 多重化、カスタム KCP/QUIC トランスポート、接続ガバナンスの設定方法。"
+group: production
+order: 20
+---
+
+# トランスポートとセキュリティ
+
+Nano はクライアント向けトランスポートリスナーをバイナリパケットコーデックおよびコンポーネントランタイムから分離しています。これにより、ネイティブモバイル／デスクトップの TCP クライアント、ブラウザの WebSocket クライアント、カスタムストリームトランスポートのすべてを同一の Go ハンドラーで処理できます。
+
+## サポートされているクライアントトランスポート
+
+| モード | 設定 | ユースケース |
+| --- | --- | --- |
+| **生 TCP**（デフォルト） | `nano.WithIsWebsocket(false)` | ネイティブモバイル、デスクトップ、Unity/Unreal ゲームクライアント。 |
+| **ネイティブ TCP + TLS 1.2+** | `nano.WithTLSConfig(cert, key)` | サイドカープロキシなしで最小 TLS 1.2 を強制する暗号化 TCP 接続。 |
+| **WebSocket（WS / WSS）** | `nano.WithIsWebsocket(true)` + `nano.WithWSPath("/nano")`（WSS は `WithTLSConfig` を併用） | ブラウザ、HTML5、Cocos Creator、ミニプログラムクライアント。 |
+| **Hybrid 単一ポート TCP + WS** | `nano.WithHybridTransport(true)` + `nano.WithWSPath("/nano")` | 単一のリッスンポートで生 TCP と WebSocket の両クライアントを同時収容。 |
+| **プラガブル `cluster.Transport`** | `nano.WithTransport(t)` | KCP、QUIC、Unix ドメインソケットなどのカスタムストリームトランスポート。 |
+
+### 単一ポート Hybrid TCP + WebSocket
+
+`nano.WithHybridTransport(true)` を有効にすると、Nano は着信接続の先頭バイトを先読み（peek）して自動振り分けします。
+
+- HTTP アップグレードリクエスト（`GET `）で始まる接続は、`WithWSPath` で指定された WebSocket アップグレーダーへ自動的にルーティングされます。
+- それ以外の接続は、生 TCP パケットデコーダーで直接処理されます。
+
+```go
+nano.Listen(":24590",
+	nano.WithHybridTransport(true),
+	nano.WithWSPath("/nano"),
+	nano.WithCheckOriginFunc(func(r *http.Request) bool {
+		return r.Header.Get("Origin") == "https://game.example.com"
+	}),
+	nano.WithComponents(components),
+)
+```
+
+### ネイティブ TCP TLS と WSS
+
+`nano.WithTLSConfig(certFile, keyFile)` を指定すると、生 TCP リスナーおよび WebSocket（`wss://`）リスナーの両方で TLS 1.2+ が有効になります。
+
+```go
+nano.Listen(":3251",
+	nano.WithTLSConfig("/etc/certs/server.crt", "/etc/certs/server.key"),
+	nano.WithComponents(components),
+)
+```
+
+### プラガブルなカスタムトランスポート（KCP / QUIC / Unix ソケット）
+
+`cluster.Transport` インターフェースを実装（または `cluster.TransportFunc` で関数をラップ）することで、任意の `net.Listener` 互換トランスポートを注入できます。
+
+```go
+nano.Listen(":3250",
+	nano.WithTransport(cluster.TransportFunc(func(addr string) (net.Listener, error) {
+		return kcp.ListenWithOptions(addr, nil, 10, 3)
+	})),
+	nano.WithComponents(components),
+)
+```
+
+## 接続ガバナンスと不正利用対策
+
+インターネットに公開される Gate ノードおよびスタンドアロンノードでは、Nano 組み込みのトランスポート保護機能を有効にしておくことを推奨します。
+
+```go
+nano.Listen(":3250",
+	nano.WithMaxConnections(20000),
+	nano.WithHandshakeTimeout(5*time.Second),
+	nano.WithHeartbeatInterval(15*time.Second),
+	nano.WithIPFilter(func(addr net.Addr) bool {
+		return !blocklist.Contains(addr)
+	}),
+	nano.WithSingleSession("duplicate login"),
+	nano.WithWriteBacklog(128),
+	nano.WithWriteFlushInterval(10*time.Millisecond),
+	nano.WithComponents(components),
+)
+```
+
+### 保護機能の挙動まとめ
+
+- **`WithMaxConnections(n)`**: `service.Connections` を通じてアクティブ接続数を追跡します。`n` を超える接続はセッションを割り当てる前に即座にクローズされ、切断時にカウンターが正確にデクリメントされます。
+- **`WithHandshakeTimeout(d)`**: 新規に Accept された接続に対し、`HandshakeAck` が届くまでの読み取りデッドラインを適用し、Slowloris 攻撃やアイドルソケット枯渇を防ぎます。
+- **`WithIPFilter(fn)`**: `Accept()` 直後に実行されます。`false` を返した場合、接続メトリクスのインクリメントやセッション割り当てを行う前にソケットを閉じます。
+- **フレーム検証**: 無効な種別（`< 0x01` または `> 0x05`）や `codec.MaxPacketSize`（64 KiB）を超える長さを持つ受信パケットは、即座に該当クライアントを切断します。
+- **`WithWriteBacklog(n)`**: 各セッションの送信キュー容量に上限を設けます（デフォルト `16`）。処理が遅いコンシューマーに対してメモリを無制限に消費するのではなく、`cluster.ErrBufferExceed` で早期に失敗させます。
+- **`WithWriteFlushInterval(d)`**: セッションごとの TCP 書き込みを結合（コアレッシング）し、`d` 間隔（またはバッファが 64 KiB に達した時点で即座）にフラッシュすることで、大規模ブロードキャスト時のシステムコール負荷を削減します。
+
+## ハンドシェイク認証とバージョン強制
+
+`nano.WithHandshakeHandler` を使用すると、クライアントのハンドシェイク JSON を検証して最小クライアントバージョンを強制したり、`"user"` フィールドにサーバー側メタデータを返したりできます。
+
+```go
+nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
+	var req struct {
+		Sys struct {
+			Version string `json:"version"`
+		} `json:"sys"`
+	}
+	if err := json.Unmarshal(raw, &req); err != nil {
+		return nil, err // HTTP ライクなコード 500 を返します
+	}
+	if req.Sys.Version < "1.2.0" {
+		return nil, &cluster.HandshakeError{
+			Code:    cluster.HandshakeCodeOldClient, // コード 501 を返します
+			Message: "please update your client to 1.2.0+",
+		}
+	}
+	return map[string]any{"serverVersion": "0.9.0"}, nil
+})
+```
+
+## シングルセッション強制とサーバー主導の Kick
+
+- **重複ログインの自動追い出し**: `nano.WithSingleSession("duplicate login")` を有効にすると、そのノード上で既にオンラインの UID が新たにバインドされた際、古いセッションに対してプロトコルレベルの `packet.Kick` フレーム（`{"reason":"duplicate login"}`）を送信して自動的に切断します。
+- **手動での追い出し**: 特定のセッションに対して `s.Kick("maintenance")` を呼び出すか、Gate／スタンドアロンノード上で `node.SessionsByUID(uid)` や `node.KickByUID(uid, "account suspended")` を使用します。
+- **ノード間 gRPC の TLS**: デフォルトでは、信頼されたプライベート VPC や Docker ネットワークを想定してノード間 gRPC は平文クレデンシャルを使用します。ゼロトラスト環境では、`nano.WithGrpcOptions(grpc.WithTransportCredentials(creds))` で mTLS クレデンシャルを渡してください。
