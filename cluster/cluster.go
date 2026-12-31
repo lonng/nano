@@ -69,7 +69,9 @@ func (c *cluster) Register(_ context.Context, req *clusterpb.RegisterRequest) (*
 	}
 
 	// Remove any stale registration for the same service address so a node that
-	// crashed without unregistering can rejoin cleanly.
+	// crashed without unregistering can rejoin cleanly, then atomically record
+	// the new member before releasing the lock so concurrent Register calls
+	// observe each other without losing membership notifications.
 	c.mu.Lock()
 	for i, m := range c.members {
 		if m.memberInfo.ServiceAddr == req.MemberInfo.ServiceAddr {
@@ -79,7 +81,14 @@ func (c *cluster) Register(_ context.Context, req *clusterpb.RegisterRequest) (*
 	}
 	snapshot := make([]*Member, len(c.members))
 	copy(snapshot, c.members)
+	c.members = append(c.members, &Member{
+		isMaster:        false,
+		memberInfo:      req.MemberInfo,
+		lastHeartbeatAt: time.Now(),
+	})
 	c.mu.Unlock()
+
+	c.currentNode.handler.addRemoteService(req.MemberInfo)
 
 	resp := &clusterpb.RegisterResponse{}
 	newMember := &clusterpb.NewMemberRequest{MemberInfo: req.MemberInfo}
@@ -104,15 +113,6 @@ func (c *cluster) Register(_ context.Context, req *clusterpb.RegisterRequest) (*
 	}
 
 	log.Println("New peer registered to cluster:", req.MemberInfo.ServiceAddr)
-
-	c.currentNode.handler.addRemoteService(req.MemberInfo)
-	c.mu.Lock()
-	c.members = append(c.members, &Member{
-		isMaster:        false,
-		memberInfo:      req.MemberInfo,
-		lastHeartbeatAt: time.Now(),
-	})
-	c.mu.Unlock()
 	return resp, nil
 }
 
