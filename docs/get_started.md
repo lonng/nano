@@ -1,111 +1,79 @@
-# How to build your first nano application
+# Getting Started with Nano
 
-In this tutorial, we will build a chat application which based web browser and WebSocket.
+This guide walks you through building your first Nano application: a real-time WebSocket chat room server.
 
-Because of the complexity of the game in scene management, client animation, they are
-not suitable entry level application for the nano. The chat application is more suitable
-as a developer to contact nano's first application and therefore more suitable for the
-tutorial.
+While Nano is designed for game servers, a chat room exercises the same core building blocks—components, handlers, sessions, groups, and real-time broadcasts—without requiring a game client or scene management.
 
-Nano is really a game server framework, but it is essentially a high real-time, application
-framework. In addition to some special parts of the game library in the library section,
-the rest of the framework can be used for development of real-time web application.
+## Prerequisites
 
-## Preface
+- Go 1.26 or later
+- Basic familiarity with Go syntax and modules
 
-- This tutorial is suitable for beginners, if you have some development experience in nano,
-please skip this tutorial. You can read the developer guide, there will be some topics
-discussed in detail.
+The complete runnable source code for this tutorial lives in [`examples/demo/chat`](../examples/demo/chat).
 
-- Since nano is based on Go, so we hope you have some familiarity with Go before reading this
-tutorial.
-
-- The tutorial examples' source code is on github, [complete code](https://github.com/lonnng/nano/tree/master/examples/demo/chat)
-
-- This tutorial uses a real-time chat application as an example, and we make some modifications
-of the example to show different features of nano, allowing users to have a general understanding
-of nano, and be familiar with it and be able to use it for application development.
-
-- This tutorial assumes that your development environment is Unix-like system, if you use
-Windows, we hope you know the corresponding manner, such as some .sh script, and uses a bat
-file with the same name. This tutorial would not make any special instructions for Windows system.
-
-## Terminologies
-
-Nano has it's own terminology which some may find confusing without a brief explanation. Here
-we will try and give readers an overview of some common terms you may come across in this tutorial.
+## Core Concepts
 
 ### Component
 
-The nano framework is composed of a number of loosely coupled components and the nano framework
-can be regarded as a container of component. Each component defines callbacks: `Init`, `AfterInit`,
-`BeforeShutdown`, `Shutdown`.
-```go
-type DemoComponent struct{}
+A Nano server is assembled from loosely coupled **components**. Every component satisfies `component.Component`, which defines four lifecycle hooks:
 
-func (c *DemoComponent) Init()           {}
-func (c *DemoComponent) AfterInit()      {}
-func (c *DemoComponent) BeforeShutdown() {}
-func (c *DemoComponent) Shutdown()       {}
+- `Init()` — called during startup before serving traffic.
+- `AfterInit()` — called after all components have run `Init()`.
+- `BeforeShutdown()` — called in reverse registration order when shutting down.
+- `Shutdown()` — called in reverse registration order after all `BeforeShutdown()` hooks complete.
+
+Embed `component.Base` to inherit no-op defaults and override only the hooks you need:
+
+```go
+type DemoComponent struct {
+	component.Base
+}
 ```
 
 ### Handler
 
-Handler is used to do business logic, which signature is declared as follows:
-```go
-// handler that receives unmarshalled data
-func (c *DemoComponent) DemoHandler(s *session.Session, payload *pb.DemoPayload) error {
-    // business logic begin
-    // ...
-    // business logic end
+A **handler** is an exported method on a component that processes incoming client messages. Nano discovers handlers automatically via reflection when a method matches one of two signatures:
 
-    return nil
+```go
+// Unmarshaled payload handler (deserialized automatically via the configured Serializer)
+func (c *DemoComponent) Echo(s *session.Session, req *EchoRequest) error {
+	return s.Response(&EchoResponse{Text: req.Text})
 }
 
-// handler that receives raw data from client
-func (c *DemoComponent) DemoHandler(s *session.Session, raw []byte) error {
-    // business logic begin
-    // ...
-    // business logic end
-
-    return nil
+// Raw payload handler (receives wire bytes directly)
+func (c *DemoComponent) Ping(s *session.Session, raw []byte) error {
+	return s.Response(raw)
 }
 ```
 
 ### Route
 
-A "route" is a unique identifier to a specific service endpoint where clients push messages to
-your servers, or where clients handle data received from servers. For servers, routes are usually
-reached with the following route naming convention: .., such as "Room.Message". In our example,
-`Room` is the component that contains a bundle of handler,  `Message` is the handler defined in
-`Room` component, all handler methods that defined in component will be registered by nano
-automatically.
+A **route** uniquely identifies a handler or client event.
 
-For the client, its general form will be on[ExpectedEventName] (for our example, onMessage). When
-servers push messages, the client will assign a function to handle the incoming data from the
-server for display or processing (commonly referred to as a callback).
+- **Client-to-server routes** follow the `<Service>.<Handler>` convention (for example, `Room.Message`). You can customize service and handler names using `component.WithName` and `component.WithNameFunc`.
+- **Server-to-client routes** identify push events handled by the client SDK (for example, `onMessage` or `onNewUser`).
 
 ### Session
 
-Session is used to save the player's context information, which related data will be released
-when the player connection was broken.
+A `*session.Session` represents an active client connection and provides a thread-safe key-value store for per-connection state. You can bind an application user ID to a session with `s.Bind(uid)` and clean up resources on disconnect via `session.Lifetime.OnClosed`.
 
 ### Group
 
-Group can be seen as a container of players, it is used in the cases in which broadcasting is
-very frequent. When broadcasting to a channel, all the users in the channel will receive the
-broadcasting message. A player can be contained by multiple group.
+A `*nano.Group` manages a named collection of sessions for efficient broadcasting (`Broadcast`) and filtered multicasting (`Multicast`). A single session can belong to multiple groups at the same time (for example, a global channel, a guild, and a match room).
 
-### Request, Response, Notify, Push
+### Message Types
 
-There are four types of messages in Nano: request, response, notify and push. Client initiates
-request to server, and then server returns a response after handling the request. Notify message
-is also sent to server by client, but it does not need a response. Pushing message is sent by
-server to client actively.
+Nano supports four message types:
 
-## Get started
+| Type | Direction | Description |
+| --- | --- | --- |
+| **Request** | Client -> Server | Expects a correlated `Response` from the server via `s.Response`. |
+| **Response** | Server -> Client | Replies to a specific client `Request` using its message ID. |
+| **Notify** | Client -> Server | Fire-and-forget message that expects no response. |
+| **Push** | Server -> Client | Server-initiated event sent via `s.Push`, `Group.Broadcast`, or `Group.Multicast`. |
 
-### Server
+## Building the Chat Server
+
 ```go
 package main
 
@@ -113,21 +81,20 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"strings"
 
-	"github.com/lonnng/nano"
-	"github.com/lonnng/nano/component"
-	"github.com/lonnng/nano/serialize/json"
-	"github.com/lonnng/nano/session"
+	"github.com/lonng/nano"
+	"github.com/lonng/nano/component"
+	"github.com/lonng/nano/serialize/json"
+	"github.com/lonng/nano/session"
 )
 
 type (
-	// define component
 	Room struct {
 		component.Base
 		group *nano.Group
 	}
 
-	// protocol messages
 	UserMessage struct {
 		Name    string `json:"name"`
 		Content string `json:"content"`
@@ -154,64 +121,66 @@ func NewRoom() *Room {
 }
 
 func (r *Room) AfterInit() {
-	nano.OnSessionClosed(func(s *session.Session) {
-		r.group.Leave(s)
+	session.Lifetime.OnClosed(func(s *session.Session) {
+		if err := r.group.Leave(s); err != nil {
+			log.Printf("leave group failed: %v", err)
+		}
 	})
 }
 
-// Join room
-func (r *Room) Join(s *session.Session, msg []byte) error {
-	s.Bind(s.ID()) // binding session uid
-	s.Push("onMembers", &AllMembers{Members: r.group.Members()})
-	// notify others
-	r.group.Broadcast("onNewUser", &NewUser{Content: fmt.Sprintf("New user: %d", s.ID())})
-	// new user join group
-	r.group.Add(s) // add session to group
-	return s.Response(&JoinResponse{Result: "sucess"})
+func (r *Room) Join(s *session.Session, _ []byte) error {
+	if err := s.Bind(s.ID()); err != nil {
+		return err
+	}
+	if err := s.Push("onMembers", &AllMembers{Members: r.group.Members()}); err != nil {
+		return err
+	}
+	if err := r.group.Broadcast("onNewUser", &NewUser{
+		Content: fmt.Sprintf("New user: %d", s.ID()),
+	}); err != nil {
+		return err
+	}
+	if err := r.group.Add(s); err != nil {
+		return err
+	}
+	return s.Response(&JoinResponse{Result: "success"})
 }
 
-// Send message
-func (r *Room) Message(s *session.Session, msg *UserMessage) error {
+func (r *Room) Message(_ *session.Session, msg *UserMessage) error {
 	return r.group.Broadcast("onMessage", msg)
 }
 
 func main() {
 	components := &component.Components{}
-	components.Register(NewRoom())
-	
-	log.SetFlags(log.LstdFlags | log.Llongfile)
+	components.Register(
+		NewRoom(),
+		component.WithName("room"),
+		component.WithNameFunc(strings.ToLower),
+	)
 
+	log.SetFlags(log.LstdFlags | log.Llongfile)
 	http.Handle("/web/", http.StripPrefix("/web/", http.FileServer(http.Dir("web"))))
 
-	nano.SetCheckOriginFunc(func(_ *http.Request) bool { return true })
 	nano.Listen(":3250",
 		nano.WithIsWebsocket(true),
 		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
-		nano.WithWSPath("/ws"),
+		nano.WithWSPath("/nano"),
 		nano.WithDebugMode(),
-		nano.WithSerializer(json.NewSerializer()), // override default serializer
+		nano.WithSerializer(json.NewSerializer()),
 		nano.WithComponents(components),
 	)
 }
 ```
 
-1. First of all, we import packages that required in this code snippet.
-2. Define room component
-3. Define all protocol structure, we use JSON in this tutorial.
-4. Define handlers, `Join` and `Message` in this tutorial.
-5. Startup our application
-   - Register component
-   - Set serializer
-   - Enable debug information
-   - Set log flags
-   - Set WebSocket check origin function
-   - Listen with ":3250" use WebSocket
+### Walkthrough
 
-### Client
+1. **Define a component**: `Room` embeds `component.Base` and owns a `*nano.Group` to track connected users.
+2. **Register disconnect cleanup**: `AfterInit` hooks `session.Lifetime.OnClosed` so disconnected sessions are removed from the room automatically.
+3. **Implement handlers**: `Join` binds a demo UID, pushes the current member list, notifies existing peers, adds the session to the group, and responds to the caller. `Message` broadcasts incoming chat payloads to all group members.
+4. **Start the server**: Register `Room` in `component.Components` (with lowercase route names `room.join` and `room.message`) and call `nano.Listen` with WebSocket transport and the JSON serializer.
 
-Reference Client SDK documents.
+## Next Steps
 
-## Summary
-
-In this section, we obtain a simple chat application and make it run, and briefly analyze its
-source code.
+- Explore the [Communication Protocol](./communication_protocol.md) to understand wire framing or implement a custom client SDK.
+- Read [Route Compression](./route_compression.md) to reduce bandwidth on mobile networks.
+- Review [Design Patterns](./design_patterns.md) for concurrency, pipelines, and multi-node cluster architectures.
