@@ -56,6 +56,10 @@ var (
 	// handshake phase.
 	HandshakeValidator func(*session.Session, []byte) error
 
+	// ErrorHandler handles non-nil errors returned by component handlers and
+	// recovered handler panics. When nil, handler errors are logged.
+	ErrorHandler func(*session.Session, string, error)
+
 	// TimerPrecision controls the tick interval of the global scheduler timer.
 	TimerPrecision = time.Second
 
