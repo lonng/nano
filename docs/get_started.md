@@ -1,78 +1,97 @@
+---
+title: Getting Started
+description: "Build your first real-time Nano server with components, handlers, sessions, groups, and middlewares."
+group: start
+order: 10
+---
+
 # Getting Started with Nano
 
-This guide walks you through building your first Nano application: a real-time WebSocket chat room server.
-
-While Nano is designed for game servers, a chat room exercises the same core building blocks—components, handlers, sessions, groups, and real-time broadcasts—without requiring a game client or scene management.
+This guide walks you through building a complete real-time server with Nano: a WebSocket and TCP chat room that exercises Nano's core primitives—components, handlers, sessions, groups, middlewares, and graceful error handling.
 
 ## Prerequisites
 
-- Go 1.26 or later
-- Basic familiarity with Go syntax and modules
+- **Go 1.26 or later**
+- Basic familiarity with Go modules
 
-The complete runnable source code for this tutorial lives in [`examples/demo/chat`](../examples/demo/chat).
+A complete runnable version of this tutorial lives in [`examples/demo/chat`](../examples/demo/chat).
+
+## Installation
+
+```bash
+go get github.com/lonng/nano
+```
 
 ## Core Concepts
 
 ### Component
 
-A Nano server is assembled from loosely coupled **components**. Every component satisfies `component.Component`, which defines four lifecycle hooks:
+A Nano application is assembled from loosely coupled **components**. Every component implements `component.Component`, which exposes four lifecycle hooks:
 
-- `Init()` — called during startup before serving traffic.
-- `AfterInit()` — called after all components have run `Init()`.
-- `BeforeShutdown()` — called in reverse registration order when shutting down.
-- `Shutdown()` — called in reverse registration order after all `BeforeShutdown()` hooks complete.
+- `Init()` — runs at startup before the server accepts client traffic.
+- `AfterInit()` — runs after all registered components have finished `Init()`.
+- `BeforeShutdown()` — runs in reverse registration order when the server begins shutting down.
+- `Shutdown()` — runs in reverse registration order after all `BeforeShutdown()` hooks complete.
 
 Embed `component.Base` to inherit no-op defaults and override only the hooks you need:
 
 ```go
-type DemoComponent struct {
+type Room struct {
 	component.Base
+	group *nano.Group
 }
 ```
 
 ### Handler
 
-A **handler** is an exported method on a component that processes incoming client messages. Nano discovers handlers automatically via reflection when a method matches one of two signatures:
+A **handler** is an exported method on a component that processes client messages. Nano discovers handlers automatically via reflection when a method matches one of two signatures:
 
 ```go
-// Unmarshaled payload handler (deserialized automatically via the configured Serializer)
-func (c *DemoComponent) Echo(s *session.Session, req *EchoRequest) error {
-	return s.Response(&EchoResponse{Text: req.Text})
+// Typed payload handler (deserialized automatically via the configured Serializer)
+func (r *Room) Message(s *session.Session, msg *UserMessage) error {
+	return r.group.Broadcast("onMessage", msg)
 }
 
 // Raw payload handler (receives wire bytes directly)
-func (c *DemoComponent) Ping(s *session.Session, raw []byte) error {
+func (r *Room) Ping(s *session.Session, raw []byte) error {
 	return s.Response(raw)
 }
 ```
 
+By default, Nano uses Protocol Buffers (`serialize/protobuf`). Pass `nano.WithSerializer(json.NewSerializer())` to use JSON.
+
 ### Route
 
-A **route** uniquely identifies a handler or client event.
+A **route** addresses a handler or push event:
 
-- **Client-to-server routes** follow the `<Service>.<Handler>` convention (for example, `Room.Message`). You can customize service and handler names using `component.WithName` and `component.WithNameFunc`.
-- **Server-to-client routes** identify push events handled by the client SDK (for example, `onMessage` or `onNewUser`).
+- **Client-to-server routes** use `<Service>.<Handler>` (for example, `room.message` or `Room.Message`). Customize names with `component.WithName` and `component.WithNameFunc`.
+- **Server-to-client routes** identify push events handled by clients (for example, `onMessage`, `onNewUser`).
 
 ### Session
 
-A `*session.Session` represents an active client connection and provides a thread-safe key-value store for per-connection state. You can bind an application user ID to a session with `s.Bind(uid)` and clean up resources on disconnect via `session.Lifetime.OnClosed`.
+A `*session.Session` represents an active client connection. It provides:
+
+- Globally unique Snowflake ID (`s.ID()`) and optional user binding (`s.Bind(uid)` / `s.UID()`).
+- Thread-safe per-connection key-value state (`s.Set`, `s.String`, `s.Int64`, `s.State`, `s.Restore`).
+- Client messaging (`s.Response`, `s.Push`, `s.Kick("reason")`) and cluster RPC (`s.Call`, `s.RPC`, `s.Sync`).
+- Global lifecycle hooks (`session.Lifetime.OnClosed`, `session.Lifetime.OnBound`).
 
 ### Group
 
-A `*nano.Group` manages a named collection of sessions for efficient broadcasting (`Broadcast`) and filtered multicasting (`Multicast`). A single session can belong to multiple groups at the same time (for example, a global channel, a guild, and a match room).
+A `*nano.Group` tracks a named set of sessions for efficient fan-out via `Broadcast` and filtered `Multicast`. Payloads are serialized once per call and pushed across all matching sessions. In clustered mode, pushes targeting sessions on the same gate node are coalesced automatically into a single batch RPC (`HandleBatchPush`).
 
 ### Message Types
 
-Nano supports four message types:
-
 | Type | Direction | Description |
 | --- | --- | --- |
-| **Request** | Client -> Server | Expects a correlated `Response` from the server via `s.Response`. |
-| **Response** | Server -> Client | Replies to a specific client `Request` using its message ID. |
-| **Notify** | Client -> Server | Fire-and-forget message that expects no response. |
+| **Request** | Client -> Server | Correlated by message ID; server replies via `s.Response(v)`. |
+| **Response** | Server -> Client | Replies to a client `Request` with the matching message ID. |
+| **Notify** | Client -> Server | Fire-and-forget message expecting no response. |
 | **Push** | Server -> Client | Server-initiated event sent via `s.Push`, `Group.Broadcast`, or `Group.Multicast`. |
 
-## Building the Chat Server
+## Building a Chat Server
+
+The example below accepts both raw TCP and WebSocket clients on port `:3250` using `nano.WithHybridTransport(true)`, logs handler latency via `nano.WithMiddleware`, and returns structured errors via `nano.WithErrorHandler`:
 
 ```go
 package main
@@ -82,9 +101,12 @@ import (
 	"log"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/lonng/nano"
 	"github.com/lonng/nano/component"
+	"github.com/lonng/nano/pipeline"
+	"github.com/lonng/nano/scheduler"
 	"github.com/lonng/nano/serialize/json"
 	"github.com/lonng/nano/session"
 )
@@ -93,6 +115,7 @@ type (
 	Room struct {
 		component.Base
 		group *nano.Group
+		timer *scheduler.Timer
 	}
 
 	UserMessage struct {
@@ -112,20 +135,29 @@ type (
 		Code   int    `json:"code"`
 		Result string `json:"result"`
 	}
+
+	ErrorResponse struct {
+		Error string `json:"error"`
+	}
 )
 
 func NewRoom() *Room {
-	return &Room{
-		group: nano.NewGroup("room"),
-	}
+	return &Room{group: nano.NewGroup("room")}
 }
 
 func (r *Room) AfterInit() {
 	session.Lifetime.OnClosed(func(s *session.Session) {
-		if err := r.group.Leave(s); err != nil {
-			log.Printf("leave group failed: %v", err)
-		}
+		_ = r.group.Leave(s)
 	})
+	r.timer = scheduler.NewTimer(time.Minute, func() {
+		log.Printf("active room members: %d", r.group.Count())
+	})
+}
+
+func (r *Room) BeforeShutdown() {
+	if r.timer != nil {
+		r.timer.Stop()
+	}
 }
 
 func (r *Room) Join(s *session.Session, _ []byte) error {
@@ -136,7 +168,7 @@ func (r *Room) Join(s *session.Session, _ []byte) error {
 		return err
 	}
 	if err := r.group.Broadcast("onNewUser", &NewUser{
-		Content: fmt.Sprintf("New user: %d", s.ID()),
+		Content: fmt.Sprintf("User %d joined the room", s.UID()),
 	}); err != nil {
 		return err
 	}
@@ -158,29 +190,51 @@ func main() {
 		component.WithNameFunc(strings.ToLower),
 	)
 
-	log.SetFlags(log.LstdFlags | log.Llongfile)
-	http.Handle("/web/", http.StripPrefix("/web/", http.FileServer(http.Dir("web"))))
-
 	nano.Listen(":3250",
-		nano.WithIsWebsocket(true),
-		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
+		nano.WithHybridTransport(true),
 		nano.WithWSPath("/nano"),
-		nano.WithDebugMode(),
+		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
 		nano.WithSerializer(json.NewSerializer()),
 		nano.WithComponents(components),
+		nano.WithHealthAddr(":18080"),
+		nano.WithMiddleware(func(next pipeline.HandlerFunc) pipeline.HandlerFunc {
+			return func(s *session.Session, msg *pipeline.Message) error {
+				start := time.Now()
+				err := next(s, msg)
+				log.Printf("route=%s sid=%d duration=%s err=%v", msg.Route, s.ID(), time.Since(start), err)
+				return err
+			}
+		}),
+		nano.WithErrorHandler(func(s *session.Session, _ string, err error) {
+			if s.LastMid() > 0 {
+				_ = s.Response(&ErrorResponse{Error: err.Error()})
+			}
+		}),
 	)
 }
 ```
 
-### Walkthrough
+## Testing Your Server
 
-1. **Define a component**: `Room` embeds `component.Base` and owns a `*nano.Group` to track connected users.
-2. **Register disconnect cleanup**: `AfterInit` hooks `session.Lifetime.OnClosed` so disconnected sessions are removed from the room automatically.
-3. **Implement handlers**: `Join` binds a demo UID, pushes the current member list, notifies existing peers, adds the session to the group, and responds to the caller. `Message` broadcasts incoming chat payloads to all group members.
-4. **Start the server**: Register `Room` in `component.Components` (with lowercase route names `room.join` and `room.message`) and call `nano.Listen` with WebSocket transport and the JSON serializer.
+You can connect to this server from any Pomelo-compatible WebSocket/TCP SDK or directly from Go using Nano's multi-transport test client (`tests/e2e/client`):
+
+```go
+ctx := context.Background()
+c, err := client.DialWS(ctx, "ws://127.0.0.1:3250/nano")
+// or over raw TCP on the exact same port:
+// c, err := client.DialTCP(ctx, "127.0.0.1:3250")
+```
+
+Verify runtime diagnostics at any time via the health server configured with `nano.WithHealthAddr(":18080")`:
+
+```bash
+curl http://127.0.0.1:18080/healthz
+curl http://127.0.0.1:18080/readyz
+curl http://127.0.0.1:18080/stats
+```
 
 ## Next Steps
 
-- Explore the [Communication Protocol](./communication_protocol.md) to understand wire framing or implement a custom client SDK.
-- Read [Route Compression](./route_compression.md) to reduce bandwidth on mobile networks.
-- Review [Design Patterns](./design_patterns.md) for concurrency, pipelines, and multi-node cluster architectures.
+- Read [Design Patterns](./design_patterns.md) to learn single-goroutine scheduling, async I/O, `LocalScheduler`, and `KeyedQueue`.
+- Read [Communication Protocol](./communication_protocol.md) and [Route Compression](./route_compression.md) to understand wire framing.
+- Read [Distributed Clustering](./clustering.md) to scale across Master, Gate, and Backend nodes.

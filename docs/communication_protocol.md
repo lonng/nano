@@ -1,59 +1,72 @@
+---
+title: Communication Protocol
+description: "Complete specification of Nano's two-layer binary wire protocol: packet framing, handshake negotiation, dictVersion, heartbeats, Kick, and message encoding."
+group: protocol
+order: 10
+---
+
 # Communication Protocol
 
-Nano uses a compact, two-layer binary wire protocol compatible with the Pomelo protocol:
+Nano implements a compact, two-layer binary wire protocol compatible with existing Pomelo-family clients:
 
-1. **Packet layer**: Handles framing over a byte stream (TCP or WebSocket), handshake negotiation, heartbeats, and server-initiated disconnects.
-2. **Message layer**: Encodes message types, request/response correlation IDs, route names (optionally compressed via a dictionary), and serialized application payloads (Protocol Buffers or JSON).
-
-Because the two layers are decoupled, either layer can be understood, tested, or replaced independently.
+1. **Packet layer**: Frames discrete packets over stream-oriented transports (TCP, TCP+TLS, WebSocket, WSS, or custom `cluster.Transport`), managing handshake negotiation, heartbeats, and server-initiated disconnects.
+2. **Message layer**: Encodes message types, request/response correlation IDs, optional dictionary-compressed route identifiers, and serialized application payloads (Protocol Buffers or JSON).
 
 ![Nano Protocol Layers](images/data-trans.svg)
 
 ## Packet Layer
 
-The packet layer frames data over connection-oriented transports. Packets fall into two categories: **control packets** (handshake, handshake ACK, heartbeat, kick) and **data packets** (carrying encoded messages from the message layer).
+Packets fall into two categories: **control packets** (`Handshake`, `HandshakeAck`, `Heartbeat`, `Kick`) and **data packets** (`Data`), which carry encoded frames from the message layer.
 
 ### Packet Format
 
-Every packet consists of a fixed 4-byte header followed by a variable-length body:
+Every packet begins with a fixed 4-byte header followed by a variable-length payload body:
 
 ![Packet Format](images/packet-format.svg)
 
-| Field | Size | Description |
+| Field | Size | Encoding & Constraints |
 | --- | --- | --- |
-| `type` | 1 byte | Packet type identifier (`0x01`–`0x05`). |
-| `length` | 3 bytes | Body length in bytes, encoded as an unsigned 24-bit big-endian integer (max 64 KiB by default in Nano's decoder). |
+| `type` | 1 byte | Unsigned packet type (`0x01`–`0x05`). Any value outside this range causes the decoder to return `packet.ErrWrongPacketType` and close the connection. |
+| `length` | 3 bytes | Unsigned 24-bit big-endian payload length in bytes (`0 <= length <= 65536`). Exceeding `codec.MaxPacketSize` (64 KiB) closes the connection with `codec.ErrPacketSizeExceeded`. |
 | `body` | `length` bytes | Binary payload (empty when `length == 0`). |
 
-Packet type values:
+Packet types:
 
-- `0x01` — **Handshake**: Client handshake request and server handshake response.
-- `0x02` — **HandshakeAck**: Client acknowledgment completing the handshake.
-- `0x03` — **Heartbeat**: Keepalive probe (empty body, `length == 0`).
-- `0x04` — **Data**: Application message encoded by the message layer.
-- `0x05` — **Kick**: Server-initiated disconnect notice.
+| Code | Name | Body | Description |
+| --- | --- | --- | --- |
+| `0x01` | **Handshake** | UTF-8 JSON | Client handshake request and server handshake response (accept or reject). |
+| `0x02` | **HandshakeAck** | Empty (`len = 0`) | Client acknowledgment transitioning the session to working state. |
+| `0x03` | **Heartbeat** | Empty (`len = 0`) | Periodic keepalive ping/pong probe. |
+| `0x04` | **Data** | Encoded Message | Application message framed by the message layer. |
+| `0x05` | **Kick** | Optional UTF-8 JSON | Server-initiated disconnect notice before closing the socket. |
 
-### Handshake
+### Handshake Negotiation
 
-Immediately after opening a transport connection, the client and server exchange initialization metadata encoded as uncompressed UTF-8 JSON inside `Handshake` packets.
+Immediately after establishing a transport connection, the client and server exchange JSON metadata inside `Handshake` (`0x01`) packets. If `nano.WithHandshakeTimeout` is configured, the server enforces a read deadline until `HandshakeAck` arrives.
 
-**Client handshake request:**
+![Handshake Flow](images/handshake.svg)
+
+#### Client Handshake Request
 
 ```json
 {
   "sys": {
-    "version": "1.1.1",
-    "type": "js-websocket"
+    "version": "1.2.0",
+    "type": "go-client",
+    "dictVersion": "9a4f3c1e7b2048d1"
   },
-  "user": {}
+  "user": {
+    "token": "eyJhbGciOi..."
+  }
 }
 ```
 
-- `sys.version`: Client SDK version string.
-- `sys.type`: Client platform or SDK identifier (for example, `js-websocket`, `ios`, `android`).
-- `user`: Optional application-specific handshake data, validated on the server when `nano.WithHandshakeValidator` is configured.
+- `sys.version`: Client SDK or application version string.
+- `sys.type`: Client platform or SDK identifier (for example, `js-websocket`, `ios`, `android`, `go-client`).
+- `sys.dictVersion`: Optional 16-character hex digest cached from a prior handshake. When it matches the server's current dictionary version, the server omits `sys.dict` from the response.
+- `user`: Optional application-defined metadata inspected by `nano.WithHandshakeValidator` or `nano.WithHandshakeHandler`.
 
-**Server handshake response:**
+#### Server Handshake Response (Success — `200`)
 
 ```json
 {
@@ -61,68 +74,92 @@ Immediately after opening a transport connection, the client and server exchange
   "sys": {
     "heartbeat": 30,
     "servertime": 1700000000,
-    "dict": {}
+    "dictVersion": "9a4f3c1e7b2048d1",
+    "dict": {
+      "room.join": 1,
+      "room.message": 2,
+      "onMessage": 3
+    }
+  },
+  "user": {
+    "region": "ap-east-1"
   }
 }
 ```
 
-- `code`: Status code (`200` OK, `500` error, `501` incompatible client version).
-- `sys.heartbeat`: Heartbeat interval in seconds.
+- `code`: `200` (`cluster.HandshakeCodeOK`) on success.
+- `sys.heartbeat`: Negotiated heartbeat interval in seconds (float64 derived from `nano.WithHeartbeatInterval`).
 - `sys.servertime`: Current server UTC Unix timestamp in seconds.
-- `sys.dict`: Optional route compression dictionary (`map[string]uint16`), included when configured via `nano.WithDictionary`.
+- `sys.dictVersion`: Present when `nano.WithDictionary` is configured; the first 16 hex characters of the SHA-256 hash of sorted `route=code;` pairs.
+- `sys.dict`: Present when a route dictionary is configured **and** the client did not supply a matching `sys.dictVersion`.
+- `user`: Present when `nano.WithHandshakeHandler` returns a non-nil value.
 
-**Handshake flow:**
+#### Server Handshake Response (Rejection — `500` / `501`)
 
-![Handshake Flow](images/handshake.svg)
+When `WithHandshakeValidator` or `WithHandshakeHandler` returns an error, Nano writes a rejection `Handshake` packet before closing the socket:
 
-1. The client connects and sends a `Handshake` packet.
-2. The server validates the payload and replies with a `Handshake` response packet.
-3. The client sends a `HandshakeAck` packet. Only after the server receives `HandshakeAck` does the session transition to the working state and accept `Data` packets.
+```json
+{
+  "code": 501,
+  "message": "client version too old"
+}
+```
+
+- Returning `*cluster.HandshakeError{Code: cluster.HandshakeCodeOldClient, Message: "..."}` sends code `501` (`HandshakeCodeOldClient`) with the custom message.
+- Returning any other non-nil error sends code `500` (`cluster.HandshakeCodeError`).
+
+#### Handshake Completion
+
+After receiving a `200` response, the client sends an empty `HandshakeAck` (`0x02`) packet. Any `Data` (`0x04`) packet sent prior to `HandshakeAck` is rejected and closes the connection.
 
 ### Heartbeat
 
-A `Heartbeat` packet carries an empty body (`length = 0`).
+A `Heartbeat` (`0x03`) packet has an empty body (`length = 0`).
 
 ![Heartbeat Flow](images/heartbeat.svg)
 
-Both sides exchange heartbeats at the negotiated heartbeat interval (`nano.WithHeartbeatInterval`, default `30s`). If the server receives no packet from a client for more than twice the heartbeat interval (`2 * Heartbeat`), it closes the connection.
-
-### Data Packet
-
-A `Data` packet transports an opaque binary payload produced by the message layer. The packet layer does not inspect or modify the payload.
+- The server sends a `Heartbeat` packet every `Heartbeat` interval (`nano.WithHeartbeatInterval`, default `30s`).
+- Clients reply with `Heartbeat` (any incoming valid packet also refreshes the session's `lastAt` timestamp).
+- If no packet arrives for more than `2 * Heartbeat`, the server closes the connection and triggers `session.Lifetime.OnClosed`.
 
 ### Kick Packet
 
-A `Kick` packet signals that the server is intentionally disconnecting the client before closing the underlying socket.
+Calling `s.Kick(reason)` (or triggering `nano.WithSingleSession` on duplicate UID bind) writes a best-effort `Kick` (`0x05`) packet before closing the connection.
+
+- When `reason` is non-empty, the packet body is UTF-8 JSON:
+
+```json
+{"reason":"duplicate login"}
+```
+
+- When `reason` is empty, the packet body has `length = 0`.
+- In clustered mode, calling `s.Kick(reason)` from a backend node forwards a `CloseSession` RPC with `Kick: true` and `Reason` to the originating gate node, which delivers the `Kick` frame to the client.
 
 ## Message Layer
 
-The message layer encodes an application message inside a `Data` packet. Each message has a variable-length header followed by the serialized payload.
+Every `Data` (`0x04`) packet carries one message encoded as a variable-length header followed by the serialized application payload.
 
 ![Message Header](images/message-header.svg)
 
-The header consists of:
+Header fields:
 
-- **Flag** (1 byte, required): Encodes the message type and route compression bit.
-- **Message ID** (0–10 bytes, optional): Present only for `Request` and `Response` messages; encoded as a little-endian [base-128 varint](https://protobuf.dev/programming-guides/encoding/#varints) (`uint64`).
-- **Route** (optional): Present for `Request`, `Notify`, and `Push` messages; omitted for `Response` messages.
+- **Flag** (1 byte, required): Encodes message type and route compression bit.
+- **Message ID** (0–10 bytes, optional): Present for `Request` and `Response` only; unsigned 64-bit integer encoded as a little-endian base-128 varint (7 payload bits per byte, MSB `1` indicates continuation).
+- **Route** (optional): Present for `Request`, `Notify`, and `Push`; omitted for `Response`.
 
 ### Flag Byte
 
 ![Flag Field](images/message-flag.svg)
 
-Only the lower 4 bits are currently used; the upper 4 bits are reserved:
-
-- **Bits 1–3** (3 bits): Message type (`0`–`3` in use; `4`–`7` reserved).
-- **Bit 0** (1 bit): Route compression flag (`1` = dictionary-compressed 16-bit code, `0` = raw UTF-8 route string).
+- **Bits 7–4** (4 bits): Reserved (`0000`).
+- **Bits 3–1** (3 bits): Message type (`0x00`–`0x03`).
+- **Bit 0** (1 bit): Route compression flag (`1` = 2-byte big-endian dictionary code, `0` = length-prefixed UTF-8 route string).
 
 ### Message Types
 
-Bits 1–3 of the flag byte determine which optional header fields follow:
-
 ![Message Types](images/message-type.svg)
 
-| Type | Bits 1–3 | Header Fields |
+| Type | Bits 3–1 | Wire Header Fields |
 | --- | --- | --- |
 | `Request` (`0x00`) | `000` | `<flag>` `<message id>` `<route>` |
 | `Notify` (`0x01`) | `001` | `<flag>` `<route>` |
@@ -131,13 +168,7 @@ Bits 1–3 of the flag byte determine which optional header fields follow:
 
 ### Route Encoding
 
-Bit 0 of the flag byte determines how the route field is encoded:
-
 ![Route Compression](images/route-compre.svg)
 
-- **Compressed (`bit 0 == 1`)**: A 2-byte big-endian unsigned integer (`uint16`) that maps to the full route string via the handshake dictionary.
-- **Uncompressed (`bit 0 == 0`)**: A 1-byte length prefix (`uint8`, max 255 bytes) followed by the UTF-8 route string bytes.
-
----
-
-*Portions of this specification and diagrams are adapted from the [Pomelo Communication Protocol](https://github.com/NetEase/pomelo/wiki/Communication-Protocol).*
+- **Compressed (`bit 0 == 1`)**: 2-byte big-endian unsigned integer (`uint16`) resolved via the handshake dictionary.
+- **Uncompressed (`bit 0 == 0`)**: 1-byte unsigned length prefix (`uint8`, maximum 255 bytes) followed by the UTF-8 route bytes.

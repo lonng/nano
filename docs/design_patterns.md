@@ -1,82 +1,103 @@
+---
+title: Design Patterns
+description: "Recommended architectural patterns for building lock-free, scalable, production-grade servers with Nano."
+group: start
+order: 20
+---
+
 # Design Patterns
 
-This guide summarizes the core architectural patterns recommended when building production servers with Nano.
+This guide summarizes proven architectural patterns for building clean, high-throughput servers with Nano.
 
 ## 1. Component Lifecycle and Dependency Wiring
 
-Structure domain logic into cohesive components (for example, `Auth`, `Lobby`, `Room`, `Inventory`). Embed `component.Base` and use the lifecycle hooks cleanly:
+Organize domain logic into cohesive components (for example, `Auth`, `Lobby`, `Room`, `Inventory`). Embed `component.Base` and separate lifecycle phases cleanly:
 
-- **`Init()`**: Initialize internal data structures and wire local state.
-- **`AfterInit()`**: Register `session.Lifetime.OnClosed` callbacks, start periodic `scheduler.NewTimer` jobs, and interact with other initialized components.
-- **`BeforeShutdown()`**: Flush pending state, notify online clients, and cancel timers.
-- **`Shutdown()`**: Close external resources such as database pools or caches.
+- **`Init()`**: Allocate internal maps and wire dependencies.
+- **`AfterInit()`**: Register `session.Lifetime.OnClosed` / `OnBound` callbacks, start `scheduler.NewTimer` jobs, and cross-reference other initialized components.
+- **`BeforeShutdown()`**: Cancel timers, flush dirty state, and notify connected players.
+- **`Shutdown()`**: Close external pools (databases, caches, queues).
 
-Nano calls `BeforeShutdown` and `Shutdown` in reverse registration order, mirroring Go's `defer` semantics.
+Nano invokes `BeforeShutdown` and `Shutdown` in reverse registration order, matching Go's `defer` semantics.
 
 ## 2. Single-Goroutine Logic Model and Async I/O
 
-By default, Nano executes every component handler and `scheduler.Timer` callback sequentially on a single main logic goroutine (`scheduler.Sched`).
+By default, Nano executes all component handlers and `scheduler.Timer` callbacks sequentially on a single main logic goroutine (`scheduler.Sched`).
 
-- **Benefit**: In-memory game state (maps, player inventories, match state) can be mutated directly inside handlers and timers without mutexes or lock-ordering bugs.
-- **Rule**: Never perform blocking I/O (SQL queries, Redis calls, external HTTP requests) directly on the scheduler goroutine. Instead, run the I/O in a worker goroutine and post the continuation back to the scheduler using `scheduler.PushTask`:
+- **Benefit**: Domain state (player maps, rooms, match state) can be mutated directly inside handlers and timers without mutexes or deadlock risk.
+- **Rule**: Never perform blocking I/O (SQL, Redis, HTTP) on the scheduler goroutine. Run blocking work in a worker goroutine and post the continuation back to the scheduler with `scheduler.PushTask`:
 
 ```go
-func (c *Account) LoadProfile(s *session.Session, req *LoadProfileReq) error {
+func (a *Account) LoadProfile(s *session.Session, req *LoadProfileReq) error {
+	mid := s.LastMid()
 	go func() {
-		profile, err := c.repo.Fetch(req.UserID)
+		profile, err := a.repo.Fetch(req.UserID)
 		scheduler.PushTask(func() {
 			if err != nil {
-				_ = s.Response(&LoadProfileResp{Err: err.Error()})
+				_ = s.ResponseMID(mid, &LoadProfileResp{Err: err.Error()})
 				return
 			}
-			c.online[req.UserID] = profile
-			_ = s.Response(&LoadProfileResp{Profile: profile})
+			a.online[req.UserID] = profile
+			_ = s.ResponseMID(mid, &LoadProfileResp{Profile: profile})
 		})
 	}()
 	return nil
 }
 ```
 
+> [!TIP]
+> Capture `mid := s.LastMid()` before spawning the goroutine and reply with `s.ResponseMID(mid, ...)` so subsequent requests on the same session cannot overwrite the correlation ID while the async call is in flight.
+
 ## 3. Scaling Hot Components with `LocalScheduler`
 
-When a single logic goroutine becomes a CPU bottleneck (for example, hundreds of independent match rooms running physics or AI loops), bind a component to a per-room scheduler using `component.WithSchedulerName`:
+When one logic goroutine becomes a CPU bottleneck (for example, hundreds of active match rooms running physics or AI ticks), bind a component to a session-scoped scheduler via `component.WithSchedulerName`:
 
-1. Register the component with `component.WithSchedulerName("room_scheduler")`.
-2. Implement `scheduler.LocalScheduler` (for example, a dedicated goroutine reading from a buffered channel of `scheduler.Task`).
-3. Store the room's scheduler instance on the player's session when they join a room: `s.Set("room_scheduler", roomSched)`.
+1. Register the component with `component.WithSchedulerName("room_sched")`.
+2. Implement `scheduler.LocalScheduler` (`Schedule(task scheduler.Task)`), typically a goroutine draining a buffered task channel.
+3. Attach the room's scheduler to each player's session upon joining: `s.Set("room_sched", roomSched)`.
 
-Nano then dispatches all requests for that service directly to the session's `LocalScheduler`, giving you room-level parallelism while keeping state within each room lock-free.
+Nano dispatches requests for that component directly to the session's `LocalScheduler`, unlocking room-level parallelism while keeping state inside each room lock-free.
 
-## 4. Cross-Cutting Concerns with Pipelines
+## 4. Per-Key Serialization with `scheduler.KeyedQueue[K]`
 
-Use `pipeline.Pipeline` (`nano.WithPipeline`) to implement cross-cutting logic without duplicating code across handlers:
+When handling concurrent workloads across goroutines or `LocalScheduler` instances where operations on the **same entity key** (such as a player's wallet, guild bank, or match state) must execute strictly in FIFO order, use `scheduler.KeyedQueue[K comparable]`:
 
-- **Inbound channel** (`p.Inbound()`): Authentication checks, rate limiting, metrics, payload decryption, or request tracing before handler execution. Returning a non-nil error short-circuits the call.
-- **Outbound channel** (`p.Outbound()`): Bandwidth accounting, encryption, compression, or audit logging before packets are encoded onto the wire.
+```go
+q := scheduler.NewKeyedQueue[int64]()
+defer q.Close()
 
-## 5. Broadcast Fan-Out with `nano.Group`
+err := q.Enqueue(s.UID(), func() {
+	// Executes strictly serially for this UID; distinct UIDs run in parallel.
+	// Panics are recovered automatically without wedging the lane.
+})
+```
 
-Prefer `nano.Group` whenever you need to broadcast or multicast the same payload to multiple sessions. `Group.Broadcast` and `Group.Multicast` serialize the payload once and push the resulting bytes to every matching session, avoiding redundant marshaling overhead.
+`KeyedQueue` supports context-aware cancellation (`EnqueueContext`), panic isolation, and automatic reclamation of idle key lanes.
 
-Always remove sessions in a `session.Lifetime.OnClosed` hook so disconnected clients do not accumulate in groups.
+## 5. Cross-Cutting Concerns: Middlewares vs. Pipelines
 
-## 6. Distributed Cluster Topologies and Custom Routing
+Nano offers two complementary interception layers:
 
-In clustered mode, Nano separates responsibilities across three node roles:
+- **Around Middlewares (`nano.WithMiddleware`)**: Wrap local handler execution (`func(next pipeline.HandlerFunc) pipeline.HandlerFunc`). Ideal for latency measurement, structured logging, tracing spans, panic-aware error enrichment, and route-level authorization.
+- **Message Pipelines (`nano.WithPipeline`)**:
+  - `Inbound()`: Runs before handler dispatch; returning an error short-circuits execution.
+  - `Outbound()`: Runs before outbound `Push`/`Response` encoding; ideal for payload compression, encryption, or bandwidth accounting.
+- **Centralized Error Handling (`nano.WithErrorHandler`)**: Receives every non-nil error returned by a handler **and** any recovered handler panic, running on the handler's scheduler goroutine so you can safely send a uniform error reply via `s.Response`.
 
-- **Master** (`nano.WithMaster()`): Maintains the cluster membership directory, broadcasts member join/leave events, and monitors member heartbeats.
-- **Gate** (`nano.WithAdvertiseAddr(...)` + `nano.WithClientAddr(...)`): Terminates client TCP/WebSocket connections, manages handshakes/heartbeats, and forwards requests for remote services over gRPC.
-- **Backend** (`nano.WithAdvertiseAddr(...)` without `ClientAddr`): Runs stateful or stateless game services and communicates back to clients transparently via the originating gate node.
+## 6. Broadcast Fan-Out with `nano.Group`
 
-When deploying multiple gate nodes, assign each gate a distinct Snowflake node ID via `nano.WithNodeId(id)` to guarantee globally unique session IDs.
+Use `nano.Group` whenever broadcasting or multicasting to multiple sessions:
 
-For stateful sharding (such as routing all players in the same room or match to the same backend instance), supply a deterministic selector with `nano.WithCustomerRemoteServiceRoute` and use `s.Router().Delete(service)` whenever a session needs to rebind to a different backend node. Stale sticky bindings are also invalidated automatically when a backend node leaves the cluster.
+- `Group.Broadcast(route, v)` serializes `v` once and delivers it to all members.
+- `Group.Multicast(route, v, filter)` serializes `v` once and delivers only to sessions where `filter(s)` returns `true`.
+- In distributed clusters, `Group` groups backend sessions by originating gate node and sends one `HandleBatchPush` RPC per gate instead of `N` individual push RPCs.
+- Always call `group.Leave(s)` inside `session.Lifetime.OnClosed` to prevent stale references.
 
-To invoke another cluster service and receive a typed response (or error) while preserving session ownership and routing, use `s.Call(ctx, "Service.Method", req, &resp)`. Call `s.Sync()` from a backend node whenever you bind a UID or update session KV state that should be persisted back to the originating gate.
+## 7. Distributed Session Ownership and Cluster Calls
 
-## 7. Production Hardening, Middleware & Observability
+In multi-node clusters:
 
-- **Error handling & around middlewares**: Register `nano.WithErrorHandler` to return consistent error responses when handlers fail or panic, and compose `nano.WithMiddleware` for request latency logging, tracing, or authorization checks.
-- **Per-key serialization**: When running concurrent handlers on `LocalScheduler` or worker goroutines, use `scheduler.KeyedQueue[K]` to serialize operations per UID, session ID, or room ID without global locks.
-- **Session lifecycle & transport protection**: Enable `nano.WithSingleSession("duplicate login")` to automatically kick older sessions with a protocol-level `packet.Kick` frame, and protect public gate endpoints with `nano.WithMaxConnections`, `nano.WithHandshakeTimeout`, `nano.WithIPFilter`, and native TCP TLS (`nano.WithTLSConfig`).
-- **Observability & external discovery**: Attach `nano.WithMetrics(&cluster.MetricsHooks{...})` to export telemetry to Prometheus or OpenTelemetry, enable `nano.WithHealthAddr(":8080")` for Kubernetes `/healthz`, `/readyz`, and `/stats` endpoints, and supply `nano.WithDiscovery(...)` or `nano.WithTransport(...)` when integrating external registries (etcd/Consul/Kubernetes) or custom stream transports (KCP/QUIC).
+- Call `s.Sync()` on a backend node after calling `s.Bind(uid)` or updating session KV keys that must persist back to the originating gate node.
+- Use `s.Call(ctx, "Service.Method", req, &resp)` for synchronous session-scoped RPCs with typed responses and remote error propagation.
+- Use `s.RPC("Service.Method", payload)` for fire-and-forget session-scoped notifications (routing and transport errors are returned to the caller).
+- See [Distributed Clustering](./clustering.md) for sharding, failover, and pluggable service discovery.
