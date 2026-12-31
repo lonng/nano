@@ -3,7 +3,10 @@
 [![CI][ci-badge]][ci-url]
 [![Go Reference][pkg-badge]][pkg-url]
 [![Go Report Card][report-badge]][report-url]
+[![Website][site-badge]][site-url]
 [![License: MIT][license-badge]][license-url]
+
+**English** | [简体中文](./docs/zh-CN/README.md) | [繁體中文](./docs/zh-TW/README.md) | [日本語](./docs/ja/README.md) | [한국어](./docs/ko/README.md) | [Español](./docs/es/README.md)
 
 [ci-badge]: https://github.com/lonng/nano/actions/workflows/go.yml/badge.svg?branch=main
 [ci-url]: https://github.com/lonng/nano/actions/workflows/go.yml
@@ -11,10 +14,14 @@
 [pkg-url]: https://pkg.go.dev/github.com/lonng/nano
 [report-badge]: https://goreportcard.com/badge/github.com/lonng/nano
 [report-url]: https://goreportcard.com/report/github.com/lonng/nano
+[site-badge]: https://img.shields.io/badge/docs-nano.lonng.org-0d9488.svg
+[site-url]: https://nano.lonng.org
 [license-badge]: https://img.shields.io/badge/license-MIT-blue.svg
 [license-url]: LICENSE
 
-Nano is a lightweight, high-performance game server networking framework for Go. It provides a clean component architecture, Pomelo-compatible wire protocol, single-goroutine logic scheduling, and built-in gRPC clustering so you can focus on gameplay and application logic instead of boilerplate networking code.
+Nano is a lightweight, high-performance game server networking framework for Go. It provides a clean component architecture, compact binary wire protocol, single-goroutine logic scheduling, and built-in gRPC clustering so you can focus on gameplay and application logic instead of boilerplate networking code.
+
+Full documentation is available online at **[nano.lonng.org](https://nano.lonng.org)** and in [`docs/`](./docs/get_started.md) across six languages.
 
 Nano is well suited for real-time multiplayer games, social games, mobile game backends, and interactive WebSocket services of any scale.
 
@@ -168,11 +175,19 @@ See the [distributed chat cluster example](./examples/cluster) and the [custom r
 
 ## Documentation
 
-- [Getting Started](./docs/get_started.md)
-- [Communication Protocol](./docs/communication_protocol.md)
-- [Route Compression](./docs/route_compression.md)
-- [Design Patterns](./docs/design_patterns.md)
-- [API Reference (pkg.go.dev)](https://pkg.go.dev/github.com/lonng/nano)
+Browse the interactive documentation site at **[nano.lonng.org](https://nano.lonng.org)**, or read directly in the repository:
+
+| Guide | Topic |
+| --- | --- |
+| [Getting Started](./docs/get_started.md) | Core concepts, components, handlers, sessions, groups & chat server walkthrough |
+| [Design Patterns](./docs/design_patterns.md) | Single-goroutine scheduling, async I/O, `LocalScheduler`, `KeyedQueue`, middlewares & pipelines |
+| [Communication Protocol](./docs/communication_protocol.md) | Packet framing, handshake negotiation (`user`, `500`/`501`, `dictVersion`), heartbeats & `Kick` |
+| [Route Compression](./docs/route_compression.md) | 2-byte dictionary route codes & SHA-256 `dictVersion` reconnect caching |
+| [Distributed Clustering](./docs/clustering.md) | Master/Gate/Backend topology, `Session.Sync`, `Session.Call`, custom sharding, batch push & `Discovery` |
+| [Transports & Security](./docs/transports_and_security.md) | TCP, native TCP TLS 1.2+, WS/WSS, Hybrid TCP+WS, custom `Transport`, governance & `SingleSession` |
+| [Observability & Operations](./docs/observability_and_operations.md) | `MetricsHooks`, `/healthz`/`/readyz`/`/stats`, Kubernetes deployment, graceful shutdown & E2E testing |
+| [Configuration Reference](./docs/configuration_reference.md) | Complete reference for every `nano.Option`, `component.Option`, `session`, and `scheduler` API |
+| [API Reference (pkg.go.dev)](https://pkg.go.dev/github.com/lonng/nano) | Generated Go package documentation |
 
 ## Client SDKs & Examples
 
