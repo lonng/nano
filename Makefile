@@ -1,16 +1,28 @@
-### Makefile for nano
-GO        := GO111MODULE=on go
-GOBUILD   := GO111MODULE=on CGO_ENABLED=0 $(GO) build
+# Makefile for Nano
 
-ARCH      := "`uname -s`"
-LINUX     := "Linux"
-MAC       := "Darwin"
+GO ?= go
 
+.PHONY: all build test vet fmt lint bench proto
 
-.PHONY: test proto
+all: vet build test
+
+build:
+	$(GO) build -v ./...
 
 test:
-	go test -v ./...
+	$(GO) test -v -race -count=1 ./...
+
+vet:
+	$(GO) vet ./...
+
+fmt:
+	gofmt -s -w .
+
+lint:
+	golangci-lint run ./...
+
+bench:
+	$(GO) test -v -tags benchmark ./benchmark/io
 
 proto:
-	@cd ./cluster/clusterpb/proto/ && protoc --go_out=plugins=grpc:../ *.proto
+	@cd ./cluster/clusterpb/proto && protoc --go_out=.. --go_opt=paths=source_relative --go-grpc_out=.. --go-grpc_opt=paths=source_relative *.proto
