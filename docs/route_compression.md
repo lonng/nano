@@ -1,29 +1,56 @@
+---
+title: Route Compression
+description: "Reduce wire overhead using 2-byte route dictionary codes and SHA-256 dictVersion reconnect caching."
+group: protocol
+order: 20
+---
+
 # Route Compression
 
 ## Motivation
 
-Every routable Nano message (`Request`, `Notify`, and `Push`) carries a route string such as `Room.Join` or `onPlayerMoved`. When payloads are small—common in real-time action games and mobile networks—repeating full UTF-8 route names in every packet wastes significant bandwidth and lowers the effective payload ratio.
+Every routable Nano message (`Request`, `Notify`, and `Push`) includes a route name such as `room.broadcast` or `onPlayerState`. In real-time multiplayer and mobile games where payloads are small and frequent, repeating full UTF-8 route strings on every packet wastes significant bandwidth.
 
-Shortening route names directly in application code hurts readability and maintainability. Dictionary-based route compression gives you descriptive route names in code while sending only 2 bytes on the wire.
+Route compression lets you keep descriptive route names in Go code while transmitting only **2 bytes** per compressed route on the wire.
+
+![Route Compression](images/route-compre.svg)
 
 ## How It Works
 
-1. You define a static mapping from route names to 16-bit unsigned integer codes (`map[string]uint16`) on the server during startup.
-2. When a client connects, Nano automatically includes the dictionary under `sys.dict` in the JSON handshake response.
-3. For any route present in the dictionary, both client and server set the route compression flag (bit 0 of the message flag byte) to `1` and transmit the 2-byte big-endian code instead of the length-prefixed route string.
-4. Routes not listed in the dictionary continue to work transparently in uncompressed form.
+1. At server startup, you register a static `map[string]uint16` mapping route names to numeric codes using `nano.WithDictionary`.
+2. Nano deterministically computes a 16-character SHA-256 hex digest (`dictVersion`) from the sorted `route=code;` pairs.
+3. On a client's first handshake, the server returns both `sys.dictVersion` and `sys.dict` inside the `200` handshake response.
+4. For any route in the dictionary, both client and server set bit 0 of the message flag byte to `1` and encode the 2-byte big-endian `uint16` code instead of the length-prefixed UTF-8 string.
+5. Routes not present in the dictionary continue to work transparently in uncompressed form (`bit 0 == 0`).
 
-## Configuring Route Compression
+## Reconnect Caching with `dictVersion`
 
-Pass your route dictionary to `nano.Listen` with `nano.WithDictionary`:
+Mobile and unstable wireless clients reconnect frequently. To avoid re-sending a large route dictionary on every reconnect:
+
+1. The client persists `(dictVersion, dict)` locally after its first handshake.
+2. On subsequent handshakes, the client sends `sys.dictVersion` in its handshake request:
+
+```json
+{
+  "sys": {
+    "version": "1.2.0",
+    "dictVersion": "9a4f3c1e7b2048d1"
+  }
+}
+```
+
+3. When the client's `sys.dictVersion` matches the server's current digest, Nano still returns `sys.dictVersion` for confirmation and **omits `sys.dict`** from the response payload.
+4. Whenever the server deploys an updated dictionary, its `dictVersion` changes automatically and clients receive the fresh `sys.dict` on their next handshake.
+
+## Server Configuration
 
 ```go
 dict := map[string]uint16{
-	"room.join":      1,
-	"room.message":   2,
-	"onMembers":      3,
-	"onNewUser":      4,
-	"onMessage":      5,
+	"gate.Login":     1,
+	"room.Join":      2,
+	"room.Broadcast": 3,
+	"onMembers":      4,
+	"onRoomMsg":      5,
 }
 
 nano.Listen(":3250",
@@ -32,12 +59,8 @@ nano.Listen(":3250",
 )
 ```
 
-## Notes and Best Practices
+## Best Practices
 
-- **Initialize at startup only**: `nano.WithDictionary` populates Nano's package-level route table once before traffic is served. Do not mutate the dictionary concurrently at runtime.
-- **Keep route codes unique**: Every route string should map to a unique `uint16` code. Duplicate routes or codes log a warning and overwrite previous entries.
-- **Pair with Protocol Buffers**: For maximum wire efficiency on mobile or high-frequency games, combine route compression with Nano's default Protocol Buffers serializer (`serialize/protobuf`).
-
----
-
-*Portions of this design are inspired by [Pomelo Route Compression](https://github.com/NetEase/pomelo/wiki/Route-compression).*
+- **Configure once at startup**: `nano.WithDictionary` populates Nano's package-level route table before traffic is served. Never mutate the map after calling `nano.Listen`.
+- **Keep codes unique and stable**: Every route string should map to a unique `uint16` code (`1..65535`). Append new routes with unused IDs rather than renumbering existing ones during rolling upgrades.
+- **Combine with Protocol Buffers and write coalescing**: Pair `WithDictionary` with Nano's default Protocol Buffers serializer and `nano.WithWriteFlushInterval` for maximum throughput on high-frequency state sync.
