@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 240" width="880" height="240" role="img" aria-label="Message Layer Binary Layout">
+  <title>Message Layer Binary Layout</title>
+  <desc>Flag, optional varint Message ID, optional Route, and serialized Payload</desc>
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#F1F5F9"/>
+    </linearGradient>
+    <marker id="arrTeal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0D9488"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0284C7"/>
+    </marker>
+    <marker id="arrIndigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#4F46E5"/>
+    </marker>
+    <marker id="arrRose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#E11D48"/>
+    </marker>
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#D97706"/>
+    </marker>
+    <style>
+      .sans { font-family: 'Figtree', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+      .mono { font-family: 'Geist Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .h1 { font-size: 16px; font-weight: 700; fill: #0F172A; }
+      .h2 { font-size: 13px; font-weight: 700; fill: #0F172A; }
+      .sub { font-size: 11.5px; font-weight: 400; fill: #475569; }
+      .muted { font-size: 10.5px; font-weight: 500; fill: #64748B; }
+      .kicker { font-size: 10px; font-weight: 700; letter-spacing: 0.7px; text-transform: uppercase; }
+      .code { font-size: 11px; font-weight: 600; }
+    </style>
+  </defs>
+  <rect x="0.5" y="0.5" width="879" height="239" rx="14" fill="url(#bg)" stroke="#CBD5E1" stroke-width="1"/>
+
+  <text x="28" y="34" class="sans h1">Message Layer Binary Layout</text>
+  <text x="28" y="53" class="sans sub">Carried inside a Data packet (0x04): 1-byte flag, optional varint message ID, optional route, and serialized payload</text>
+
+  <rect x="28" y="86" width="128" height="78" rx="10" fill="#CCFBF1" stroke="#0D9488" stroke-width="1.5"/>
+  <text x="92" y="118" text-anchor="middle" class="mono h2" fill="#0F766E">flag</text>
+  <text x="92" y="138" text-anchor="middle" class="mono muted">1 byte</text>
+  <text x="92" y="154" text-anchor="middle" class="sans muted">Required</text>
+
+  <rect x="166" y="86" width="186" height="78" rx="10" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.5"/>
+  <text x="259" y="118" text-anchor="middle" class="mono h2" fill="#0369A1">message id</text>
+  <text x="259" y="138" text-anchor="middle" class="mono muted">0 .. 10 bytes (varint)</text>
+  <text x="259" y="154" text-anchor="middle" class="sans muted">Request &amp; Response</text>
+
+  <rect x="362" y="86" width="218" height="78" rx="10" fill="#E0E7FF" stroke="#4F46E5" stroke-width="1.5"/>
+  <text x="471" y="118" text-anchor="middle" class="mono h2" fill="#3730A3">route</text>
+  <text x="471" y="138" text-anchor="middle" class="mono muted">2B code or 1B len + UTF-8</text>
+  <text x="471" y="154" text-anchor="middle" class="sans muted">Request, Notify &amp; Push</text>
+
+  <rect x="590" y="86" width="262" height="78" rx="10" fill="#FFFFFF" stroke="#D97706" stroke-width="1.5"/>
+  <text x="721" y="118" text-anchor="middle" class="mono h2" fill="#B45309">payload</text>
+  <text x="721" y="138" text-anchor="middle" class="mono muted">0 .. N bytes</text>
+  <text x="721" y="154" text-anchor="middle" class="sans muted">Protobuf / JSON / Raw []byte</text>
+
+  <text x="28" y="196" class="sans muted">• Message ID uses little-endian base-128 varint (7 payload bits + MSB continuation flag per byte).</text>
+  <text x="28" y="216" class="sans muted">• Maximum uncompressed route length is 255 bytes (uint8 length prefix).</text>
+
+</svg>

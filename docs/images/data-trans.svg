@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 940 276" width="940" height="276" role="img" aria-label="Nano Two-Layer Wire Protocol">
+  <title>Nano Two-Layer Wire Protocol</title>
+  <desc>Transport, Packet layer, Message layer, and Serializer flow</desc>
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#F1F5F9"/>
+    </linearGradient>
+    <marker id="arrTeal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0D9488"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0284C7"/>
+    </marker>
+    <marker id="arrIndigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#4F46E5"/>
+    </marker>
+    <marker id="arrRose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#E11D48"/>
+    </marker>
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#D97706"/>
+    </marker>
+    <style>
+      .sans { font-family: 'Figtree', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+      .mono { font-family: 'Geist Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .h1 { font-size: 16px; font-weight: 700; fill: #0F172A; }
+      .h2 { font-size: 13px; font-weight: 700; fill: #0F172A; }
+      .sub { font-size: 11.5px; font-weight: 400; fill: #475569; }
+      .muted { font-size: 10.5px; font-weight: 500; fill: #64748B; }
+      .kicker { font-size: 10px; font-weight: 700; letter-spacing: 0.7px; text-transform: uppercase; }
+      .code { font-size: 11px; font-weight: 600; }
+    </style>
+  </defs>
+  <rect x="0.5" y="0.5" width="939" height="275" rx="14" fill="url(#bg)" stroke="#CBD5E1" stroke-width="1"/>
+
+  <text x="28" y="34" class="sans h1">Nano Two-Layer Wire Protocol</text>
+  <text x="28" y="53" class="sans sub">Decoupled packet framing and message encoding across TCP, TLS, WebSocket, and custom transports</text>
+
+  <!-- Step 1: Transport -->
+  <rect x="28" y="78" width="186" height="170" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
+  <rect x="42" y="92" width="90" height="20" rx="6" fill="#E0F2FE"/>
+  <text x="87" y="106" text-anchor="middle" class="sans kicker" fill="#0369A1">Transport</text>
+  <text x="42" y="132" class="sans h2">Byte Stream</text>
+  <text x="42" y="152" class="mono code" fill="#475569">TCP / TCP+TLS</text>
+  <text x="42" y="170" class="mono code" fill="#475569">WS / WSS / Hybrid</text>
+  <text x="42" y="188" class="mono code" fill="#475569">cluster.Transport</text>
+  <text x="42" y="226" class="sans muted">Connection &amp; TLS framing</text>
+
+  <line x1="214" y1="163" x2="248" y2="163" stroke="#0284C7" stroke-width="2" marker-end="url(#arrBlue)" marker-start="url(#arrBlue)"/>
+
+  <!-- Step 2: Packet Layer -->
+  <rect x="252" y="78" width="214" height="170" rx="12" fill="#FFFFFF" stroke="#0D9488" stroke-width="1.4"/>
+  <rect x="266" y="92" width="106" height="20" rx="6" fill="#CCFBF1"/>
+  <text x="319" y="106" text-anchor="middle" class="sans kicker" fill="#0F766E">Layer 1 · Packet</text>
+  <text x="266" y="132" class="sans h2">4-Byte Header Codec</text>
+  <rect x="266" y="146" width="186" height="32" rx="8" fill="#F1F5F9" stroke="#E2E8F0"/>
+  <text x="359" y="166" text-anchor="middle" class="mono code" fill="#0F766E">type (1B) | len (3B) | body</text>
+  <text x="266" y="200" class="sans muted">Control: Handshake · Ack · HB · Kick</text>
+  <text x="266" y="218" class="sans muted">Data (0x04): carries encoded Message</text>
+
+  <line x1="466" y1="163" x2="500" y2="163" stroke="#0D9488" stroke-width="2" marker-end="url(#arrTeal)" marker-start="url(#arrTeal)"/>
+
+  <!-- Step 3: Message Layer -->
+  <rect x="504" y="78" width="214" height="170" rx="12" fill="#FFFFFF" stroke="#4F46E5" stroke-width="1.4"/>
+  <rect x="518" y="92" width="118" height="20" rx="6" fill="#E0E7FF"/>
+  <text x="577" y="106" text-anchor="middle" class="sans kicker" fill="#3730A3">Layer 2 · Message</text>
+  <text x="518" y="132" class="sans h2">Routing &amp; Correlation</text>
+  <rect x="518" y="146" width="186" height="32" rx="8" fill="#F1F5F9" stroke="#E2E8F0"/>
+  <text x="611" y="166" text-anchor="middle" class="mono code" fill="#3730A3">flag | mid? | route? | data</text>
+  <text x="518" y="200" class="sans muted">Request · Response · Notify · Push</text>
+  <text x="518" y="218" class="sans muted">Optional 2B dictionary route code</text>
+
+  <line x1="718" y1="163" x2="752" y2="163" stroke="#4F46E5" stroke-width="2" marker-end="url(#arrIndigo)" marker-start="url(#arrIndigo)"/>
+
+  <!-- Step 4: Serializer & Handler -->
+  <rect x="756" y="78" width="156" height="170" rx="12" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1.2"/>
+  <rect x="770" y="92" width="96" height="20" rx="6" fill="#FEF3C7"/>
+  <text x="818" y="106" text-anchor="middle" class="sans kicker" fill="#B45309">Application</text>
+  <text x="770" y="132" class="sans h2">Serializer</text>
+  <text x="770" y="154" class="mono code" fill="#475569">Protobuf (default)</text>
+  <text x="770" y="172" class="mono code" fill="#475569">JSON / Custom</text>
+  <text x="770" y="206" class="sans muted">Pipeline &amp; Middleware</text>
+  <text x="770" y="224" class="sans muted">Component Handler</text>
+
+</svg>

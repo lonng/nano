@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 344" width="880" height="344" role="img" aria-label="Heartbeat and Idle Timeout Lifecycle">
+  <title>Heartbeat and Idle Timeout Lifecycle</title>
+  <desc>Server heartbeat interval and 2x heartbeat timeout eviction</desc>
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#F1F5F9"/>
+    </linearGradient>
+    <marker id="arrTeal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0D9488"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0284C7"/>
+    </marker>
+    <marker id="arrIndigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#4F46E5"/>
+    </marker>
+    <marker id="arrRose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#E11D48"/>
+    </marker>
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#D97706"/>
+    </marker>
+    <style>
+      .sans { font-family: 'Figtree', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+      .mono { font-family: 'Geist Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .h1 { font-size: 16px; font-weight: 700; fill: #0F172A; }
+      .h2 { font-size: 13px; font-weight: 700; fill: #0F172A; }
+      .sub { font-size: 11.5px; font-weight: 400; fill: #475569; }
+      .muted { font-size: 10.5px; font-weight: 500; fill: #64748B; }
+      .kicker { font-size: 10px; font-weight: 700; letter-spacing: 0.7px; text-transform: uppercase; }
+      .code { font-size: 11px; font-weight: 600; }
+    </style>
+  </defs>
+  <rect x="0.5" y="0.5" width="879" height="343" rx="14" fill="url(#bg)" stroke="#CBD5E1" stroke-width="1"/>
+
+  <text x="28" y="34" class="sans h1">Heartbeat &amp; Idle Timeout Lifecycle</text>
+  <text x="28" y="53" class="sans sub">Server pings every Heartbeat interval (0x03, len=0); silent clients exceeding 2 × Heartbeat are closed</text>
+
+  <!-- Actors -->
+  <rect x="76" y="76" width="144" height="38" rx="10" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.4"/>
+  <text x="148" y="100" text-anchor="middle" class="sans h2" fill="#0369A1">Client</text>
+  <line x1="148" y1="114" x2="148" y2="328" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="5 4"/>
+
+  <rect x="660" y="76" width="144" height="38" rx="10" fill="#CCFBF1" stroke="#0D9488" stroke-width="1.4"/>
+  <text x="732" y="100" text-anchor="middle" class="sans h2" fill="#0F766E">Nano Server</text>
+  <line x1="732" y1="114" x2="732" y2="328" stroke="#94A3B8" stroke-width="1.5" stroke-dasharray="5 4"/>
+
+  <!-- Ping -->
+  <line x1="726" y1="152" x2="158" y2="152" stroke="#0D9488" stroke-width="2" marker-end="url(#arrTeal)"/>
+  <rect x="278" y="130" width="324" height="20" rx="5" fill="#F8FAFC"/>
+  <text x="440" y="144" text-anchor="middle" class="mono code" fill="#0F766E">Heartbeat Ping (0x03, len=0) every T</text>
+
+  <!-- Pong -->
+  <line x1="154" y1="196" x2="722" y2="196" stroke="#0284C7" stroke-width="2" marker-end="url(#arrBlue)"/>
+  <rect x="266" y="174" width="348" height="20" rx="5" fill="#F8FAFC"/>
+  <text x="440" y="188" text-anchor="middle" class="mono code" fill="#0369A1">Heartbeat Pong (0x03, len=0) → updates lastAt</text>
+
+  <!-- Timeout -->
+  <rect x="220" y="232" width="440" height="34" rx="8" fill="#FEF3C7" stroke="#D97706" stroke-width="1.2"/>
+  <text x="440" y="254" text-anchor="middle" class="sans h2" fill="#B45309">No packet received for &gt; 2 × Heartbeat (e.g. 60s when T = 30s)</text>
+
+  <rect x="598" y="280" width="252" height="34" rx="8" fill="#FFE4E6" stroke="#E11D48" stroke-width="1.2"/>
+  <text x="724" y="302" text-anchor="middle" class="sans h2" fill="#BE123C">Close connection &amp; SessionClosed</text>
+
+</svg>
