@@ -62,6 +62,7 @@ type Options struct {
 	Components              *component.Components
 	Label                   string
 	IsWebsocket             bool
+	IsHybrid                bool
 	TSLCertificate          string
 	TSLKey                  string
 	UnregisterCallback      func(Member)
@@ -127,13 +128,16 @@ func (n *Node) Startup() error {
 
 	if n.ClientAddr != "" {
 		go func() {
-			if n.IsWebsocket {
+			switch {
+			case n.IsHybrid:
+				n.listenAndServeHybrid()
+			case n.IsWebsocket:
 				if len(n.TSLCertificate) != 0 {
 					n.listenAndServeWSTLS()
 				} else {
 					n.listenAndServeWS()
 				}
-			} else {
+			default:
 				n.listenAndServe()
 			}
 		}()
