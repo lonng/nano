@@ -42,6 +42,7 @@ import (
 	"github.com/lonng/nano/internal/packet"
 	"github.com/lonng/nano/pipeline"
 	"github.com/lonng/nano/scheduler"
+	"github.com/lonng/nano/service"
 	"github.com/lonng/nano/session"
 )
 
@@ -192,6 +193,27 @@ func (h *LocalHandler) RemoteService() []string {
 }
 
 func (h *LocalHandler) handle(conn net.Conn) {
+	if filter := env.IPFilter; filter != nil && !filter(conn.RemoteAddr()) {
+		if env.Debug {
+			log.Println(fmt.Sprintf("Rejected connection by IP filter: %s", conn.RemoteAddr()))
+		}
+		_ = conn.Close()
+		return
+	}
+
+	service.Connections.Increment()
+	defer service.Connections.Decrement()
+
+	if maxConns := env.MaxConnections; maxConns > 0 && service.Connections.Count() > maxConns {
+		log.Println(fmt.Sprintf("Max connections limit (%d) reached; rejecting %s", maxConns, conn.RemoteAddr()))
+		_ = conn.Close()
+		return
+	}
+
+	if env.HandshakeTimeout > 0 {
+		_ = conn.SetReadDeadline(time.Now().Add(env.HandshakeTimeout))
+	}
+
 	a := newAgent(conn, h.pipeline, h.remoteProcess)
 	h.currentNode.storeSession(a.session)
 
@@ -287,6 +309,9 @@ func (h *LocalHandler) processPacket(a *agent, p *packet.Packet) error {
 
 	case packet.HandshakeAck:
 		a.setStatus(statusWorking)
+		if env.HandshakeTimeout > 0 {
+			_ = a.conn.SetReadDeadline(time.Time{})
+		}
 		if env.Debug {
 			log.Println(fmt.Sprintf("Received handshake ACK, ID=%d, Remote=%s", a.session.ID(), a.conn.RemoteAddr()))
 		}

@@ -22,6 +22,7 @@ package cluster
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -248,8 +249,23 @@ func (n *Node) Shutdown() {
 	}
 }
 
+func (n *Node) listenTCP() (net.Listener, error) {
+	if len(n.TSLCertificate) != 0 && len(n.TSLKey) != 0 {
+		cert, err := tls.LoadX509KeyPair(n.TSLCertificate, n.TSLKey)
+		if err != nil {
+			return nil, err
+		}
+		cfg := &tls.Config{
+			Certificates: []tls.Certificate{cert},
+			MinVersion:   tls.VersionTLS12,
+		}
+		return tls.Listen("tcp", n.ClientAddr, cfg)
+	}
+	return net.Listen("tcp", n.ClientAddr)
+}
+
 func (n *Node) listenAndServe() {
-	listener, err := net.Listen("tcp", n.ClientAddr)
+	listener, err := n.listenTCP()
 	if err != nil {
 		log.Fatal(err.Error())
 	}
