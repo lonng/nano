@@ -4,6 +4,34 @@ All notable changes to Nano are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.8.0] - 2027-01-01
+
+### Added
+
+- **Multi-Transport E2E Client & Configurable Cluster Harness**:
+  - Add reusable Go wire-protocol test client under `tests/e2e/client` supporting TCP, TCP+TLS, WebSocket (WS/WSS), custom handshake payloads, `500`/`501` handshake rejections, cached `dictVersion` route dictionaries (`WithDict`), heartbeats, `Request`/`Notify`/`WaitPush`/`WaitKick`, and raw framing (`SendRaw`) (#155, #158).
+  - Add configurable `tests/e2e/app` test server binary supporting `standalone`, `master`, `gate`, `room`, and `chat` roles, multi-stage `tests/e2e/docker/Dockerfile`, and 5 topology Docker Compose specs (`standalone-tcp-tls`, `standalone-hybrid`, `cluster-minimal`, `cluster-sharded`, `cluster-chaos`) (#157, #158).
+- **Containerized End-to-End, Chaos & Concurrency Test Suites (`//go:build e2e`)**:
+  - Add standalone E2E suites (`tests/e2e/standalone_test.go`) covering raw TCP, native TCP+TLS 1.2+, `WithIPFilter`, `WithMaxConnections`, `WithHandshakeTimeout`, `WithSingleSession`, `Session.Kick`, `WithErrorHandler`, panic recovery, malformed/oversized frames, heartbeat eviction, single-port Hybrid TCP+WS, `501` version rejection, `dictVersion` caching, around middlewares, and TCP write coalescing (#158).
+  - Add multi-node cluster and example smoke suites (`tests/e2e/cluster_test.go`, `tests/e2e/examples_cluster_test.go`) covering unique multi-gate Snowflake IDs, authentic `SessionID`/`UID`/`RemoteAddr` mirroring, `Session.Sync()`, synchronous `Session.Call`, `Session.RPC` error surfacing, backend-to-gate `Kick`, deterministic `WithCustomerRemoteServiceRoute` sharding, cross-gate `Group.Broadcast` (`HandleBatchPush`), `scheduler.KeyedQueue` serialization, and `examples/cluster` end-to-end verification (#159).
+  - Add container-level chaos & fault-recovery suite (`tests/e2e/chaos_test.go`) covering backend `docker kill` failover and sticky router invalidation, backend restart & rejoin, master restart heartbeat self-healing without dropping active clients, and gate `SIGTERM` graceful drain (#160).
+  - Add multi-gate concurrency stress, churn & zero-leak verification suite (`tests/e2e/stress_test.go`) asserting zero crashes and zero leaked connections/sessions/queue depth across all nodes via `/stats` (#161).
+- **Modernized Examples & Developer Tooling**:
+  - Modernize `examples/cluster` and `examples/customerroute` with container-friendly CLI flags and environment variables, `v0.7.0` runtime features (`WithMiddleware`, `WithErrorHandler`, `WithHealthAddr`, `WithHybridTransport`, `Session.Sync()`), `examples/cluster/Dockerfile`, and `examples/cluster/docker-compose.yml` (#156).
+  - Add `tests/e2e/README.md` and `Makefile` targets (`make e2e-*`, `make e2e`, `make e2e-build`) (#162).
+
+### Changed
+
+- Split GitHub Actions CI into 4 parallel workflows running 10 concurrent jobs: `.github/workflows/go.yml` (`Lint`, `Unit Tests (-race)`, `Build & Verify Examples/Tags`), `.github/workflows/e2e-standalone.yml`, `.github/workflows/e2e-cluster.yml`, and `.github/workflows/e2e-resilience.yml` (with nightly schedule and automatic container log artifact upload on failure) (#158, #159, #160, #161, #162).
+
+### Fixed
+
+- Avoid calling `log.Fatalf` when `grpc.Server.Serve` returns `grpc.ErrServerStopped` during rapid node shutdown (#155).
+- Register `clusterpb.MasterServer` and initialize master cluster state before launching `grpc.Server.Serve` to eliminate startup `RegisterService after Serve` races (#158).
+- Cascade `SessionClosed` from backend nodes to downstream routed peers in `s.Router()` to prevent multi-hop session leaks on client disconnect (#159).
+- Gracefully drain active client sessions and deliver `SessionClosed` to visited backends during `Node.Shutdown()` before closing the outbound RPC pool (#160).
+- Record newly registering cluster members atomically before releasing the master lock to eliminate concurrent startup registration races, deduplicate `addRemoteService` entries by `ServiceAddr`, and continue notifying surviving peers when an unreachable peer fails during `Register`/`Unregister` (#160).
+
 ## [v0.7.0] - 2026-12-31
 
 ### Added
@@ -71,6 +99,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Expose custom remote service routing (`nano.WithCustomerRemoteServiceRoute`) and Snowflake session IDs.
 - Maintain heartbeats between cluster members (#91).
 
+[v0.8.0]: https://github.com/lonng/nano/compare/v0.7.0...v0.8.0
 [v0.7.0]: https://github.com/lonng/nano/compare/v0.6.0...v0.7.0
 [v0.6.0]: https://github.com/lonng/nano/compare/v0.5.1...v0.6.0
 [v0.5.1]: https://github.com/lonng/nano/releases/tag/v0.5.1
