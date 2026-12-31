@@ -65,6 +65,29 @@ func (a *acceptor) Push(route string, v any) error {
 	return err
 }
 
+// BatchKey implements session.BatchPusher by identifying the originating gate
+// address shared by sessions routed through the same gate node.
+func (a *acceptor) BatchKey() string {
+	return a.gateAddr
+}
+
+// BatchPush implements session.BatchPusher by delivering a single gRPC batch
+// push to the originating gate node for all specified sessionIDs.
+func (a *acceptor) BatchPush(sessionIDs []int64, route string, data []byte) error {
+	if len(sessionIDs) == 0 {
+		return nil
+	}
+	request := &clusterpb.BatchPushMessage{
+		SessionIds: sessionIDs,
+		Route:      route,
+		Data:       data,
+	}
+	ctx, cancel := rpcContext()
+	defer cancel()
+	_, err := a.gateClient.HandleBatchPush(ctx, request)
+	return err
+}
+
 // RPC implements session.NetworkEntity.
 func (a *acceptor) RPC(route string, v any) error {
 	data, err := message.Serialize(v)

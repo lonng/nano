@@ -59,6 +59,14 @@ type Syncer interface {
 	Sync(uid int64, data map[string]any) error
 }
 
+// BatchPusher is an optional interface implemented by NetworkEntity types that
+// can coalesce pushes targeting multiple sessions on the same remote gate into
+// a single batch RPC.
+type BatchPusher interface {
+	BatchKey() string
+	BatchPush(sessionIDs []int64, route string, data []byte) error
+}
+
 // ErrIllegalUID is returned by Session.Bind when uid is less than 1.
 var ErrIllegalUID = errors.New("session: illegal uid")
 
