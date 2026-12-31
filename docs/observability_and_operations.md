@@ -1,0 +1,134 @@
+---
+title: Observability & Operations
+description: "Monitor Nano in production with Metrics hooks, /healthz /readyz /stats probes, Kubernetes manifests, graceful shutdown, and containerized E2E testing."
+group: production
+order: 30
+---
+
+# Observability & Operations
+
+Nano provides zero-dependency telemetry hooks, Kubernetes-ready health endpoints, graceful session draining, and a multi-topology containerized E2E test suite so you can operate game clusters with confidence.
+
+## Health, Readiness & Runtime Stats (`WithHealthAddr`)
+
+Enable Nano's built-in HTTP diagnostics server with `nano.WithHealthAddr(":18080")`:
+
+| Endpoint | Purpose | Response |
+| --- | --- | --- |
+| `GET /healthz` | Liveness probe | Always `200 OK` (`{"status":"ok"}`) while the process is running. |
+| `GET /readyz` | Readiness probe | `200 OK` (`{"status":"ready"}`) once started; flips to `503 Service Unavailable` (`{"status":"not_ready"}`) immediately upon `Node.Shutdown()`. |
+| `GET /stats` | Live JSON snapshot | Serialized `cluster.StatsSnapshot` for dashboards, alerting, and leak verification. |
+
+Sample `/stats` payload:
+
+```json
+{
+  "serviceAddr": "gate-1:34571",
+  "label": "gate-1",
+  "ready": true,
+  "connections": 1420,
+  "activeSessions": 1420,
+  "schedulerQueueDepth": 0,
+  "localServices": ["gate"],
+  "remoteServices": ["chat", "room"],
+  "clusterMembers": 5
+}
+```
+
+## Metrics Integration (`WithMetrics`)
+
+Attach `nano.WithMetrics(&cluster.MetricsHooks{...})` to export counters and latency histograms to Prometheus, OpenTelemetry, or StatsD without adding third-party dependencies to Nano:
+
+```go
+nano.WithMetrics(&cluster.MetricsHooks{
+	ConnectionOpened: func() { activeConnsGauge.Inc() },
+	ConnectionClosed: func() { activeConnsGauge.Dec() },
+	HandlerCompleted: func(route string, d time.Duration, err error) {
+		status := "ok"
+		if err != nil {
+			status = "error"
+		}
+		handlerLatency.WithLabelValues(route, status).Observe(d.Seconds())
+	},
+	RPCCallCompleted: func(route string, d time.Duration, err error) {
+		rpcLatency.WithLabelValues(route).Observe(d.Seconds())
+	},
+})
+```
+
+You can also inspect global scheduler backpressure at any time with `scheduler.QueueLen()` and live connection counts with `service.Connections.Count()`.
+
+## Graceful Shutdown Sequence
+
+When a Nano process receives `SIGINT`, `SIGQUIT`, or `SIGTERM` (or when `nano.Shutdown()` is called), `Node.Shutdown()` executes a deterministic teardown sequence:
+
+1. Sets `ready = false` so `/readyz` immediately returns `503 Service Unavailable` and load balancers stop routing new traffic.
+2. Runs component `BeforeShutdown()` and `Shutdown()` hooks in reverse registration order.
+3. Stops cluster heartbeat goroutines.
+4. On Gate/Standalone nodes, drains active client sessions, delivers `SessionClosed` to all visited backend nodes, and closes client connections.
+5. Unregisters the node from the Master (or external `cluster.Discovery`).
+6. Closes outbound gRPC connection pools, client listeners, HTTP health server, and calls `grpc.Server.GracefulStop()`.
+
+## Kubernetes Deployment Example
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nano-gate
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: nano-gate
+  template:
+    metadata:
+      labels:
+        app: nano-gate
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: gate
+          image: ghcr.io/your-org/nano-game:latest
+          args:
+            - --role=gate
+            - --master=nano-master:34567
+            - --client-addr=:24590
+            - --health-addr=:18081
+          ports:
+            - name: client
+              containerPort: 24590
+            - name: health
+              containerPort: 18081
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health
+            initialDelaySeconds: 2
+            periodSeconds: 5
+```
+
+## Containerized E2E, Chaos & Concurrency Testing
+
+Nano ships a complete containerized end-to-end test framework under [`tests/e2e`](../tests/e2e/README.md) with 5 Docker Compose topologies and 4 parallel GitHub Actions workflows:
+
+```bash
+# Standalone TCP, TLS 1.2+, IPFilter, MaxConnections, HandshakeTimeout, SingleSession, Hybrid TCP+WS
+make e2e-standalone-tcp-tls
+make e2e-standalone-hybrid
+
+# Multi-node cluster routing, Session.Sync, Session.Call, cross-gate batch push, KeyedQueue
+make e2e-cluster-minimal
+make e2e-cluster-sharded
+make e2e-examples-cluster
+
+# Live container fault injection (docker kill, master restart, gate SIGTERM) & 48-client stress/leak checks
+make e2e-chaos
+make e2e-stress
+```
