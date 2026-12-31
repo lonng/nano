@@ -22,7 +22,6 @@ package cluster
 
 import (
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -63,6 +62,7 @@ type Options struct {
 	Label                   string
 	IsWebsocket             bool
 	IsHybrid                bool
+	Transport               Transport
 	TSLCertificate          string
 	TSLKey                  string
 	UnregisterCallback      func(Member)
@@ -87,6 +87,9 @@ type Node struct {
 	mu          sync.RWMutex
 	sessions    map[int64]*session.Session
 	uidSessions map[int64]map[int64]*session.Session
+
+	listenerMu     sync.Mutex
+	clientListener net.Listener
 
 	once          sync.Once
 	bindHookOnce  sync.Once
@@ -256,24 +259,31 @@ func (n *Node) Shutdown() {
 	if n.rpcClient != nil {
 		n.rpcClient.closePool()
 	}
+	n.listenerMu.Lock()
+	if n.clientListener != nil {
+		_ = n.clientListener.Close()
+		n.clientListener = nil
+	}
+	n.listenerMu.Unlock()
 	if n.server != nil {
 		n.server.GracefulStop()
 	}
 }
 
 func (n *Node) listenTCP() (net.Listener, error) {
-	if len(n.TSLCertificate) != 0 && len(n.TSLKey) != 0 {
-		cert, err := tls.LoadX509KeyPair(n.TSLCertificate, n.TSLKey)
-		if err != nil {
-			return nil, err
-		}
-		cfg := &tls.Config{
-			Certificates: []tls.Certificate{cert},
-			MinVersion:   tls.VersionTLS12,
-		}
-		return tls.Listen("tcp", n.ClientAddr, cfg)
+	if n.Transport != nil {
+		return n.Transport.Listen(n.ClientAddr)
 	}
-	return net.Listen("tcp", n.ClientAddr)
+	return TCPTransport{
+		CertFile: n.TSLCertificate,
+		KeyFile:  n.TSLKey,
+	}.Listen(n.ClientAddr)
+}
+
+func (n *Node) setClientListener(ln net.Listener) {
+	n.listenerMu.Lock()
+	n.clientListener = ln
+	n.listenerMu.Unlock()
 }
 
 func (n *Node) listenAndServe() {
@@ -281,6 +291,7 @@ func (n *Node) listenAndServe() {
 	if err != nil {
 		log.Fatal(err.Error())
 	}
+	n.setClientListener(listener)
 
 	defer func() {
 		_ = listener.Close()
@@ -288,6 +299,9 @@ func (n *Node) listenAndServe() {
 	for {
 		conn, err := listener.Accept()
 		if err != nil {
+			if errors.Is(err, net.ErrClosed) {
+				return
+			}
 			log.Println(err.Error())
 			continue
 		}

@@ -186,6 +186,14 @@ func WithHybridTransport(enable bool) Option {
 	}
 }
 
+// WithTransport injects a custom cluster.Transport listener (for example,
+// KCP, QUIC, or Unix domain sockets) for accepting client connections.
+func WithTransport(t cluster.Transport) Option {
+	return func(opt *cluster.Options) {
+		opt.Transport = t
+	}
+}
+
 // WithTSLConfig sets the TLS certificate and private key file paths for both
 // native TCP TLS and WSS (WebSocket over TLS) listeners.
 //
