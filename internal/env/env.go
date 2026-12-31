@@ -23,6 +23,7 @@
 package env
 
 import (
+	"net"
 	"net/http"
 	"time"
 
@@ -66,6 +67,19 @@ var (
 	// RPCTimeout bounds inter-node cluster gRPC calls. A non-positive value
 	// disables the deadline.
 	RPCTimeout = 10 * time.Second
+
+	// MaxConnections caps the number of concurrent client connections accepted
+	// by a node. A non-positive value disables the limit.
+	MaxConnections int64
+
+	// HandshakeTimeout bounds how long a newly accepted client connection has
+	// to complete the handshake (through HandshakeAck). A non-positive value
+	// disables the timeout.
+	HandshakeTimeout time.Duration
+
+	// IPFilter optionally filters incoming client connections by remote
+	// address. Returning false immediately rejects and closes the connection.
+	IPFilter func(net.Addr) bool
 
 	// Serializer encodes and decodes handler message payloads.
 	Serializer serialize.Serializer

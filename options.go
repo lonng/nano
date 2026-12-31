@@ -21,6 +21,7 @@
 package nano
 
 import (
+	"net"
 	"net/http"
 	"time"
 
@@ -176,8 +177,8 @@ func WithIsWebsocket(enableWS bool) Option {
 	}
 }
 
-// WithTSLConfig sets the TLS certificate and private key file paths for WSS
-// (WebSocket over TLS) listeners.
+// WithTSLConfig sets the TLS certificate and private key file paths for both
+// native TCP TLS and WSS (WebSocket over TLS) listeners.
 //
 // Kept under its historical name for backward compatibility; see also
 // WithTLSConfig.
@@ -188,10 +189,35 @@ func WithTSLConfig(certificate, key string) Option {
 	}
 }
 
-// WithTLSConfig sets the TLS certificate and private key file paths for WSS
-// (WebSocket over TLS) listeners.
+// WithTLSConfig sets the TLS certificate and private key file paths for both
+// native TCP TLS and WSS (WebSocket over TLS) listeners.
 func WithTLSConfig(certificate, key string) Option {
 	return WithTSLConfig(certificate, key)
+}
+
+// WithMaxConnections limits the maximum number of concurrent client connections
+// accepted by the node. A value <= 0 disables the limit.
+func WithMaxConnections(maxConns int64) Option {
+	return func(_ *cluster.Options) {
+		env.MaxConnections = maxConns
+	}
+}
+
+// WithHandshakeTimeout sets the read deadline applied to newly accepted client
+// connections until HandshakeAck is received. A duration <= 0 disables the
+// timeout.
+func WithHandshakeTimeout(d time.Duration) Option {
+	return func(_ *cluster.Options) {
+		env.HandshakeTimeout = d
+	}
+}
+
+// WithIPFilter registers a predicate called for each incoming client
+// connection. Connections for which fn returns false are rejected immediately.
+func WithIPFilter(fn func(net.Addr) bool) Option {
+	return func(_ *cluster.Options) {
+		env.IPFilter = fn
+	}
 }
 
 // WithLogger overrides the default logger used internally by Nano.
