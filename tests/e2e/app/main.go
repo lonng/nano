@@ -622,6 +622,9 @@ func main() {
 	if cfg.rejectIPPrefix != "" {
 		prefix := cfg.rejectIPPrefix
 		opts = append(opts, nano.WithIPFilter(func(addr net.Addr) bool {
+			if prefix == "*" {
+				return false
+			}
 			return addr == nil || !strings.HasPrefix(addr.String(), prefix)
 		}))
 	}

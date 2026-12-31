@@ -1,0 +1,56 @@
+name: E2E Standalone
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  standalone:
+    name: E2E (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: standalone-tcp-tls
+            compose: tests/e2e/docker/compose.standalone-tcp-tls.yml
+            test: TestStandaloneTCPAndTLS
+          - name: standalone-hybrid
+            compose: tests/e2e/docker/compose.standalone-hybrid.yml
+            test: TestStandaloneHybrid
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Start Topology (${{ matrix.name }})
+        run: docker compose -f ${{ matrix.compose }} up -d --build --wait
+
+      - name: Run E2E Suite
+        run: go test -tags e2e -v -count=1 -timeout 4m -run '^${{ matrix.test }}$' ./tests/e2e
+
+      - name: Collect Container Logs on Failure
+        if: failure()
+        run: docker compose -f ${{ matrix.compose }} logs --no-color > e2e-logs-${{ matrix.name }}.txt
+
+      - name: Upload Container Logs on Failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-logs-${{ matrix.name }}
+          path: e2e-logs-${{ matrix.name }}.txt
+          retention-days: 7
+
+      - name: Tear Down Topology
+        if: always()
+        run: docker compose -f ${{ matrix.compose }} down -v --remove-orphans

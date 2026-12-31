@@ -46,3 +46,25 @@ services:
       interval: 1s
       timeout: 2s
       retries: 20
+
+  standalone-ipfilter:
+    build:
+      context: ../../..
+      dockerfile: tests/e2e/docker/Dockerfile
+    environment:
+      NANO_ROLE: standalone
+      NANO_LABEL: standalone-ipfilter
+      NANO_LISTEN: ":3252"
+      NANO_CLIENT_ADDR: ":3252"
+      NANO_HEALTH_ADDR: ":18083"
+      NANO_TRANSPORT: tcp
+      NANO_REJECT_IP_PREFIX: "*"
+      NANO_NODE_ID: "4"
+    ports:
+      - "3252:3252"
+      - "18083:18083"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:18083/readyz"]
+      interval: 1s
+      timeout: 2s
+      retries: 20
