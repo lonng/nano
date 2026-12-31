@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 232" width="880" height="232" role="img" aria-label="Message Flag Byte Structure">
+  <title>Message Flag Byte Structure</title>
+  <desc>Bitfield layout of the 1-byte Nano message flag</desc>
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0A0C0C"/>
+      <stop offset="100%" stop-color="#111414"/>
+    </linearGradient>
+    <marker id="arrTeal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#2DD4BF"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#38BDF8"/>
+    </marker>
+    <marker id="arrIndigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#818CF8"/>
+    </marker>
+    <marker id="arrRose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#FB7185"/>
+    </marker>
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#FBBF24"/>
+    </marker>
+    <style>
+      .sans { font-family: 'Figtree', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+      .mono { font-family: 'Geist Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .h1 { font-size: 16px; font-weight: 700; fill: #ECEEF1; }
+      .h2 { font-size: 13px; font-weight: 700; fill: #ECEEF1; }
+      .sub { font-size: 11.5px; font-weight: 400; fill: #9AA3A0; }
+      .muted { font-size: 10.5px; font-weight: 500; fill: #6E7875; }
+      .kicker { font-size: 10px; font-weight: 700; letter-spacing: 0.7px; text-transform: uppercase; }
+      .code { font-size: 11px; font-weight: 600; }
+    </style>
+  </defs>
+  <rect x="0.5" y="0.5" width="879" height="231" rx="14" fill="url(#bg)" stroke="#252B29" stroke-width="1"/>
+
+  <text x="28" y="34" class="sans h1">Message Flag Byte Structure</text>
+  <text x="28" y="53" class="sans sub">Single byte encoding message type (bits 1–3) and dictionary route compression (bit 0)</text>
+  
+  <text x="90" y="86" text-anchor="middle" class="mono muted">bit 7</text>
+  <rect x="43" y="94" width="94" height="56" rx="8" fill="#0D1010" stroke="#252B29" stroke-width="1.5"/>
+  <text x="90" y="128" text-anchor="middle" class="mono h1" fill="#6E7875">0</text>
+  <text x="190" y="86" text-anchor="middle" class="mono muted">bit 6</text>
+  <rect x="143" y="94" width="94" height="56" rx="8" fill="#0D1010" stroke="#252B29" stroke-width="1.5"/>
+  <text x="190" y="128" text-anchor="middle" class="mono h1" fill="#6E7875">0</text>
+  <text x="290" y="86" text-anchor="middle" class="mono muted">bit 5</text>
+  <rect x="243" y="94" width="94" height="56" rx="8" fill="#0D1010" stroke="#252B29" stroke-width="1.5"/>
+  <text x="290" y="128" text-anchor="middle" class="mono h1" fill="#6E7875">0</text>
+  <text x="390" y="86" text-anchor="middle" class="mono muted">bit 4</text>
+  <rect x="343" y="94" width="94" height="56" rx="8" fill="#0D1010" stroke="#252B29" stroke-width="1.5"/>
+  <text x="390" y="128" text-anchor="middle" class="mono h1" fill="#6E7875">0</text>
+  <text x="490" y="86" text-anchor="middle" class="mono muted">bit 3</text>
+  <rect x="443" y="94" width="94" height="56" rx="8" fill="#0C2536" stroke="#38BDF8" stroke-width="1.5"/>
+  <text x="490" y="128" text-anchor="middle" class="mono h1" fill="#7DD3FC">T2</text>
+  <text x="590" y="86" text-anchor="middle" class="mono muted">bit 2</text>
+  <rect x="543" y="94" width="94" height="56" rx="8" fill="#0C2536" stroke="#38BDF8" stroke-width="1.5"/>
+  <text x="590" y="128" text-anchor="middle" class="mono h1" fill="#7DD3FC">T1</text>
+  <text x="690" y="86" text-anchor="middle" class="mono muted">bit 1</text>
+  <rect x="643" y="94" width="94" height="56" rx="8" fill="#0C2536" stroke="#38BDF8" stroke-width="1.5"/>
+  <text x="690" y="128" text-anchor="middle" class="mono h1" fill="#7DD3FC">T0</text>
+  <text x="790" y="86" text-anchor="middle" class="mono muted">bit 0</text>
+  <rect x="743" y="94" width="94" height="56" rx="8" fill="#0D2B28" stroke="#2DD4BF" stroke-width="1.5"/>
+  <text x="790" y="128" text-anchor="middle" class="mono h1" fill="#5EEAD4">C</text>
+
+  <!-- Brackets / Labels -->
+  <rect x="43" y="166" width="394" height="44" rx="8" fill="#131716" stroke="#252B29"/>
+  <text x="240" y="185" text-anchor="middle" class="sans h2">Bits 7–4 · Reserved (0000)</text>
+  <text x="240" y="201" text-anchor="middle" class="sans muted">Reserved for future protocol extensions</text>
+
+  <rect x="443" y="166" width="294" height="44" rx="8" fill="#0C2536" stroke="#38BDF8"/>
+  <text x="590" y="185" text-anchor="middle" class="sans h2" fill="#7DD3FC">Bits 3–1 · Message Type</text>
+  <text x="590" y="201" text-anchor="middle" class="mono muted">000 Req · 001 Ntf · 010 Resp · 011 Push</text>
+
+  <rect x="743" y="166" width="94" height="44" rx="8" fill="#0D2B28" stroke="#2DD4BF"/>
+  <text x="790" y="185" text-anchor="middle" class="sans h2" fill="#5EEAD4">Bit 0</text>
+  <text x="790" y="201" text-anchor="middle" class="mono muted">1=dict 0=str</text>
+
+</svg>

@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 310" width="880" height="310" role="img" aria-label="Header Fields by Message Type">
+  <title>Header Fields by Message Type</title>
+  <desc>Field presence across Request, Notify, Response, and Push messages</desc>
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="100%" stop-color="#F1F5F9"/>
+    </linearGradient>
+    <marker id="arrTeal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0D9488"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#0284C7"/>
+    </marker>
+    <marker id="arrIndigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#4F46E5"/>
+    </marker>
+    <marker id="arrRose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#E11D48"/>
+    </marker>
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#D97706"/>
+    </marker>
+    <style>
+      .sans { font-family: 'Figtree', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+      .mono { font-family: 'Geist Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .h1 { font-size: 16px; font-weight: 700; fill: #0F172A; }
+      .h2 { font-size: 13px; font-weight: 700; fill: #0F172A; }
+      .sub { font-size: 11.5px; font-weight: 400; fill: #475569; }
+      .muted { font-size: 10.5px; font-weight: 500; fill: #64748B; }
+      .kicker { font-size: 10px; font-weight: 700; letter-spacing: 0.7px; text-transform: uppercase; }
+      .code { font-size: 11px; font-weight: 600; }
+    </style>
+  </defs>
+  <rect x="0.5" y="0.5" width="879" height="309" rx="14" fill="url(#bg)" stroke="#CBD5E1" stroke-width="1"/>
+
+  <text x="28" y="34" class="sans h1">Header Fields by Message Type</text>
+  <text x="28" y="53" class="sans sub">Response omits the route (correlated by message ID); Notify and Push omit the message ID</text>
+  
+  <rect x="28" y="82" width="140" height="40" rx="8" fill="#E0F2FE" stroke="#0284C7" stroke-width="1.3"/>
+  <text x="98" y="100" text-anchor="middle" class="sans h2" fill="#0369A1">Request</text>
+  <text x="98" y="115" text-anchor="middle" class="mono muted">0x00 (000)</text>
+
+  <rect x="184" y="82" width="108" height="40" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="238" y="106" text-anchor="middle" class="mono code" fill="#0F172A">flag (1B)</text>
+  <rect x="302" y="82" width="154" height="40" rx="8" fill="#E0F2FE" stroke="#0284C7"/>
+  <text x="379" y="106" text-anchor="middle" class="mono code" fill="#0369A1">msg id (varint)</text>
+  <rect x="466" y="82" width="166" height="40" rx="8" fill="#CCFBF1" stroke="#0D9488"/>
+  <text x="549" y="106" text-anchor="middle" class="mono code" fill="#0F766E">route (2B / str)</text>
+  <rect x="642" y="82" width="210" height="40" rx="8" fill="#F1F5F9" stroke="#E2E8F0"/>
+  <text x="747" y="106" text-anchor="middle" class="mono code" fill="#475569">payload</text>
+  <rect x="28" y="136" width="140" height="40" rx="8" fill="#CCFBF1" stroke="#0D9488" stroke-width="1.3"/>
+  <text x="98" y="154" text-anchor="middle" class="sans h2" fill="#0F766E">Notify</text>
+  <text x="98" y="169" text-anchor="middle" class="mono muted">0x01 (001)</text>
+
+  <rect x="184" y="136" width="108" height="40" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="238" y="160" text-anchor="middle" class="mono code" fill="#0F172A">flag (1B)</text>
+  <rect x="302" y="136" width="166" height="40" rx="8" fill="#CCFBF1" stroke="#0D9488"/>
+  <text x="385" y="160" text-anchor="middle" class="mono code" fill="#0F766E">route (2B / str)</text>
+  <rect x="478" y="136" width="374" height="40" rx="8" fill="#F1F5F9" stroke="#E2E8F0"/>
+  <text x="665" y="160" text-anchor="middle" class="mono code" fill="#475569">payload</text>
+  <rect x="28" y="190" width="140" height="40" rx="8" fill="#E0E7FF" stroke="#4F46E5" stroke-width="1.3"/>
+  <text x="98" y="208" text-anchor="middle" class="sans h2" fill="#3730A3">Response</text>
+  <text x="98" y="223" text-anchor="middle" class="mono muted">0x02 (010)</text>
+
+  <rect x="184" y="190" width="108" height="40" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="238" y="214" text-anchor="middle" class="mono code" fill="#0F172A">flag (1B)</text>
+  <rect x="302" y="190" width="154" height="40" rx="8" fill="#E0F2FE" stroke="#0284C7"/>
+  <text x="379" y="214" text-anchor="middle" class="mono code" fill="#0369A1">msg id (varint)</text>
+  <rect x="466" y="190" width="386" height="40" rx="8" fill="#F1F5F9" stroke="#E2E8F0"/>
+  <text x="659" y="214" text-anchor="middle" class="mono code" fill="#475569">payload</text>
+  <rect x="28" y="244" width="140" height="40" rx="8" fill="#FEF3C7" stroke="#D97706" stroke-width="1.3"/>
+  <text x="98" y="262" text-anchor="middle" class="sans h2" fill="#B45309">Push</text>
+  <text x="98" y="277" text-anchor="middle" class="mono muted">0x03 (011)</text>
+
+  <rect x="184" y="244" width="108" height="40" rx="8" fill="#FFFFFF" stroke="#E2E8F0"/>
+  <text x="238" y="268" text-anchor="middle" class="mono code" fill="#0F172A">flag (1B)</text>
+  <rect x="302" y="244" width="166" height="40" rx="8" fill="#CCFBF1" stroke="#0D9488"/>
+  <text x="385" y="268" text-anchor="middle" class="mono code" fill="#0F766E">route (2B / str)</text>
+  <rect x="478" y="244" width="374" height="40" rx="8" fill="#F1F5F9" stroke="#E2E8F0"/>
+  <text x="665" y="268" text-anchor="middle" class="mono code" fill="#475569">payload</text>
+
+</svg>

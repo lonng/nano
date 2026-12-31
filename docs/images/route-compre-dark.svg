@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 286" width="880" height="286" role="img" aria-label="Route Compression and dictVersion Caching">
+  <title>Route Compression and dictVersion Caching</title>
+  <desc>Uncompressed vs 2-byte dictionary-compressed route encoding</desc>
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0A0C0C"/>
+      <stop offset="100%" stop-color="#111414"/>
+    </linearGradient>
+    <marker id="arrTeal" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#2DD4BF"/>
+    </marker>
+    <marker id="arrBlue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#38BDF8"/>
+    </marker>
+    <marker id="arrIndigo" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#818CF8"/>
+    </marker>
+    <marker id="arrRose" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#FB7185"/>
+    </marker>
+    <marker id="arrAmber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#FBBF24"/>
+    </marker>
+    <style>
+      .sans { font-family: 'Figtree', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+      .mono { font-family: 'Geist Mono', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace; }
+      .h1 { font-size: 16px; font-weight: 700; fill: #ECEEF1; }
+      .h2 { font-size: 13px; font-weight: 700; fill: #ECEEF1; }
+      .sub { font-size: 11.5px; font-weight: 400; fill: #9AA3A0; }
+      .muted { font-size: 10.5px; font-weight: 500; fill: #6E7875; }
+      .kicker { font-size: 10px; font-weight: 700; letter-spacing: 0.7px; text-transform: uppercase; }
+      .code { font-size: 11px; font-weight: 600; }
+    </style>
+  </defs>
+  <rect x="0.5" y="0.5" width="879" height="285" rx="14" fill="url(#bg)" stroke="#252B29" stroke-width="1"/>
+
+  <text x="28" y="34" class="sans h1">Route Compression &amp; dictVersion Caching</text>
+  <text x="28" y="53" class="sans sub">Replace repeated UTF-8 route strings with 2-byte uint16 codes negotiated once and cached via SHA-256 dictVersion</text>
+
+  <!-- Uncompressed -->
+  <rect x="28" y="78" width="824" height="84" rx="12" fill="#131716" stroke="#252B29" stroke-width="1.2"/>
+  <rect x="44" y="92" width="176" height="22" rx="6" fill="#0D1010"/>
+  <text x="132" y="107" text-anchor="middle" class="mono code" fill="#9AA3A0">Uncompressed (bit 0 = 0)</text>
+  <text x="234" y="107" class="sans muted">Example: "Room.Broadcast" → 15 bytes on wire</text>
+
+  <rect x="44" y="122" width="128" height="28" rx="6" fill="#0C2536" stroke="#38BDF8"/>
+  <text x="108" y="140" text-anchor="middle" class="mono code" fill="#7DD3FC">len = 14 (1B)</text>
+  <rect x="180" y="122" width="656" height="28" rx="6" fill="#0D1010" stroke="#252B29"/>
+  <text x="508" y="140" text-anchor="middle" class="mono code" fill="#ECEEF1">"Room.Broadcast" (14 UTF-8 bytes)</text>
+
+  <!-- Compressed -->
+  <rect x="28" y="178" width="824" height="84" rx="12" fill="#131716" stroke="#2DD4BF" stroke-width="1.4"/>
+  <rect x="44" y="192" width="166" height="22" rx="6" fill="#0D2B28"/>
+  <text x="127" y="207" text-anchor="middle" class="mono code" fill="#5EEAD4">Compressed (bit 0 = 1)</text>
+  <text x="224" y="207" class="sans muted">Example: dict["Room.Broadcast"] = 5 → 2 bytes on wire (87% smaller)</text>
+
+  <rect x="44" y="222" width="210" height="28" rx="6" fill="#0D2B28" stroke="#2DD4BF"/>
+  <text x="149" y="240" text-anchor="middle" class="mono code" fill="#5EEAD4">code = 0x0005 (uint16, 2B)</text>
+  <rect x="264" y="222" width="572" height="28" rx="6" fill="#0D1010" stroke="#252B29" stroke-dasharray="4 3"/>
+  <text x="550" y="240" text-anchor="middle" class="sans muted">Saved 13 bytes per message · Reconnects send sys.dictVersion to skip re-downloading sys.dict</text>
+
+</svg>
