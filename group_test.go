@@ -135,3 +135,52 @@ func TestGroupBroadcastMulticastAndClose(t *testing.T) {
 		t.Fatalf("expected ErrClosedGroup on Broadcast, got %v", err)
 	}
 }
+
+type batchMockEntity struct {
+	*mock.NetworkEntity
+	gateKey string
+	sink    *batchCallRecorder
+}
+
+type batchCallRecorder struct {
+	calls map[string][][]int64
+}
+
+func (b *batchMockEntity) BatchKey() string { return b.gateKey }
+
+func (b *batchMockEntity) BatchPush(sessionIDs []int64, _ string, _ []byte) error {
+	b.sink.calls[b.gateKey] = append(b.sink.calls[b.gateKey], sessionIDs)
+	return nil
+}
+
+func TestGroupBroadcastCoalescesPerGateBatchPush(t *testing.T) {
+	rec := &batchCallRecorder{calls: make(map[string][][]int64)}
+	g := NewGroup("cluster-room")
+
+	// Three sessions across two gates plus one local session.
+	s1 := session.NewWithID(1, &batchMockEntity{NetworkEntity: mock.NewNetworkEntity(), gateKey: "gate-a", sink: rec})
+	s2 := session.NewWithID(2, &batchMockEntity{NetworkEntity: mock.NewNetworkEntity(), gateKey: "gate-a", sink: rec})
+	s3 := session.NewWithID(3, &batchMockEntity{NetworkEntity: mock.NewNetworkEntity(), gateKey: "gate-b", sink: rec})
+	localEnt := mock.NewNetworkEntity()
+	sLocal := session.NewWithID(4, localEnt)
+
+	for _, s := range []*session.Session{s1, s2, s3, sLocal} {
+		if err := g.Add(s); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := g.Broadcast("onTick", []byte("state")); err != nil {
+		t.Fatalf("Broadcast failed: %v", err)
+	}
+
+	if len(rec.calls["gate-a"]) != 1 || len(rec.calls["gate-a"][0]) != 2 {
+		t.Fatalf("expected 1 coalesced batch push for gate-a with 2 sessions, got %+v", rec.calls["gate-a"])
+	}
+	if len(rec.calls["gate-b"]) != 1 || len(rec.calls["gate-b"][0]) != 1 {
+		t.Fatalf("expected 1 coalesced batch push for gate-b with 1 session, got %+v", rec.calls["gate-b"])
+	}
+	if got := localEnt.FindResponseByRoute("onTick"); string(got.([]byte)) != "state" {
+		t.Fatalf("expected local session to receive direct push, got %v", got)
+	}
+}

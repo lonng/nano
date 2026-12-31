@@ -102,6 +102,53 @@ func (g *Group) Members() []int64 {
 	return members
 }
 
+// pushToSessions delivers pre-serialized data on route to targets, coalescing
+// sessions backed by a session.BatchPusher that share the same gate key into a
+// single batch RPC per gate.
+func pushToSessions(targets []*session.Session, route string, data []byte) []error {
+	type batchBucket struct {
+		pusher session.BatchPusher
+		sids   []int64
+	}
+
+	var (
+		errs    []error
+		buckets map[string]*batchBucket
+	)
+
+	for _, s := range targets {
+		if bp, ok := s.NetworkEntity().(session.BatchPusher); ok {
+			key := bp.BatchKey()
+			if key != "" {
+				if buckets == nil {
+					buckets = make(map[string]*batchBucket)
+				}
+				b, exists := buckets[key]
+				if !exists {
+					b = &batchBucket{pusher: bp}
+					buckets[key] = b
+				}
+				b.sids = append(b.sids, s.ID())
+				continue
+			}
+		}
+
+		if pushErr := s.Push(route, data); pushErr != nil {
+			log.Println(fmt.Sprintf("Session push failed, ID=%d, UID=%d, Error=%s", s.ID(), s.UID(), pushErr.Error()))
+			errs = append(errs, pushErr)
+		}
+	}
+
+	for key, b := range buckets {
+		if err := b.pusher.BatchPush(b.sids, route, data); err != nil {
+			log.Println(fmt.Sprintf("Batch push failed, Gate=%s, Count=%d, Error=%s", key, len(b.sids), err.Error()))
+			errs = append(errs, err)
+		}
+	}
+
+	return errs
+}
+
 // Multicast serializes v once and pushes it on route to every session in the
 // group for which filter returns true.
 func (g *Group) Multicast(route string, v any, filter SessionFilter) error {
@@ -119,17 +166,15 @@ func (g *Group) Multicast(route string, v any, filter SessionFilter) error {
 	}
 
 	g.mu.RLock()
-	defer g.mu.RUnlock()
-
+	targets := make([]*session.Session, 0, len(g.sessions))
 	for _, s := range g.sessions {
-		if !filter(s) {
-			continue
-		}
-		if err := s.Push(route, data); err != nil {
-			log.Println(err.Error())
+		if filter(s) {
+			targets = append(targets, s)
 		}
 	}
+	g.mu.RUnlock()
 
+	_ = pushToSessions(targets, route, data)
 	return nil
 }
 
@@ -150,17 +195,13 @@ func (g *Group) Broadcast(route string, v any) error {
 	}
 
 	g.mu.RLock()
-	defer g.mu.RUnlock()
-
-	var errs []error
+	targets := make([]*session.Session, 0, len(g.sessions))
 	for _, s := range g.sessions {
-		if pushErr := s.Push(route, data); pushErr != nil {
-			log.Println(fmt.Sprintf("Session push failed, ID=%d, UID=%d, Error=%s", s.ID(), s.UID(), pushErr.Error()))
-			errs = append(errs, pushErr)
-		}
+		targets = append(targets, s)
 	}
+	g.mu.RUnlock()
 
-	return errors.Join(errs...)
+	return errors.Join(pushToSessions(targets, route, data)...)
 }
 
 // Contains reports whether a session bound to uid belongs to the group.

@@ -535,6 +535,23 @@ func (n *Node) HandlePush(_ context.Context, req *clusterpb.PushMessage) (*clust
 	return &clusterpb.MemberHandleResponse{}, s.Push(req.Route, req.Data)
 }
 
+// HandleBatchPush implements clusterpb.MemberServer by fanning out a single
+// pre-serialized payload to multiple local sessions on this gate node.
+func (n *Node) HandleBatchPush(_ context.Context, req *clusterpb.BatchPushMessage) (*clusterpb.BatchPushResponse, error) {
+	resp := &clusterpb.BatchPushResponse{}
+	for _, sid := range req.SessionIds {
+		s := n.findSession(sid)
+		if s == nil {
+			resp.FailedSessionIds = append(resp.FailedSessionIds, sid)
+			continue
+		}
+		if err := s.Push(req.Route, req.Data); err != nil {
+			resp.FailedSessionIds = append(resp.FailedSessionIds, sid)
+		}
+	}
+	return resp, nil
+}
+
 // HandleResponse implements clusterpb.MemberServer.
 func (n *Node) HandleResponse(_ context.Context, req *clusterpb.ResponseMessage) (*clusterpb.MemberHandleResponse, error) {
 	s := n.findSession(req.SessionId)

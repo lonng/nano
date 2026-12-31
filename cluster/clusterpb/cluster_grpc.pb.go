@@ -197,15 +197,16 @@ var Master_ServiceDesc = grpc.ServiceDesc{
 }
 
 const (
-	Member_HandleRequest_FullMethodName  = "/clusterpb.Member/HandleRequest"
-	Member_HandleNotify_FullMethodName   = "/clusterpb.Member/HandleNotify"
-	Member_HandlePush_FullMethodName     = "/clusterpb.Member/HandlePush"
-	Member_HandleResponse_FullMethodName = "/clusterpb.Member/HandleResponse"
-	Member_NewMember_FullMethodName      = "/clusterpb.Member/NewMember"
-	Member_DelMember_FullMethodName      = "/clusterpb.Member/DelMember"
-	Member_SessionClosed_FullMethodName  = "/clusterpb.Member/SessionClosed"
-	Member_CloseSession_FullMethodName   = "/clusterpb.Member/CloseSession"
-	Member_SyncSession_FullMethodName    = "/clusterpb.Member/SyncSession"
+	Member_HandleRequest_FullMethodName   = "/clusterpb.Member/HandleRequest"
+	Member_HandleNotify_FullMethodName    = "/clusterpb.Member/HandleNotify"
+	Member_HandlePush_FullMethodName      = "/clusterpb.Member/HandlePush"
+	Member_HandleBatchPush_FullMethodName = "/clusterpb.Member/HandleBatchPush"
+	Member_HandleResponse_FullMethodName  = "/clusterpb.Member/HandleResponse"
+	Member_NewMember_FullMethodName       = "/clusterpb.Member/NewMember"
+	Member_DelMember_FullMethodName       = "/clusterpb.Member/DelMember"
+	Member_SessionClosed_FullMethodName   = "/clusterpb.Member/SessionClosed"
+	Member_CloseSession_FullMethodName    = "/clusterpb.Member/CloseSession"
+	Member_SyncSession_FullMethodName     = "/clusterpb.Member/SyncSession"
 )
 
 // MemberClient is the client API for Member service.
@@ -215,6 +216,7 @@ type MemberClient interface {
 	HandleRequest(ctx context.Context, in *RequestMessage, opts ...grpc.CallOption) (*MemberHandleResponse, error)
 	HandleNotify(ctx context.Context, in *NotifyMessage, opts ...grpc.CallOption) (*MemberHandleResponse, error)
 	HandlePush(ctx context.Context, in *PushMessage, opts ...grpc.CallOption) (*MemberHandleResponse, error)
+	HandleBatchPush(ctx context.Context, in *BatchPushMessage, opts ...grpc.CallOption) (*BatchPushResponse, error)
 	HandleResponse(ctx context.Context, in *ResponseMessage, opts ...grpc.CallOption) (*MemberHandleResponse, error)
 	NewMember(ctx context.Context, in *NewMemberRequest, opts ...grpc.CallOption) (*NewMemberResponse, error)
 	DelMember(ctx context.Context, in *DelMemberRequest, opts ...grpc.CallOption) (*DelMemberResponse, error)
@@ -255,6 +257,16 @@ func (c *memberClient) HandlePush(ctx context.Context, in *PushMessage, opts ...
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(MemberHandleResponse)
 	err := c.cc.Invoke(ctx, Member_HandlePush_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *memberClient) HandleBatchPush(ctx context.Context, in *BatchPushMessage, opts ...grpc.CallOption) (*BatchPushResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(BatchPushResponse)
+	err := c.cc.Invoke(ctx, Member_HandleBatchPush_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -328,6 +340,7 @@ type MemberServer interface {
 	HandleRequest(context.Context, *RequestMessage) (*MemberHandleResponse, error)
 	HandleNotify(context.Context, *NotifyMessage) (*MemberHandleResponse, error)
 	HandlePush(context.Context, *PushMessage) (*MemberHandleResponse, error)
+	HandleBatchPush(context.Context, *BatchPushMessage) (*BatchPushResponse, error)
 	HandleResponse(context.Context, *ResponseMessage) (*MemberHandleResponse, error)
 	NewMember(context.Context, *NewMemberRequest) (*NewMemberResponse, error)
 	DelMember(context.Context, *DelMemberRequest) (*DelMemberResponse, error)
@@ -352,6 +365,9 @@ func (UnimplementedMemberServer) HandleNotify(context.Context, *NotifyMessage) (
 }
 func (UnimplementedMemberServer) HandlePush(context.Context, *PushMessage) (*MemberHandleResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method HandlePush not implemented")
+}
+func (UnimplementedMemberServer) HandleBatchPush(context.Context, *BatchPushMessage) (*BatchPushResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method HandleBatchPush not implemented")
 }
 func (UnimplementedMemberServer) HandleResponse(context.Context, *ResponseMessage) (*MemberHandleResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method HandleResponse not implemented")
@@ -442,6 +458,24 @@ func _Member_HandlePush_Handler(srv interface{}, ctx context.Context, dec func(i
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(MemberServer).HandlePush(ctx, req.(*PushMessage))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _Member_HandleBatchPush_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(BatchPushMessage)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MemberServer).HandleBatchPush(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Member_HandleBatchPush_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MemberServer).HandleBatchPush(ctx, req.(*BatchPushMessage))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -572,6 +606,10 @@ var Member_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "HandlePush",
 			Handler:    _Member_HandlePush_Handler,
+		},
+		{
+			MethodName: "HandleBatchPush",
+			Handler:    _Member_HandleBatchPush_Handler,
 		},
 		{
 			MethodName: "HandleResponse",

@@ -43,6 +43,7 @@ import (
 const (
 	defaultAgentWriteBacklog = 16
 	kickWriteTimeout         = 2 * time.Second
+	maxCoalesceBytes         = 64 * 1024
 )
 
 var (
@@ -300,8 +301,34 @@ func (a *agent) setLastAt(ts int64) {
 func (a *agent) write() {
 	ticker := time.NewTicker(env.Heartbeat)
 	chWrite := make(chan []byte, a.backlog)
+
+	_, isWS := a.conn.(*wsConn)
+	flushInterval := env.WriteFlushInterval
+	coalesce := !isWS && flushInterval > 0
+	var (
+		flushTicker *time.Ticker
+		flushC      <-chan time.Time
+		pendingBuf  []byte
+	)
+	if coalesce {
+		flushTicker = time.NewTicker(flushInterval)
+		flushC = flushTicker.C
+	}
+
+	flushPending := func() error {
+		if len(pendingBuf) == 0 {
+			return nil
+		}
+		err := a.writeConn(pendingBuf)
+		pendingBuf = pendingBuf[:0]
+		return err
+	}
+
 	defer func() {
 		ticker.Stop()
+		if flushTicker != nil {
+			flushTicker.Stop()
+		}
 		close(a.chSend)
 		close(chWrite)
 		_ = a.Close()
@@ -320,8 +347,22 @@ func (a *agent) write() {
 			}
 			chWrite <- hbd
 
+		case <-flushC:
+			if err := flushPending(); err != nil {
+				log.Println(err.Error())
+				return
+			}
+
 		case data := <-chWrite:
-			if err := a.writeConn(data); err != nil {
+			if coalesce {
+				pendingBuf = append(pendingBuf, data...)
+				if len(pendingBuf) >= maxCoalesceBytes {
+					if err := flushPending(); err != nil {
+						log.Println(err.Error())
+						return
+					}
+				}
+			} else if err := a.writeConn(data); err != nil {
 				log.Println(err.Error())
 				return
 			}

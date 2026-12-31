@@ -66,6 +66,16 @@ message PushMessage {
     bytes data = 3;
 }
 
+message BatchPushMessage {
+    repeated int64 sessionIds = 1;
+    string route = 2;
+    bytes data = 3;
+}
+
+message BatchPushResponse {
+    repeated int64 failedSessionIds = 1;
+}
+
 message MemberHandleResponse {}
 
 message NewMemberRequest {
@@ -106,6 +116,7 @@ service Member {
     rpc HandleRequest (RequestMessage) returns (MemberHandleResponse) {}
     rpc HandleNotify (NotifyMessage) returns (MemberHandleResponse) {}
     rpc HandlePush (PushMessage) returns (MemberHandleResponse) {}
+    rpc HandleBatchPush (BatchPushMessage) returns (BatchPushResponse) {}
     rpc HandleResponse (ResponseMessage) returns (MemberHandleResponse) {}
 
     rpc NewMember (NewMemberRequest) returns (NewMemberResponse) {}

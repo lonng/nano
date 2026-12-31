@@ -263,6 +263,16 @@ func WithWriteBacklog(size int) Option {
 	}
 }
 
+// WithWriteFlushInterval enables buffered TCP write coalescing per session.
+// Outbound packets are buffered and flushed together at the given interval
+// (or immediately once the buffer reaches 64 KiB). A duration <= 0 writes
+// every packet immediately (default).
+func WithWriteFlushInterval(d time.Duration) Option {
+	return func(_ *cluster.Options) {
+		env.WriteFlushInterval = d
+	}
+}
+
 // WithSingleSession enforces at most one active session per bound UID on this
 // node. When a new session binds to a UID that already has active sessions, the
 // older sessions are kicked with the optional reason (default "duplicate login").

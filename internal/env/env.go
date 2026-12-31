@@ -64,6 +64,10 @@ var (
 	// WriteBacklog sets the per-session outbound message queue capacity.
 	WriteBacklog = 16
 
+	// WriteFlushInterval enables buffered TCP write coalescing per session
+	// when greater than zero. Zero (default) writes each packet immediately.
+	WriteFlushInterval time.Duration
+
 	// TimerPrecision controls the tick interval of the global scheduler timer.
 	TimerPrecision = time.Second
 
