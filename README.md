@@ -30,11 +30,11 @@ Join the community on [Discord](https://discord.gg/eHEDrBH5PV) or [Reddit](https
 
 ## Architecture Overview
 
-A Nano server is composed of one or more [components](./docs/get_started.md#component). Each component exposes handler methods addressed by `<Component>.<Handler>` routes:
+Nano cleanly separates transport framing, message pipelines, single-goroutine component execution, and optional gRPC cluster routing:
 
-![Nano Application Architecture](media/application.png)
+![Nano Architecture](media/architecture.svg)
 
-When a client sends a request or notification, Nano decodes the packet, unmarshals the payload into the handler's argument type, and dispatches the call to the scheduler:
+A Nano server is composed of one or more [components](./docs/get_started.md#component). Each component exposes handler methods addressed by `<Component>.<Handler>` routes. When a client sends a request or notification, Nano decodes the packet, runs inbound pipeline hooks, unmarshals the payload into the handler's argument type, and dispatches the call to the local scheduler or forwards it over gRPC to a remote backend node:
 
 - `*session.Session`: represents the connected client and stores per-connection state.
 - `*PayloadType` or `[]byte`: the deserialized request payload or raw wire bytes.
