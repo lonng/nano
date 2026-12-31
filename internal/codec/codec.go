@@ -111,7 +111,7 @@ func (c *Decoder) Decode(data []byte) ([]*packet.Packet, error) {
 //	--------|------------------------|--------
 //	1 byte packet type, 3-byte big-endian payload length, followed by data.
 //
-// See https://github.com/lonng/nano/blob/master/docs/communication_protocol.md.
+// See https://github.com/lonng/nano/blob/main/docs/communication_protocol.md.
 func Encode(typ packet.Type, data []byte) ([]byte, error) {
 	if typ < packet.Handshake || typ > packet.Kick {
 		return nil, packet.ErrWrongPacketType
