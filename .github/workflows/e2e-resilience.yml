@@ -21,6 +21,9 @@ jobs:
           - name: cluster-chaos
             compose: tests/e2e/docker/compose.cluster-chaos.yml
             test: TestClusterChaos
+          - name: concurrency-stress
+            compose: tests/e2e/docker/compose.cluster-sharded.yml
+            test: TestConcurrencyStressAndZeroLeaks
 
     steps:
       - name: Checkout
