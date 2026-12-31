@@ -21,6 +21,7 @@
 package cluster
 
 import (
+	"context"
 	"encoding/json"
 	"net"
 
@@ -35,17 +36,18 @@ type remoteAddr string
 func (r remoteAddr) Network() string { return "tcp" }
 func (r remoteAddr) String() string  { return string(r) }
 
-// acceptor implements session.NetworkEntity, session.Kicker, and session.Syncer
-// on backend nodes, forwarding pushes, responses, close/kick requests, and
-// session state synchronization back to the originating gate node over gRPC.
+// acceptor implements session.NetworkEntity, session.Kicker, session.Syncer,
+// session.BatchPusher, and session.Caller on backend nodes, forwarding pushes,
+// responses, close/kick requests, session sync, and RPC calls over gRPC.
 type acceptor struct {
-	sid        int64
-	gateClient clusterpb.MemberClient
-	session    *session.Session
-	lastMid    uint64
-	rpcHandler rpcHandler
-	gateAddr   string
-	remoteAddr string
+	sid         int64
+	gateClient  clusterpb.MemberClient
+	session     *session.Session
+	lastMid     uint64
+	rpcHandler  rpcHandler
+	callHandler callHandler
+	gateAddr    string
+	remoteAddr  string
 }
 
 // Push implements session.NetworkEntity.
@@ -99,8 +101,18 @@ func (a *acceptor) RPC(route string, v any) error {
 		Route: route,
 		Data:  data,
 	}
-	a.rpcHandler(a.session, msg, true)
-	return nil
+	if a.rpcHandler == nil {
+		return ErrBrokenPipe
+	}
+	return a.rpcHandler(a.session, msg, true)
+}
+
+// Call implements session.Caller for synchronous session-scoped RPC calls.
+func (a *acceptor) Call(ctx context.Context, route string, req, resp any) error {
+	if a.callHandler == nil {
+		return session.ErrCallUnsupported
+	}
+	return a.callHandler(ctx, a.session, route, req, resp)
 }
 
 // LastMid implements session.NetworkEntity.

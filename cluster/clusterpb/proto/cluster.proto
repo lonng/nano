@@ -78,6 +78,11 @@ message BatchPushResponse {
 
 message MemberHandleResponse {}
 
+message CallResponse {
+    bytes data = 1;
+    string error = 2;
+}
+
 message NewMemberRequest {
     MemberInfo memberInfo = 1;
 }
@@ -115,6 +120,7 @@ message SyncSessionResponse {}
 service Member {
     rpc HandleRequest (RequestMessage) returns (MemberHandleResponse) {}
     rpc HandleNotify (NotifyMessage) returns (MemberHandleResponse) {}
+    rpc HandleCall (RequestMessage) returns (CallResponse) {}
     rpc HandlePush (PushMessage) returns (MemberHandleResponse) {}
     rpc HandleBatchPush (BatchPushMessage) returns (BatchPushResponse) {}
     rpc HandleResponse (ResponseMessage) returns (MemberHandleResponse) {}

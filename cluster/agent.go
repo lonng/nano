@@ -21,6 +21,7 @@
 package cluster
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -69,8 +70,9 @@ type (
 		decoder  *codec.Decoder
 		pipeline pipeline.Pipeline
 
-		rpcHandler rpcHandler
-		srv        reflect.Value
+		rpcHandler  rpcHandler
+		callHandler callHandler
+		srv         reflect.Value
 	}
 
 	kickPayload struct {
@@ -85,21 +87,22 @@ type (
 	}
 )
 
-func newAgent(conn net.Conn, p pipeline.Pipeline, rpcHandler rpcHandler) *agent {
+func newAgent(conn net.Conn, p pipeline.Pipeline, rpcHandler rpcHandler, callHandler callHandler) *agent {
 	backlog := env.WriteBacklog
 	if backlog <= 0 {
 		backlog = defaultAgentWriteBacklog
 	}
 	a := &agent{
-		conn:       conn,
-		state:      statusStart,
-		chDie:      make(chan struct{}),
-		lastAt:     time.Now().Unix(),
-		chSend:     make(chan pendingMessage, backlog),
-		backlog:    backlog,
-		decoder:    codec.NewDecoder(),
-		pipeline:   p,
-		rpcHandler: rpcHandler,
+		conn:        conn,
+		state:       statusStart,
+		chDie:       make(chan struct{}),
+		lastAt:      time.Now().Unix(),
+		chSend:      make(chan pendingMessage, backlog),
+		backlog:     backlog,
+		decoder:     codec.NewDecoder(),
+		pipeline:    p,
+		rpcHandler:  rpcHandler,
+		callHandler: callHandler,
 	}
 
 	s := session.New(a)
@@ -163,8 +166,21 @@ func (a *agent) RPC(route string, v any) error {
 		Route: route,
 		Data:  data,
 	}
-	a.rpcHandler(a.session, msg, true)
-	return nil
+	if a.rpcHandler == nil {
+		return ErrBrokenPipe
+	}
+	return a.rpcHandler(a.session, msg, true)
+}
+
+// Call implements session.Caller for synchronous session-scoped RPC calls.
+func (a *agent) Call(ctx context.Context, route string, req, resp any) error {
+	if a.status() == statusClosed {
+		return ErrBrokenPipe
+	}
+	if a.callHandler == nil {
+		return session.ErrCallUnsupported
+	}
+	return a.callHandler(ctx, a.session, route, req, resp)
 }
 
 // Response implements session.NetworkEntity.
