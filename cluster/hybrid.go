@@ -192,6 +192,7 @@ func (n *Node) listenAndServeHybrid() {
 	if err != nil {
 		log.Fatal(err.Error())
 	}
+	n.setClientListener(listener)
 	defer func() {
 		_ = listener.Close()
 	}()
