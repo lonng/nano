@@ -70,4 +70,13 @@ In clustered mode, Nano separates responsibilities across three node roles:
 
 When deploying multiple gate nodes, assign each gate a distinct Snowflake node ID via `nano.WithNodeId(id)` to guarantee globally unique session IDs.
 
-For stateful sharding (such as routing all players in the same room or match to the same backend instance), supply a deterministic selector with `nano.WithCustomerRemoteServiceRoute` and use `s.Router().Delete(service)` whenever a session needs to rebind to a different backend node.
+For stateful sharding (such as routing all players in the same room or match to the same backend instance), supply a deterministic selector with `nano.WithCustomerRemoteServiceRoute` and use `s.Router().Delete(service)` whenever a session needs to rebind to a different backend node. Stale sticky bindings are also invalidated automatically when a backend node leaves the cluster.
+
+To invoke another cluster service and receive a typed response (or error) while preserving session ownership and routing, use `s.Call(ctx, "Service.Method", req, &resp)`. Call `s.Sync()` from a backend node whenever you bind a UID or update session KV state that should be persisted back to the originating gate.
+
+## 7. Production Hardening, Middleware & Observability
+
+- **Error handling & around middlewares**: Register `nano.WithErrorHandler` to return consistent error responses when handlers fail or panic, and compose `nano.WithMiddleware` for request latency logging, tracing, or authorization checks.
+- **Per-key serialization**: When running concurrent handlers on `LocalScheduler` or worker goroutines, use `scheduler.KeyedQueue[K]` to serialize operations per UID, session ID, or room ID without global locks.
+- **Session lifecycle & transport protection**: Enable `nano.WithSingleSession("duplicate login")` to automatically kick older sessions with a protocol-level `packet.Kick` frame, and protect public gate endpoints with `nano.WithMaxConnections`, `nano.WithHandshakeTimeout`, `nano.WithIPFilter`, and native TCP TLS (`nano.WithTLSConfig`).
+- **Observability & external discovery**: Attach `nano.WithMetrics(&cluster.MetricsHooks{...})` to export telemetry to Prometheus or OpenTelemetry, enable `nano.WithHealthAddr(":8080")` for Kubernetes `/healthz`, `/readyz`, and `/stats` endpoints, and supply `nano.WithDiscovery(...)` or `nano.WithTransport(...)` when integrating external registries (etcd/Consul/Kubernetes) or custom stream transports (KCP/QUIC).

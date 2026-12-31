@@ -22,11 +22,11 @@ Join the community on [Discord](https://discord.gg/eHEDrBH5PV) or [Reddit](https
 
 ## Features
 
-- **Component-based architecture**: Group handlers into reusable components with lifecycle hooks (`Init`, `AfterInit`, `BeforeShutdown`, `Shutdown`) and automatic reflection-based route discovery.
-- **Sequential logic scheduling**: All handlers and timers execute sequentially on a single main logic goroutine by default—eliminating lock contention in game logic—with optional per-component `scheduler.LocalScheduler` routing for concurrent workloads.
-- **TCP and WebSocket (WS/WSS) transports**: First-class support for raw TCP and WebSocket/TLS client connections sharing the same binary packet and message framing.
-- **Built-in clustering**: Scale seamlessly from a standalone server to a distributed cluster (Master, Gate, and Backend nodes) with automatic service discovery, heartbeats, sticky session routing, and custom route selectors over gRPC.
-- **Pluggable serialization & pipelines**: Ships with Protocol Buffers (default) and JSON serializers, route dictionary compression, session groups for multicast/broadcast, and inbound/outbound message pipelines.
+- **Component-based architecture**: Group handlers into reusable components with lifecycle hooks (`Init`, `AfterInit`, `BeforeShutdown`, `Shutdown`), around-style middlewares (`WithMiddleware`), unified error handling (`WithErrorHandler`), and automatic reflection-based route discovery.
+- **Sequential logic scheduling**: All handlers and timers execute sequentially on a single main logic goroutine by default—eliminating lock contention in game logic—with optional per-component `scheduler.LocalScheduler` routing and `scheduler.KeyedQueue` for concurrent workloads.
+- **Flexible transports & governance**: First-class support for raw TCP (plain & TLS), WebSocket (WS/WSS), single-port TCP+WebSocket multiplexing (`WithHybridTransport`), pluggable `cluster.Transport` (for KCP/QUIC), connection limits (`WithMaxConnections`), handshake timeouts, and IP filtering.
+- **Built-in clustering**: Scale seamlessly from a standalone server to a distributed cluster (built-in Master or pluggable `cluster.Discovery`, Gate, and Backend nodes) with sticky session routing, session sync (`s.Sync`), session-scoped request-response RPC (`s.Call`), cross-gate batch push, and server-initiated `s.Kick`.
+- **Pluggable serialization, pipelines & observability**: Ships with Protocol Buffers (default) and JSON serializers, versioned route dictionary compression, session groups for coalesced multicast/broadcast, inbound/outbound pipelines, metrics hooks (`WithMetrics`), and `/healthz` / `/readyz` / `/stats` probes (`WithHealthAddr`).
 
 ## Architecture Overview
 
@@ -39,7 +39,7 @@ A Nano server is composed of one or more [components](./docs/get_started.md#comp
 - `*session.Session`: represents the connected client and stores per-connection state.
 - `*PayloadType` or `[]byte`: the deserialized request payload or raw wire bytes.
 
-Inside a handler, reply to the caller with `s.Response(payload)`, push server-initiated events with `s.Push("eventName", payload)`, or forward to another cluster service with `s.RPC("Service.Method", payload)`.
+Inside a handler, reply to the caller with `s.Response(payload)`, push server-initiated events with `s.Push("eventName", payload)`, invoke a session-scoped remote service with `s.Call(ctx, "Service.Method", req, &resp)` or `s.RPC("Service.Method", payload)`, or disconnect gracefully with `s.Kick("reason")`.
 
 ## Requirements
 
