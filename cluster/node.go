@@ -759,6 +759,21 @@ func (n *Node) SessionClosed(_ context.Context, req *clusterpb.SessionClosedRequ
 	delete(n.sessions, req.SessionId)
 	n.mu.Unlock()
 	if found {
+		if n.rpcClient != nil {
+			for _, remote := range s.Router().Addresses() {
+				if remote == "" || remote == n.ServiceAddr {
+					continue
+				}
+				pool, err := n.rpcClient.getConnPool(remote)
+				if err != nil {
+					continue
+				}
+				cli := clusterpb.NewMemberClient(pool.Get())
+				ctx, cancel := rpcContext()
+				_, _ = cli.SessionClosed(ctx, req)
+				cancel()
+			}
+		}
 		scheduler.PushTask(func() { session.Lifetime.Close(s) })
 	}
 	return &clusterpb.SessionClosedResponse{}, nil

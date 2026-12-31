@@ -88,6 +88,21 @@ type (
 		Count int    `json:"count"`
 		Node  string `json:"node"`
 	}
+	computeResp struct {
+		Reply      string `json:"reply"`
+		SID        int64  `json:"sid"`
+		UID        int64  `json:"uid"`
+		Node       string `json:"node"`
+		RemoteAddr string `json:"remoteAddr"`
+	}
+	serialIncReq struct {
+		Key     string `json:"key"`
+		DelayMs int    `json:"delayMs"`
+	}
+	serialIncResp struct {
+		Seq  int64  `json:"seq"`
+		Node string `json:"node"`
+	}
 )
 
 var httpClient = &http.Client{Timeout: 3 * time.Second}
@@ -170,4 +185,13 @@ func testCtx(t *testing.T, d time.Duration) context.Context {
 	ctx, cancel := context.WithTimeout(context.Background(), d)
 	t.Cleanup(cancel)
 	return ctx
+}
+
+func hasService(services []string, want string) bool {
+	for _, s := range services {
+		if s == want {
+			return true
+		}
+	}
+	return false
 }
