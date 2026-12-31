@@ -177,6 +177,15 @@ func WithIsWebsocket(enableWS bool) Option {
 	}
 }
 
+// WithHybridTransport enables single-port TCP and WebSocket multiplexing.
+// Incoming connections are inspected on their first bytes and routed
+// automatically to either the raw TCP handler or the WebSocket upgrader.
+func WithHybridTransport(enable bool) Option {
+	return func(opt *cluster.Options) {
+		opt.IsHybrid = enable
+	}
+}
+
 // WithTSLConfig sets the TLS certificate and private key file paths for both
 // native TCP TLS and WSS (WebSocket over TLS) listeners.
 //
