@@ -45,7 +45,7 @@ var (
 )
 
 // VERSION is the current release version of Nano.
-var VERSION = "0.5.0"
+var VERSION = "0.6.0"
 
 var app = &struct {
 	name    string
