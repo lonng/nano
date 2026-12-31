@@ -21,7 +21,10 @@
 package cluster
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"net"
@@ -47,8 +50,10 @@ import (
 )
 
 var (
-	hrd []byte // cached handshake response packet
-	hbd []byte // cached heartbeat packet
+	hrd         []byte // cached handshake response packet (with dictionary)
+	hrdNoDict   []byte // cached handshake response packet (without dictionary)
+	dictVersion string // deterministic hash of route dictionary, empty if no dict
+	hbd         []byte // cached heartbeat packet
 )
 
 type rpcHandler func(session *session.Session, msg *message.Message, noCopy bool)
@@ -57,26 +62,93 @@ type rpcHandler func(session *session.Session, msg *message.Message, noCopy bool
 // request for service on behalf of session. Returning nil drops the request.
 type CustomerRemoteServiceRoute func(service string, session *session.Session, members []*clusterpb.MemberInfo) *clusterpb.MemberInfo
 
-func cache() {
+func computeDictVersion(dict map[string]uint16) string {
+	keys := make([]string, 0, len(dict))
+	for k := range dict {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+
+	h := sha256.New()
+	for _, k := range keys {
+		_, _ = fmt.Fprintf(h, "%s=%d;", k, dict[k])
+	}
+	return hex.EncodeToString(h.Sum(nil))[:16]
+}
+
+func buildHandshakeResponse(includeDict bool, user any) ([]byte, error) {
 	sys := map[string]any{
 		"heartbeat":  env.Heartbeat.Seconds(),
 		"servertime": time.Now().UTC().Unix(),
 	}
 	if dict, ok := message.GetDictionary(); ok {
-		sys["dict"] = dict
+		sys["dictVersion"] = dictVersion
+		if includeDict {
+			sys["dict"] = dict
+		}
 	}
 
 	hrdata := map[string]any{
-		"code": 200,
+		"code": HandshakeCodeOK,
 		"sys":  sys,
+	}
+	if user != nil {
+		hrdata["user"] = user
 	}
 
 	data, err := json.Marshal(hrdata)
 	if err != nil {
+		return nil, err
+	}
+	return codec.Encode(packet.Handshake, data)
+}
+
+func encodeHandshakeError(err error) ([]byte, error) {
+	code := HandshakeCodeError
+	var hsErr *HandshakeError
+	if errors.As(err, &hsErr) && hsErr.Code != 0 {
+		code = hsErr.Code
+	}
+	res := map[string]any{"code": code}
+	if hsErr != nil && hsErr.Message != "" {
+		res["message"] = hsErr.Message
+	}
+	data, marshalErr := json.Marshal(res)
+	if marshalErr != nil {
+		return nil, marshalErr
+	}
+	return codec.Encode(packet.Handshake, data)
+}
+
+func extractClientDictVersion(data []byte) string {
+	if len(data) == 0 {
+		return ""
+	}
+	var req struct {
+		Sys struct {
+			DictVersion string `json:"dictVersion"`
+		} `json:"sys"`
+	}
+	if err := json.Unmarshal(data, &req); err != nil {
+		return ""
+	}
+	return req.Sys.DictVersion
+}
+
+func cache() {
+	if dict, ok := message.GetDictionary(); ok {
+		dictVersion = computeDictVersion(dict)
+	} else {
+		dictVersion = ""
+	}
+
+	var err error
+	hrd, err = buildHandshakeResponse(true, nil)
+	if err != nil {
 		panic(err)
 	}
 
-	hrd, err = codec.Encode(packet.Handshake, data)
+	hrdNoDict, err = buildHandshakeResponse(false, nil)
 	if err != nil {
 		panic(err)
 	}
@@ -296,10 +368,41 @@ func (h *LocalHandler) processPacket(a *agent, p *packet.Packet) error {
 	switch p.Type {
 	case packet.Handshake:
 		if err := env.HandshakeValidator(a.session, p.Data); err != nil {
+			if errPkt, encErr := encodeHandshakeError(err); encErr == nil {
+				_ = a.writeConn(errPkt)
+			}
 			return err
 		}
 
-		if err := a.writeConn(hrd); err != nil {
+		var userPayload any
+		if handler := env.HandshakeHandler; handler != nil {
+			var err error
+			userPayload, err = handler(a.session, p.Data)
+			if err != nil {
+				if errPkt, encErr := encodeHandshakeError(err); encErr == nil {
+					_ = a.writeConn(errPkt)
+				}
+				return err
+			}
+		}
+
+		clientDictVer := extractClientDictVersion(p.Data)
+		includeDict := dictVersion == "" || clientDictVer != dictVersion
+
+		var respPkt []byte
+		if userPayload != nil {
+			var err error
+			respPkt, err = buildHandshakeResponse(includeDict, userPayload)
+			if err != nil {
+				return err
+			}
+		} else if !includeDict && len(hrdNoDict) > 0 {
+			respPkt = hrdNoDict
+		} else {
+			respPkt = hrd
+		}
+
+		if err := a.writeConn(respPkt); err != nil {
 			return err
 		}
 
