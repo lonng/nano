@@ -196,7 +196,7 @@ func (n *Node) initNode() error {
 	clusterpb.RegisterMemberServer(n.server, n)
 
 	go func() {
-		if err := n.server.Serve(listener); err != nil {
+		if err := n.server.Serve(listener); err != nil && !errors.Is(err, grpc.ErrServerStopped) {
 			log.Fatalf("Failed to start gRPC server: %v", err)
 		}
 	}()
