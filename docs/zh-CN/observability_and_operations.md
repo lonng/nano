@@ -1,0 +1,134 @@
+---
+title: "可观测性与运维"
+description: "通过 Metrics 钩子、/healthz /readyz /stats 探针、Kubernetes 部署清单、优雅退出与容器化 E2E 测试保障 Nano 生产稳定运行。"
+group: production
+order: 30
+---
+
+# 可观测性与运维
+
+Nano 提供零外部依赖的遥测指标钩子、开箱即用的 Kubernetes 健康探针端点、确定性的优雅退出会话排空机制以及多拓扑容器化 E2E 测试套件，助你从容运维生产级游戏集群。
+
+## 健康检查、就绪探针与运行态快照（`WithHealthAddr`）
+
+通过 `nano.WithHealthAddr(":18080")` 即可启用内置 HTTP 诊断服务：
+
+| 端点 | 用途 | 响应说明 |
+| --- | --- | --- |
+| `GET /healthz` | 存活探针（Liveness） | 进程存活期间始终返回 `200 OK`（`{"status":"ok"}`）。 |
+| `GET /readyz` | 就绪探针（Readiness） | 节点就绪后返回 `200 OK`（`{"status":"ready"}`）；调用 `Node.Shutdown()` 后立即切换为 `503 Service Unavailable`（`{"status":"not_ready"}`）。 |
+| `GET /stats` | 实时运行态 JSON 快照 | 序列化输出 `cluster.StatsSnapshot`，便于接入监控看板、告警及泄漏巡检。 |
+
+`/stats` 返回示例：
+
+```json
+{
+  "serviceAddr": "gate-1:34571",
+  "label": "gate-1",
+  "ready": true,
+  "connections": 1420,
+  "activeSessions": 1420,
+  "schedulerQueueDepth": 0,
+  "localServices": ["gate"],
+  "remoteServices": ["chat", "room"],
+  "clusterMembers": 5
+}
+```
+
+## 监控指标接入（`WithMetrics`）
+
+通过 `nano.WithMetrics(&cluster.MetricsHooks{...})` 可将连接数计数器与请求耗时直方图无缝对接至 Prometheus、OpenTelemetry 或 StatsD，同时保持 Nano 框架零第三方依赖：
+
+```go
+nano.WithMetrics(&cluster.MetricsHooks{
+	ConnectionOpened: func() { activeConnsGauge.Inc() },
+	ConnectionClosed: func() { activeConnsGauge.Dec() },
+	HandlerCompleted: func(route string, d time.Duration, err error) {
+		status := "ok"
+		if err != nil {
+			status = "error"
+		}
+		handlerLatency.WithLabelValues(route, status).Observe(d.Seconds())
+	},
+	RPCCallCompleted: func(route string, d time.Duration, err error) {
+		rpcLatency.WithLabelValues(route).Observe(d.Seconds())
+	},
+})
+```
+
+此外，你可以随时通过 `scheduler.QueueLen()` 观测全局调度队列背压深度，或通过 `service.Connections.Count()` 获取当前活跃连接数。
+
+## 优雅退出流程
+
+当 Nano 进程收到 `SIGINT`、`SIGQUIT` 或 `SIGTERM` 信号（或主动调用 `nano.Shutdown()`）时，`Node.Shutdown()` 会严格按以下顺序执行优雅退出：
+
+1. 将节点状态置为 `ready = false`，`/readyz` 立即返回 `503 Service Unavailable`，通知负载均衡摘除新流量。
+2. 按注册顺序的逆序依次执行所有组件的 `BeforeShutdown()` 与 `Shutdown()` 钩子。
+3. 停止集群心跳保活协程。
+4. 在 Gate/单机节点上排空活跃客户端会话，向各会话访问过的所有后端节点投递 `SessionClosed` 通知，并关闭客户端连接。
+5. 向 Master（或外部 `cluster.Discovery`）注销当前节点。
+6. 关闭出向 gRPC 连接池、客户端监听器与 HTTP 健康检查服务，并调用 `grpc.Server.GracefulStop()`。
+
+## Kubernetes 部署示例
+
+```yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nano-gate
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: nano-gate
+  template:
+    metadata:
+      labels:
+        app: nano-gate
+    spec:
+      terminationGracePeriodSeconds: 30
+      containers:
+        - name: gate
+          image: ghcr.io/your-org/nano-game:latest
+          args:
+            - --role=gate
+            - --master=nano-master:34567
+            - --client-addr=:24590
+            - --health-addr=:18081
+          ports:
+            - name: client
+              containerPort: 24590
+            - name: health
+              containerPort: 18081
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: health
+            initialDelaySeconds: 2
+            periodSeconds: 5
+```
+
+## 容器化 E2E、混沌与高并发测试
+
+Nano 在 [`tests/e2e`](../../tests/e2e/README.md) 中内置了一套完整的容器化端到端测试框架，包含 5 套 Docker Compose 拓扑与 4 条并行 GitHub Actions 流水线：
+
+```bash
+# 单机 TCP、TLS 1.2+、IPFilter、MaxConnections、HandshakeTimeout、SingleSession、Hybrid TCP+WS
+make e2e-standalone-tcp-tls
+make e2e-standalone-hybrid
+
+# 多节点集群路由、Session.Sync、Session.Call、跨网关批量推送、KeyedQueue
+make e2e-cluster-minimal
+make e2e-cluster-sharded
+make e2e-examples-cluster
+
+# 容器实时故障注入（docker kill、Master 重启、Gate SIGTERM）及 48 并发客户端压测与泄漏检测
+make e2e-chaos
+make e2e-stress
+```

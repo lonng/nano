@@ -1,0 +1,240 @@
+---
+title: "快速开始"
+description: "从零构建你的第一个 Nano 实时服务器，掌握组件、处理器、会话、分组与中间件等核心能力。"
+group: start
+order: 10
+---
+
+# 快速开始
+
+本指南将带你使用 Nano 构建一个完整的实时服务器：一个同时支持 WebSocket 与裸 TCP 的聊天室，全面演练 Nano 的核心原语——组件、处理器、会话、分组、中间件以及统一错误处理。
+
+## 前置要求
+
+- **Go 1.26 或更高版本**
+- 熟悉基本的 Go Modules 使用方式
+
+本教程的完整可运行版本位于 [`examples/demo/chat`](../../examples/demo/chat)。
+
+## 安装
+
+```bash
+go get github.com/lonng/nano
+```
+
+## 核心概念
+
+### 组件
+
+Nano 应用由一组低耦合的**组件（Component）**拼装而成。每个组件均实现 `component.Component` 接口，提供四个生命周期钩子：
+
+- `Init()` — 在服务器启动阶段、开始接收客户端流量之前执行。
+- `AfterInit()` — 在所有已注册组件的 `Init()` 均执行完毕后调用。
+- `BeforeShutdown()` — 服务器开始优雅退出时，按注册顺序的**逆序**执行。
+- `Shutdown()` — 在所有 `BeforeShutdown()` 钩子完成后，按注册顺序的**逆序**执行。
+
+只需嵌入 `component.Base` 即可获得默认的空实现，按需重写对应钩子：
+
+```go
+type Room struct {
+	component.Base
+	group *nano.Group
+}
+```
+
+### 处理器
+
+**处理器（Handler）**是组件上用于响应客户端消息的导出方法。只要方法满足以下两种签名之一，Nano 即可在启动时通过反射自动注册：
+
+```go
+// 强类型载荷处理器（由已配置的 Serializer 自动反序列化）
+func (r *Room) Message(s *session.Session, msg *UserMessage) error {
+	return r.group.Broadcast("onMessage", msg)
+}
+
+// 原始字节载荷处理器（直接接收底层二进制字节）
+func (r *Room) Ping(s *session.Session, raw []byte) error {
+	return s.Response(raw)
+}
+```
+
+Nano 默认采用 Protocol Buffers（`serialize/protobuf`）进行序列化；如需使用 JSON，可传入 `nano.WithSerializer(json.NewSerializer())`。
+
+### 路由
+
+**路由（Route）**用于定位服务端处理器或客户端推送事件：
+
+- **客户端到服务端路由**采用 `<Service>.<Handler>` 格式（例如 `room.message` 或 `Room.Message`），可通过 `component.WithName` 与 `component.WithNameFunc` 自定义命名规则。
+- **服务端到客户端路由**用于标识服务端主动推送的事件名称（例如 `onMessage`、`onNewUser`）。
+
+### 会话
+
+`*session.Session` 代表一个活跃的客户端连接，提供以下能力：
+
+- 全局唯一的 Snowflake 会话 ID（`s.ID()`）以及可选的业务用户绑定（`s.Bind(uid)` / `s.UID()`）。
+- 并发安全的连接级键值存储（`s.Set`、`s.String`、`s.Int64`、`s.State`、`s.Restore`）。
+- 客户端消息收发（`s.Response`、`s.Push`、`s.Kick("reason")`）以及集群跨节点调用（`s.Call`、`s.RPC`、`s.Sync`）。
+- 全局生命周期事件钩子（`session.Lifetime.OnClosed`、`session.Lifetime.OnBound`）。
+
+### 分组
+
+`*nano.Group` 用于维护一组具名会话集合，提供高效的广播（`Broadcast`）和条件组播（`Multicast`）扇出能力。每次调用仅序列化一次消息载荷，并分发至所有匹配的会话。在分布式集群模式下，发往同一 Gate 网关节点的推送会自动合并为单次批量 RPC（`HandleBatchPush`）。
+
+### 消息类型
+
+| 类型 | 方向 | 说明 |
+| --- | --- | --- |
+| **Request** | 客户端 -> 服务端 | 携带消息 ID 用于请求-响应关联，服务端通过 `s.Response(v)` 回复。 |
+| **Response** | 服务端 -> 客户端 | 携带相同消息 ID，用于回复客户端的 `Request`。 |
+| **Notify** | 客户端 -> 服务端 | 单向通知消息（Fire-and-Forget），无需服务端响应。 |
+| **Push** | 服务端 -> 客户端 | 服务端主动推送的事件消息，通过 `s.Push`、`Group.Broadcast` 或 `Group.Multicast` 发送。 |
+
+## 构建聊天室服务器
+
+下面的示例通过 `nano.WithHybridTransport(true)` 在 `:3250` 单端口同时接入裸 TCP 和 WebSocket 客户端，结合 `nano.WithMiddleware` 记录处理器耗时，并通过 `nano.WithErrorHandler` 返回结构化错误响应：
+
+```go
+package main
+
+import (
+	"fmt"
+	"log"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/lonng/nano"
+	"github.com/lonng/nano/component"
+	"github.com/lonng/nano/pipeline"
+	"github.com/lonng/nano/scheduler"
+	"github.com/lonng/nano/serialize/json"
+	"github.com/lonng/nano/session"
+)
+
+type (
+	Room struct {
+		component.Base
+		group *nano.Group
+		timer *scheduler.Timer
+	}
+
+	UserMessage struct {
+		Name    string `json:"name"`
+		Content string `json:"content"`
+	}
+
+	NewUser struct {
+		Content string `json:"content"`
+	}
+
+	AllMembers struct {
+		Members []int64 `json:"members"`
+	}
+
+	JoinResponse struct {
+		Code   int    `json:"code"`
+		Result string `json:"result"`
+	}
+
+	ErrorResponse struct {
+		Error string `json:"error"`
+	}
+)
+
+func NewRoom() *Room {
+	return &Room{group: nano.NewGroup("room")}
+}
+
+func (r *Room) AfterInit() {
+	session.Lifetime.OnClosed(func(s *session.Session) {
+		_ = r.group.Leave(s)
+	})
+	r.timer = scheduler.NewTimer(time.Minute, func() {
+		log.Printf("active room members: %d", r.group.Count())
+	})
+}
+
+func (r *Room) BeforeShutdown() {
+	if r.timer != nil {
+		r.timer.Stop()
+	}
+}
+
+func (r *Room) Join(s *session.Session, _ []byte) error {
+	if err := s.Bind(s.ID()); err != nil {
+		return err
+	}
+	if err := s.Push("onMembers", &AllMembers{Members: r.group.Members()}); err != nil {
+		return err
+	}
+	if err := r.group.Broadcast("onNewUser", &NewUser{
+		Content: fmt.Sprintf("User %d joined the room", s.UID()),
+	}); err != nil {
+		return err
+	}
+	if err := r.group.Add(s); err != nil {
+		return err
+	}
+	return s.Response(&JoinResponse{Result: "success"})
+}
+
+func (r *Room) Message(_ *session.Session, msg *UserMessage) error {
+	return r.group.Broadcast("onMessage", msg)
+}
+
+func main() {
+	components := &component.Components{}
+	components.Register(
+		NewRoom(),
+		component.WithName("room"),
+		component.WithNameFunc(strings.ToLower),
+	)
+
+	nano.Listen(":3250",
+		nano.WithHybridTransport(true),
+		nano.WithWSPath("/nano"),
+		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
+		nano.WithSerializer(json.NewSerializer()),
+		nano.WithComponents(components),
+		nano.WithHealthAddr(":18080"),
+		nano.WithMiddleware(func(next pipeline.HandlerFunc) pipeline.HandlerFunc {
+			return func(s *session.Session, msg *pipeline.Message) error {
+				start := time.Now()
+				err := next(s, msg)
+				log.Printf("route=%s sid=%d duration=%s err=%v", msg.Route, s.ID(), time.Since(start), err)
+				return err
+			}
+		}),
+		nano.WithErrorHandler(func(s *session.Session, _ string, err error) {
+			if s.LastMid() > 0 {
+				_ = s.Response(&ErrorResponse{Error: err.Error()})
+			}
+		}),
+	)
+}
+```
+
+## 测试你的服务器
+
+你可以使用任意兼容 Pomelo 协议的 WebSocket/TCP SDK 连接该服务器，也可以直接使用 Nano 内置的多传输测试客户端（`tests/e2e/client`）在 Go 中发起连接：
+
+```go
+ctx := context.Background()
+c, err := client.DialWS(ctx, "ws://127.0.0.1:3250/nano")
+// 或在同一端口通过裸 TCP 连接：
+// c, err := client.DialTCP(ctx, "127.0.0.1:3250")
+```
+
+通过 `nano.WithHealthAddr(":18080")` 开启的健康检查服务，你可以随时查看运行时诊断信息：
+
+```bash
+curl http://127.0.0.1:18080/healthz
+curl http://127.0.0.1:18080/readyz
+curl http://127.0.0.1:18080/stats
+```
+
+## 下一步
+
+- 阅读[设计模式](./design_patterns.md)，深入理解单协程调度、异步 I/O、`LocalScheduler` 与 `KeyedQueue`。
+- 阅读[通信协议](./communication_protocol.md)与[路由压缩](./route_compression.md)，掌握底层二进制报文结构。
+- 阅读[分布式集群](./clustering.md)，了解如何水平扩展至 Master、Gate 与 Backend 多节点架构。
