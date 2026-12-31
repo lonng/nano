@@ -79,6 +79,7 @@ type options struct {
 	tlsConfig        *tls.Config
 	enableHeartbeat  bool
 	skipHandshake    bool
+	dict             map[string]uint16
 }
 
 // Option customizes a Client created via DialTCP, DialTCPTLS, or DialWS.
@@ -121,6 +122,20 @@ func WithHeartbeat(enable bool) Option {
 func WithSkipHandshake() Option {
 	return func(o *options) {
 		o.skipHandshake = true
+	}
+}
+
+// WithDict pre-populates the client's route compression dictionary (useful
+// when reconnecting with a cached dictVersion where the server omits sys.dict).
+func WithDict(dict map[string]uint16) Option {
+	return func(o *options) {
+		if len(dict) == 0 {
+			return
+		}
+		o.dict = make(map[string]uint16, len(dict))
+		for k, v := range dict {
+			o.dict[k] = v
+		}
 	}
 }
 
@@ -272,6 +287,9 @@ func newClient(ctx context.Context, tr frameTransport, o options) (*Client, erro
 		responses:   make(map[uint64]chan []byte),
 		pushChans:   make(map[string]chan []byte),
 		pushHandler: make(map[string]func([]byte)),
+	}
+	if len(o.dict) > 0 {
+		c.wire.setDict(o.dict)
 	}
 
 	go c.readLoop()
