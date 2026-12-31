@@ -90,14 +90,16 @@ func (c *cluster) Register(_ context.Context, req *clusterpb.RegisterRequest) (*
 		}
 		pool, err := c.rpcClient.getConnPool(m.memberInfo.ServiceAddr)
 		if err != nil {
-			return nil, err
+			log.Println("Failed to get conn pool for peer during Register:", m.memberInfo.ServiceAddr, err)
+			continue
 		}
 		client := clusterpb.NewMemberClient(pool.Get())
 		ctx, cancel := rpcContext()
 		_, err = client.NewMember(ctx, newMember)
 		cancel()
 		if err != nil {
-			return nil, err
+			log.Println("Failed to notify peer NewMember during Register:", m.memberInfo.ServiceAddr, err)
+			continue
 		}
 	}
 
@@ -144,14 +146,16 @@ func (c *cluster) Unregister(_ context.Context, req *clusterpb.UnregisterRequest
 	for _, m := range peers {
 		pool, err := c.rpcClient.getConnPool(m.memberInfo.ServiceAddr)
 		if err != nil {
-			return nil, err
+			log.Println("Failed to get conn pool for peer during Unregister:", m.memberInfo.ServiceAddr, err)
+			continue
 		}
 		client := clusterpb.NewMemberClient(pool.Get())
 		ctx, cancel := rpcContext()
 		_, err = client.DelMember(ctx, delMember)
 		cancel()
 		if err != nil {
-			return nil, err
+			log.Println("Failed to notify peer DelMember during Unregister:", m.memberInfo.ServiceAddr, err)
+			continue
 		}
 	}
 
