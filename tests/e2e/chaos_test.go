@@ -60,8 +60,8 @@ func waitReady(t *testing.T, baseURL string, timeout time.Duration) {
 
 func TestClusterChaos(t *testing.T) {
 	composeFile := envOr("E2E_CHAOS_COMPOSE", "docker/compose.cluster-chaos.yml")
-	gate1TCP := envOr("E2E_CHAOS_GATE1_TCP", "127.0.0.1:34591")
-	gate2TCP := envOr("E2E_CHAOS_GATE2_TCP", "127.0.0.1:34592")
+	gate1TCP := envOr("E2E_CHAOS_GATE1_TCP", "127.0.0.1:24591")
+	gate2TCP := envOr("E2E_CHAOS_GATE2_TCP", "127.0.0.1:24592")
 	masterHealth := envOr("E2E_CHAOS_MASTER_HEALTH", "http://127.0.0.1:18080")
 	gate1Health := envOr("E2E_CHAOS_GATE1_HEALTH", "http://127.0.0.1:18081")
 	gate2Health := envOr("E2E_CHAOS_GATE2_HEALTH", "http://127.0.0.1:18082")

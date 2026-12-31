@@ -40,7 +40,7 @@ go build
 ./cluster chat --listen "127.0.0.1:34580" --health-addr :18082
 
 # 3. Start the gate node (supports --transport ws|tcp|hybrid)
-./cluster gate --listen "127.0.0.1:34570" --gate-address "127.0.0.1:34590" --transport hybrid --node-id 2 --health-addr :18081
+./cluster gate --listen "127.0.0.1:34570" --gate-address "127.0.0.1:24590" --transport hybrid --node-id 2 --health-addr :18081
 ```
 
 Open `http://127.0.0.1:12345/web/` in multiple browser tabs to chat across the cluster.

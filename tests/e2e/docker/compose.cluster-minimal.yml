@@ -48,7 +48,7 @@ services:
       NANO_LABEL: gate-1
       NANO_MASTER: "master:34567"
       NANO_LISTEN: "gate-1:34570"
-      NANO_CLIENT_ADDR: ":34590"
+      NANO_CLIENT_ADDR: ":24590"
       NANO_HEALTH_ADDR: ":18081"
       NANO_TRANSPORT: hybrid
       NANO_NODE_ID: "11"
@@ -59,7 +59,7 @@ services:
       room-1:
         condition: service_healthy
     ports:
-      - "34590:34590"
+      - "24590:24590"
       - "18081:18081"
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://127.0.0.1:18081/readyz"]
