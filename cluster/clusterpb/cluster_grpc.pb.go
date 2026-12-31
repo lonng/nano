@@ -205,6 +205,7 @@ const (
 	Member_DelMember_FullMethodName      = "/clusterpb.Member/DelMember"
 	Member_SessionClosed_FullMethodName  = "/clusterpb.Member/SessionClosed"
 	Member_CloseSession_FullMethodName   = "/clusterpb.Member/CloseSession"
+	Member_SyncSession_FullMethodName    = "/clusterpb.Member/SyncSession"
 )
 
 // MemberClient is the client API for Member service.
@@ -219,6 +220,7 @@ type MemberClient interface {
 	DelMember(ctx context.Context, in *DelMemberRequest, opts ...grpc.CallOption) (*DelMemberResponse, error)
 	SessionClosed(ctx context.Context, in *SessionClosedRequest, opts ...grpc.CallOption) (*SessionClosedResponse, error)
 	CloseSession(ctx context.Context, in *CloseSessionRequest, opts ...grpc.CallOption) (*CloseSessionResponse, error)
+	SyncSession(ctx context.Context, in *SyncSessionRequest, opts ...grpc.CallOption) (*SyncSessionResponse, error)
 }
 
 type memberClient struct {
@@ -309,6 +311,16 @@ func (c *memberClient) CloseSession(ctx context.Context, in *CloseSessionRequest
 	return out, nil
 }
 
+func (c *memberClient) SyncSession(ctx context.Context, in *SyncSessionRequest, opts ...grpc.CallOption) (*SyncSessionResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SyncSessionResponse)
+	err := c.cc.Invoke(ctx, Member_SyncSession_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // MemberServer is the server API for Member service.
 // All implementations must embed UnimplementedMemberServer
 // for forward compatibility.
@@ -321,6 +333,7 @@ type MemberServer interface {
 	DelMember(context.Context, *DelMemberRequest) (*DelMemberResponse, error)
 	SessionClosed(context.Context, *SessionClosedRequest) (*SessionClosedResponse, error)
 	CloseSession(context.Context, *CloseSessionRequest) (*CloseSessionResponse, error)
+	SyncSession(context.Context, *SyncSessionRequest) (*SyncSessionResponse, error)
 	mustEmbedUnimplementedMemberServer()
 }
 
@@ -354,6 +367,9 @@ func (UnimplementedMemberServer) SessionClosed(context.Context, *SessionClosedRe
 }
 func (UnimplementedMemberServer) CloseSession(context.Context, *CloseSessionRequest) (*CloseSessionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method CloseSession not implemented")
+}
+func (UnimplementedMemberServer) SyncSession(context.Context, *SyncSessionRequest) (*SyncSessionResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SyncSession not implemented")
 }
 func (UnimplementedMemberServer) mustEmbedUnimplementedMemberServer() {}
 func (UnimplementedMemberServer) testEmbeddedByValue()                {}
@@ -520,6 +536,24 @@ func _Member_CloseSession_Handler(srv interface{}, ctx context.Context, dec func
 	return interceptor(ctx, in, info, handler)
 }
 
+func _Member_SyncSession_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SyncSessionRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(MemberServer).SyncSession(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: Member_SyncSession_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(MemberServer).SyncSession(ctx, req.(*SyncSessionRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // Member_ServiceDesc is the grpc.ServiceDesc for Member service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -558,6 +592,10 @@ var Member_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "CloseSession",
 			Handler:    _Member_CloseSession_Handler,
+		},
+		{
+			MethodName: "SyncSession",
+			Handler:    _Member_SyncSession_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

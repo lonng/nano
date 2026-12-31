@@ -22,6 +22,7 @@ package cluster
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -41,6 +42,13 @@ import (
 	"github.com/lonng/nano/session"
 	"google.golang.org/grpc"
 )
+
+func rpcContext() (context.Context, context.CancelFunc) {
+	if env.RPCTimeout > 0 {
+		return context.WithTimeout(context.Background(), env.RPCTimeout)
+	}
+	return context.Background(), func() {}
+}
 
 // Options holds the configuration parameters for a cluster Node.
 type Options struct {
@@ -179,7 +187,9 @@ func (n *Node) initNode() error {
 			},
 		}
 		for {
-			resp, err := client.Register(context.Background(), request)
+			ctx, cancel := rpcContext()
+			resp, err := client.Register(ctx, request)
+			cancel()
 			if err == nil {
 				n.handler.initRemoteService(resp.Members)
 				n.cluster.initMembers(resp.Members)
@@ -221,7 +231,10 @@ func (n *Node) Shutdown() {
 			request := &clusterpb.UnregisterRequest{
 				ServiceAddr: n.ServiceAddr,
 			}
-			if _, err = client.Unregister(context.Background(), request); err != nil {
+			ctx, cancel := rpcContext()
+			_, err = client.Unregister(ctx, request)
+			cancel()
+			if err != nil {
 				log.Println("Failed to unregister node from master:", err)
 			}
 		}
@@ -321,7 +334,7 @@ func (n *Node) deleteSession(sid int64) {
 	n.mu.Unlock()
 }
 
-func (n *Node) findOrCreateSession(sid int64, gateAddr string) (*session.Session, error) {
+func (n *Node) findOrCreateSession(sid int64, gateAddr string, uid int64, clientAddr string) (*session.Session, error) {
 	n.mu.RLock()
 	s, found := n.sessions[sid]
 	n.mu.RUnlock()
@@ -335,12 +348,20 @@ func (n *Node) findOrCreateSession(sid int64, gateAddr string) (*session.Session
 			gateClient: clusterpb.NewMemberClient(conns.Get()),
 			rpcHandler: n.handler.remoteProcess,
 			gateAddr:   gateAddr,
+			remoteAddr: clientAddr,
 		}
-		s = session.New(ac)
+		s = session.NewWithID(sid, ac)
 		ac.session = s
 		n.mu.Lock()
-		n.sessions[sid] = s
+		if existing, exists := n.sessions[sid]; exists {
+			s = existing
+		} else {
+			n.sessions[sid] = s
+		}
 		n.mu.Unlock()
+	}
+	if uid > 0 && s.UID() != uid {
+		_ = s.Bind(uid)
 	}
 	return s, nil
 }
@@ -351,7 +372,7 @@ func (n *Node) HandleRequest(_ context.Context, req *clusterpb.RequestMessage) (
 	if !found {
 		return nil, fmt.Errorf("cluster: service not found on current node: %s", req.Route)
 	}
-	s, err := n.findOrCreateSession(req.SessionId, req.GateAddr)
+	s, err := n.findOrCreateSession(req.SessionId, req.GateAddr, req.Uid, req.RemoteAddr)
 	if err != nil {
 		return nil, err
 	}
@@ -371,7 +392,7 @@ func (n *Node) HandleNotify(_ context.Context, req *clusterpb.NotifyMessage) (*c
 	if !found {
 		return nil, fmt.Errorf("cluster: service not found on current node: %s", req.Route)
 	}
-	s, err := n.findOrCreateSession(req.SessionId, req.GateAddr)
+	s, err := n.findOrCreateSession(req.SessionId, req.GateAddr, req.Uid, req.RemoteAddr)
 	if err != nil {
 		return nil, err
 	}
@@ -412,8 +433,18 @@ func (n *Node) NewMember(_ context.Context, req *clusterpb.NewMemberRequest) (*c
 // DelMember implements clusterpb.MemberServer.
 func (n *Node) DelMember(_ context.Context, req *clusterpb.DelMemberRequest) (*clusterpb.DelMemberResponse, error) {
 	log.Println("Remove cluster member:", req.String())
-	n.handler.delMember(req.ServiceAddr)
-	n.cluster.delMember(req.ServiceAddr)
+	if n.handler != nil {
+		n.handler.delMember(req.ServiceAddr)
+	}
+	if n.cluster != nil {
+		n.cluster.delMember(req.ServiceAddr)
+	}
+	// Invalidate sticky routes pointing at the removed member across active sessions.
+	n.mu.RLock()
+	for _, s := range n.sessions {
+		s.Router().DeleteAddress(req.ServiceAddr)
+	}
+	n.mu.RUnlock()
 	return &clusterpb.DelMemberResponse{}, nil
 }
 
@@ -445,6 +476,28 @@ func (n *Node) CloseSession(_ context.Context, req *clusterpb.CloseSessionReques
 	return &clusterpb.CloseSessionResponse{}, nil
 }
 
+// SyncSession implements clusterpb.MemberServer by updating the bound UID and
+// state of the target gate session.
+func (n *Node) SyncSession(_ context.Context, req *clusterpb.SyncSessionRequest) (*clusterpb.SyncSessionResponse, error) {
+	s := n.findSession(req.SessionId)
+	if s == nil {
+		return &clusterpb.SyncSessionResponse{}, fmt.Errorf("cluster: session not found: %d", req.SessionId)
+	}
+	if req.Uid > 0 {
+		if err := s.Bind(req.Uid); err != nil {
+			return &clusterpb.SyncSessionResponse{}, err
+		}
+	}
+	if len(req.State) > 0 {
+		var data map[string]any
+		if err := json.Unmarshal(req.State, &data); err != nil {
+			return &clusterpb.SyncSessionResponse{}, err
+		}
+		s.Restore(data)
+	}
+	return &clusterpb.SyncSessionResponse{}, nil
+}
+
 func (n *Node) keepalive() {
 	if n.keepaliveExit == nil {
 		n.keepaliveExit = make(chan struct{})
@@ -459,13 +512,16 @@ func (n *Node) keepalive() {
 			return
 		}
 		masterCli := clusterpb.NewMasterClient(pool.Get())
-		if _, err := masterCli.Heartbeat(context.Background(), &clusterpb.HeartbeatRequest{
+		ctx, cancel := rpcContext()
+		_, err = masterCli.Heartbeat(ctx, &clusterpb.HeartbeatRequest{
 			MemberInfo: &clusterpb.MemberInfo{
 				Label:       n.Label,
 				ServiceAddr: n.ServiceAddr,
 				Services:    n.handler.LocalService(),
 			},
-		}); err != nil {
+		})
+		cancel()
+		if err != nil {
 			log.Println("Failed to send member heartbeat:", err)
 		}
 	}

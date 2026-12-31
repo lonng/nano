@@ -21,7 +21,7 @@
 package cluster
 
 import (
-	"context"
+	"encoding/json"
 	"net"
 
 	"github.com/lonng/nano/cluster/clusterpb"
@@ -30,8 +30,14 @@ import (
 	"github.com/lonng/nano/session"
 )
 
-// acceptor implements session.NetworkEntity on backend nodes, forwarding pushes,
-// responses, and close requests back to the originating gate node over gRPC.
+type remoteAddr string
+
+func (r remoteAddr) Network() string { return "tcp" }
+func (r remoteAddr) String() string  { return string(r) }
+
+// acceptor implements session.NetworkEntity, session.Kicker, and session.Syncer
+// on backend nodes, forwarding pushes, responses, close/kick requests, and
+// session state synchronization back to the originating gate node over gRPC.
 type acceptor struct {
 	sid        int64
 	gateClient clusterpb.MemberClient
@@ -39,6 +45,7 @@ type acceptor struct {
 	lastMid    uint64
 	rpcHandler rpcHandler
 	gateAddr   string
+	remoteAddr string
 }
 
 // Push implements session.NetworkEntity.
@@ -52,7 +59,9 @@ func (a *acceptor) Push(route string, v any) error {
 		Route:     route,
 		Data:      data,
 	}
-	_, err = a.gateClient.HandlePush(context.Background(), request)
+	ctx, cancel := rpcContext()
+	defer cancel()
+	_, err = a.gateClient.HandlePush(ctx, request)
 	return err
 }
 
@@ -92,7 +101,9 @@ func (a *acceptor) ResponseMid(mid uint64, v any) error {
 		Id:        mid,
 		Data:      data,
 	}
-	_, err = a.gateClient.HandleResponse(context.Background(), request)
+	ctx, cancel := rpcContext()
+	defer cancel()
+	_, err = a.gateClient.HandleResponse(ctx, request)
 	return err
 }
 
@@ -101,7 +112,9 @@ func (a *acceptor) Close() error {
 	request := &clusterpb.CloseSessionRequest{
 		SessionId: a.sid,
 	}
-	_, err := a.gateClient.CloseSession(context.Background(), request)
+	ctx, cancel := rpcContext()
+	defer cancel()
+	_, err := a.gateClient.CloseSession(ctx, request)
 	return err
 }
 
@@ -113,11 +126,39 @@ func (a *acceptor) Kick(reason string) error {
 		Reason:    reason,
 		Kick:      true,
 	}
-	_, err := a.gateClient.CloseSession(context.Background(), request)
+	ctx, cancel := rpcContext()
+	defer cancel()
+	_, err := a.gateClient.CloseSession(ctx, request)
 	return err
 }
 
-// RemoteAddr implements session.NetworkEntity.
-func (*acceptor) RemoteAddr() net.Addr {
+// Sync implements session.Syncer by pushing the session's bound UID and
+// JSON-encoded key-value state back to the originating gate node.
+func (a *acceptor) Sync(uid int64, data map[string]any) error {
+	var stateBytes []byte
+	if len(data) > 0 {
+		var err error
+		stateBytes, err = json.Marshal(data)
+		if err != nil {
+			return err
+		}
+	}
+	request := &clusterpb.SyncSessionRequest{
+		SessionId: a.sid,
+		Uid:       uid,
+		State:     stateBytes,
+	}
+	ctx, cancel := rpcContext()
+	defer cancel()
+	_, err := a.gateClient.SyncSession(ctx, request)
+	return err
+}
+
+// RemoteAddr implements session.NetworkEntity. It returns the client's remote
+// address forwarded by the gate node, or mock.NetAddr if unavailable.
+func (a *acceptor) RemoteAddr() net.Addr {
+	if a.remoteAddr != "" {
+		return remoteAddr(a.remoteAddr)
+	}
 	return mock.NetAddr{}
 }

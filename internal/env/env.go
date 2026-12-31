@@ -63,6 +63,10 @@ var (
 	// TimerPrecision controls the tick interval of the global scheduler timer.
 	TimerPrecision = time.Second
 
+	// RPCTimeout bounds inter-node cluster gRPC calls. A non-positive value
+	// disables the deadline.
+	RPCTimeout = 10 * time.Second
+
 	// Serializer encodes and decodes handler message payloads.
 	Serializer serialize.Serializer
 

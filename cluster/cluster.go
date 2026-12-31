@@ -93,7 +93,10 @@ func (c *cluster) Register(_ context.Context, req *clusterpb.RegisterRequest) (*
 			return nil, err
 		}
 		client := clusterpb.NewMemberClient(pool.Get())
-		if _, err = client.NewMember(context.Background(), newMember); err != nil {
+		ctx, cancel := rpcContext()
+		_, err = client.NewMember(ctx, newMember)
+		cancel()
+		if err != nil {
 			return nil, err
 		}
 	}
@@ -144,7 +147,10 @@ func (c *cluster) Unregister(_ context.Context, req *clusterpb.UnregisterRequest
 			return nil, err
 		}
 		client := clusterpb.NewMemberClient(pool.Get())
-		if _, err = client.DelMember(context.Background(), delMember); err != nil {
+		ctx, cancel := rpcContext()
+		_, err = client.DelMember(ctx, delMember)
+		cancel()
+		if err != nil {
 			return nil, err
 		}
 	}
@@ -199,9 +205,12 @@ func (c *cluster) checkMemberHeartbeat() {
 		c.mu.RUnlock()
 
 		for _, addr := range expired {
-			if _, err := c.Unregister(context.Background(), &clusterpb.UnregisterRequest{
+			ctx, cancel := rpcContext()
+			_, err := c.Unregister(ctx, &clusterpb.UnregisterRequest{
 				ServiceAddr: addr,
-			}); err != nil {
+			})
+			cancel()
+			if err != nil {
 				log.Println("Heartbeat unregister failed:", err)
 			}
 		}
@@ -226,17 +235,6 @@ func (c *cluster) checkMemberHeartbeat() {
 
 func (c *cluster) setRPCClient(client *rpcClient) {
 	c.rpcClient = client
-}
-
-func (c *cluster) remoteAddrs() []string {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-
-	addrs := make([]string, 0, len(c.members))
-	for _, m := range c.members {
-		addrs = append(addrs, m.memberInfo.ServiceAddr)
-	}
-	return addrs
 }
 
 func (c *cluster) initMembers(members []*clusterpb.MemberInfo) {

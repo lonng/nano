@@ -41,6 +41,8 @@ message RequestMessage {
     uint64 id = 3;
     string route = 4;
     bytes data = 5;
+    int64 uid = 6;
+    string remoteAddr = 7;
 }
 
 message NotifyMessage {
@@ -48,6 +50,8 @@ message NotifyMessage {
     int64 sessionId = 2;
     string route = 3;
     bytes data = 4;
+    int64 uid = 5;
+    string remoteAddr = 6;
 }
 
 message ResponseMessage {
@@ -90,6 +94,14 @@ message CloseSessionRequest {
 
 message CloseSessionResponse {}
 
+message SyncSessionRequest {
+    int64 sessionId = 1;
+    int64 uid = 2;
+    bytes state = 3;
+}
+
+message SyncSessionResponse {}
+
 service Member {
     rpc HandleRequest (RequestMessage) returns (MemberHandleResponse) {}
     rpc HandleNotify (NotifyMessage) returns (MemberHandleResponse) {}
@@ -100,4 +112,5 @@ service Member {
     rpc DelMember (DelMemberRequest) returns (DelMemberResponse) {}
     rpc SessionClosed(SessionClosedRequest) returns(SessionClosedResponse) {}
     rpc CloseSession(CloseSessionRequest) returns(CloseSessionResponse) {}
+    rpc SyncSession(SyncSessionRequest) returns(SyncSessionResponse) {}
 }

@@ -104,6 +104,14 @@ func WithHeartbeatInterval(d time.Duration) Option {
 	}
 }
 
+// WithRPCTimeout sets the timeout applied to inter-node cluster gRPC calls.
+// Passing a duration <= 0 disables the deadline.
+func WithRPCTimeout(d time.Duration) Option {
+	return func(_ *cluster.Options) {
+		env.RPCTimeout = d
+	}
+}
+
 // WithCheckOriginFunc sets the WebSocket origin validation callback.
 func WithCheckOriginFunc(fn func(*http.Request) bool) Option {
 	return func(_ *cluster.Options) {
