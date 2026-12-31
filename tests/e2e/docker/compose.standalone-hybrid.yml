@@ -1,0 +1,25 @@
+services:
+  standalone-hybrid:
+    build:
+      context: ../../..
+      dockerfile: tests/e2e/docker/Dockerfile
+    environment:
+      NANO_ROLE: standalone
+      NANO_LABEL: standalone-hybrid
+      NANO_LISTEN: ":3260"
+      NANO_CLIENT_ADDR: ":3260"
+      NANO_HEALTH_ADDR: ":18082"
+      NANO_TRANSPORT: hybrid
+      NANO_HEARTBEAT: "2s"
+      NANO_USE_DICT: "true"
+      NANO_MIN_CLIENT_VERSION: "1.0.0"
+      NANO_WRITE_FLUSH_INTERVAL: "15ms"
+      NANO_NODE_ID: "3"
+    ports:
+      - "3260:3260"
+      - "18082:18082"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:18082/readyz"]
+      interval: 1s
+      timeout: 2s
+      retries: 20
