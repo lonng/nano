@@ -37,16 +37,16 @@ func (r remoteAddr) Network() string { return "tcp" }
 func (r remoteAddr) String() string  { return string(r) }
 
 // acceptor implements session.NetworkEntity, session.Kicker, session.Syncer,
-// session.BatchPusher, and session.Caller on backend nodes, forwarding pushes,
+// session.BatchPusher, and session.Caller on domain nodes, forwarding pushes,
 // responses, close/kick requests, session sync, and RPC calls over gRPC.
 type acceptor struct {
 	sid         int64
-	gateClient  clusterpb.MemberClient
+	edgeClient  clusterpb.MemberClient
 	session     *session.Session
 	lastMid     uint64
 	rpcHandler  rpcHandler
 	callHandler callHandler
-	gateAddr    string
+	edgeAddr    string
 	remoteAddr  string
 }
 
@@ -63,18 +63,18 @@ func (a *acceptor) Push(route string, v any) error {
 	}
 	ctx, cancel := rpcContext()
 	defer cancel()
-	_, err = a.gateClient.HandlePush(ctx, request)
+	_, err = a.edgeClient.HandlePush(ctx, request)
 	return err
 }
 
-// BatchKey implements session.BatchPusher by identifying the originating gate
-// address shared by sessions routed through the same gate node.
+// BatchKey implements session.BatchPusher by identifying the originating edge
+// address shared by sessions routed through the same edge node.
 func (a *acceptor) BatchKey() string {
-	return a.gateAddr
+	return a.edgeAddr
 }
 
 // BatchPush implements session.BatchPusher by delivering a single gRPC batch
-// push to the originating gate node for all specified sessionIDs.
+// push to the originating edge node for all specified sessionIDs.
 func (a *acceptor) BatchPush(sessionIDs []int64, route string, data []byte) error {
 	if len(sessionIDs) == 0 {
 		return nil
@@ -86,7 +86,7 @@ func (a *acceptor) BatchPush(sessionIDs []int64, route string, data []byte) erro
 	}
 	ctx, cancel := rpcContext()
 	defer cancel()
-	_, err := a.gateClient.HandleBatchPush(ctx, request)
+	_, err := a.edgeClient.HandleBatchPush(ctx, request)
 	return err
 }
 
@@ -138,7 +138,7 @@ func (a *acceptor) ResponseMid(mid uint64, v any) error {
 	}
 	ctx, cancel := rpcContext()
 	defer cancel()
-	_, err = a.gateClient.HandleResponse(ctx, request)
+	_, err = a.edgeClient.HandleResponse(ctx, request)
 	return err
 }
 
@@ -149,11 +149,11 @@ func (a *acceptor) Close() error {
 	}
 	ctx, cancel := rpcContext()
 	defer cancel()
-	_, err := a.gateClient.CloseSession(ctx, request)
+	_, err := a.edgeClient.CloseSession(ctx, request)
 	return err
 }
 
-// Kick implements session.Kicker by requesting the originating gate node to
+// Kick implements session.Kicker by requesting the originating edge node to
 // send a protocol-level kick notification before closing the client session.
 func (a *acceptor) Kick(reason string) error {
 	request := &clusterpb.CloseSessionRequest{
@@ -163,12 +163,12 @@ func (a *acceptor) Kick(reason string) error {
 	}
 	ctx, cancel := rpcContext()
 	defer cancel()
-	_, err := a.gateClient.CloseSession(ctx, request)
+	_, err := a.edgeClient.CloseSession(ctx, request)
 	return err
 }
 
 // Sync implements session.Syncer by pushing the session's bound UID and
-// JSON-encoded key-value state back to the originating gate node.
+// JSON-encoded key-value state back to the originating edge node.
 func (a *acceptor) Sync(uid int64, data map[string]any) error {
 	var stateBytes []byte
 	if len(data) > 0 {
@@ -185,12 +185,12 @@ func (a *acceptor) Sync(uid int64, data map[string]any) error {
 	}
 	ctx, cancel := rpcContext()
 	defer cancel()
-	_, err := a.gateClient.SyncSession(ctx, request)
+	_, err := a.edgeClient.SyncSession(ctx, request)
 	return err
 }
 
 // RemoteAddr implements session.NetworkEntity. It returns the client's remote
-// address forwarded by the gate node, or mock.NetAddr if unavailable.
+// address forwarded by the edge node, or mock.NetAddr if unavailable.
 func (a *acceptor) RemoteAddr() net.Addr {
 	if a.remoteAddr != "" {
 		return remoteAddr(a.remoteAddr)

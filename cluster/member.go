@@ -29,7 +29,7 @@ import (
 
 // Member describes a node registered in a Nano cluster.
 type Member struct {
-	isCoordinator   bool
+	isSeed          bool
 	memberInfo      *clusterpb.MemberInfo
 	lastHeartbeatAt time.Time
 }
@@ -41,6 +41,6 @@ func (m *Member) MemberInfo() *clusterpb.MemberInfo {
 
 // String implements fmt.Stringer.
 func (m *Member) String() string {
-	return fmt.Sprintf("Coordinator: %t MemberInfo: %s LastHeartbeatAt: %s",
-		m.isCoordinator, m.memberInfo.String(), m.lastHeartbeatAt.String())
+	return fmt.Sprintf("Seed: %t MemberInfo: %s LastHeartbeatAt: %s",
+		m.isSeed, m.memberInfo.String(), m.lastHeartbeatAt.String())
 }

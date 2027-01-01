@@ -50,8 +50,8 @@ func TestAcceptorBatchPushAndGateHandleBatchPush(t *testing.T) {
 	stub := &stubBatchMemberClient{}
 	ac := &acceptor{
 		sid:        101,
-		gateAddr:   "127.0.0.1:5000",
-		gateClient: stub,
+		edgeAddr:   "127.0.0.1:5000",
+		edgeClient: stub,
 	}
 	if ac.BatchKey() != "127.0.0.1:5000" {
 		t.Fatalf("BatchKey() = %q, want 127.0.0.1:5000", ac.BatchKey())

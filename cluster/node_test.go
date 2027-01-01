@@ -34,29 +34,29 @@ import (
 )
 
 type (
-	MasterComponent struct{ component.Base }
-	GateComponent   struct{ component.Base }
-	GameComponent   struct{ component.Base }
+	SeedComponent   struct{ component.Base }
+	EdgeComponent   struct{ component.Base }
+	DomainComponent struct{ component.Base }
 )
 
-func (c *MasterComponent) Test(s *session.Session, _ []byte) error {
-	return s.Push("test", &testdata.Pong{Content: "master server pong"})
+func (c *SeedComponent) Test(s *session.Session, _ []byte) error {
+	return s.Push("test", &testdata.Pong{Content: "seed node pong"})
 }
 
-func (c *GateComponent) Test(s *session.Session, _ *testdata.Ping) error {
-	return s.Push("test", &testdata.Pong{Content: "gate server pong"})
+func (c *EdgeComponent) Test(s *session.Session, _ *testdata.Ping) error {
+	return s.Push("test", &testdata.Pong{Content: "edge node pong"})
 }
 
-func (c *GateComponent) Test2(s *session.Session, _ *testdata.Ping) error {
-	return s.Response(&testdata.Pong{Content: "gate server pong2"})
+func (c *EdgeComponent) Test2(s *session.Session, _ *testdata.Ping) error {
+	return s.Response(&testdata.Pong{Content: "edge node pong2"})
 }
 
-func (c *GameComponent) Test(s *session.Session, _ []byte) error {
-	return s.Push("test", &testdata.Pong{Content: "game server pong"})
+func (c *DomainComponent) Test(s *session.Session, _ []byte) error {
+	return s.Push("test", &testdata.Pong{Content: "domain node pong"})
 }
 
-func (c *GameComponent) Test2(s *session.Session, _ *testdata.Ping) error {
-	return s.Response(&testdata.Pong{Content: "game server pong2"})
+func (c *DomainComponent) Test2(s *session.Session, _ *testdata.Ping) error {
+	return s.Response(&testdata.Pong{Content: "domain node pong2"})
 }
 
 func assertStringSlice(t *testing.T, got, want []string) {
@@ -66,69 +66,124 @@ func assertStringSlice(t *testing.T, got, want []string) {
 	}
 }
 
+func TestNodeRole(t *testing.T) {
+	tests := []struct {
+		name string
+		opts cluster.Options
+		want string
+	}{
+		{
+			name: "default unified node",
+			opts: cluster.Options{ClientAddr: ":3250"},
+			want: cluster.RoleUnified,
+		},
+		{
+			name: "elastic unified node with seed and client ingress",
+			opts: cluster.Options{IsSeed: true, ClientAddr: ":3250"},
+			want: cluster.RoleUnified,
+		},
+		{
+			name: "seed node",
+			opts: cluster.Options{IsSeed: true},
+			want: cluster.RoleSeed,
+		},
+		{
+			name: "edge node with seed addr",
+			opts: cluster.Options{SeedAddr: "127.0.0.1:24560", ClientAddr: ":24590"},
+			want: cluster.RoleEdge,
+		},
+		{
+			name: "domain node with seed addr",
+			opts: cluster.Options{SeedAddr: "127.0.0.1:24560"},
+			want: cluster.RoleDomain,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			n := &cluster.Node{Options: tc.opts}
+			if got := n.Role(); got != tc.want {
+				t.Fatalf("Role() = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestNodeStartup(t *testing.T) {
 	go scheduler.Sched()
 	defer scheduler.Close()
 
-	masterComps := &component.Components{}
-	masterComps.Register(&MasterComponent{})
-	masterNode := &cluster.Node{
+	seedComps := &component.Components{}
+	seedComps.Register(&SeedComponent{})
+	seedNode := &cluster.Node{
 		Options: cluster.Options{
-			IsCoordinator: true,
-			Components:    masterComps,
+			IsSeed:     true,
+			Components: seedComps,
 		},
 		ServiceAddr: "127.0.0.1:4450",
 	}
-	if err := masterNode.Startup(); err != nil {
-		t.Fatalf("masterNode.Startup failed: %v", err)
+	if err := seedNode.Startup(); err != nil {
+		t.Fatalf("seedNode.Startup failed: %v", err)
 	}
-	defer masterNode.Shutdown()
+	defer seedNode.Shutdown()
 
-	masterHandler := masterNode.Handler()
-	assertStringSlice(t, masterHandler.LocalService(), []string{"MasterComponent"})
+	if seedNode.Role() != cluster.RoleSeed {
+		t.Fatalf("seedNode.Role() = %q, want %q", seedNode.Role(), cluster.RoleSeed)
+	}
 
-	member1Comps := &component.Components{}
-	member1Comps.Register(&GateComponent{})
-	memberNode1 := &cluster.Node{
+	seedHandler := seedNode.Handler()
+	assertStringSlice(t, seedHandler.LocalService(), []string{"SeedComponent"})
+
+	edgeComps := &component.Components{}
+	edgeComps.Register(&EdgeComponent{})
+	edgeNode := &cluster.Node{
 		Options: cluster.Options{
-			AdvertiseAddr: "127.0.0.1:4450",
-			ClientAddr:    "127.0.0.1:14452",
-			Components:    member1Comps,
+			SeedAddr:   "127.0.0.1:4450",
+			ClientAddr: "127.0.0.1:14452",
+			Components: edgeComps,
 		},
 		ServiceAddr: "127.0.0.1:14451",
 	}
-	if err := memberNode1.Startup(); err != nil {
-		t.Fatalf("memberNode1.Startup failed: %v", err)
+	if err := edgeNode.Startup(); err != nil {
+		t.Fatalf("edgeNode.Startup failed: %v", err)
 	}
-	defer memberNode1.Shutdown()
+	defer edgeNode.Shutdown()
 
-	member1Handler := memberNode1.Handler()
-	assertStringSlice(t, masterHandler.LocalService(), []string{"MasterComponent"})
-	assertStringSlice(t, masterHandler.RemoteService(), []string{"GateComponent"})
-	assertStringSlice(t, member1Handler.LocalService(), []string{"GateComponent"})
-	assertStringSlice(t, member1Handler.RemoteService(), []string{"MasterComponent"})
+	if edgeNode.Role() != cluster.RoleEdge {
+		t.Fatalf("edgeNode.Role() = %q, want %q", edgeNode.Role(), cluster.RoleEdge)
+	}
 
-	member2Comps := &component.Components{}
-	member2Comps.Register(&GameComponent{})
-	memberNode2 := &cluster.Node{
+	edgeHandler := edgeNode.Handler()
+	assertStringSlice(t, seedHandler.LocalService(), []string{"SeedComponent"})
+	assertStringSlice(t, seedHandler.RemoteService(), []string{"EdgeComponent"})
+	assertStringSlice(t, edgeHandler.LocalService(), []string{"EdgeComponent"})
+	assertStringSlice(t, edgeHandler.RemoteService(), []string{"SeedComponent"})
+
+	domainComps := &component.Components{}
+	domainComps.Register(&DomainComponent{})
+	domainNode := &cluster.Node{
 		Options: cluster.Options{
-			AdvertiseAddr: "127.0.0.1:4450",
-			Components:    member2Comps,
+			SeedAddr:   "127.0.0.1:4450",
+			Components: domainComps,
 		},
 		ServiceAddr: "127.0.0.1:24451",
 	}
-	if err := memberNode2.Startup(); err != nil {
-		t.Fatalf("memberNode2.Startup failed: %v", err)
+	if err := domainNode.Startup(); err != nil {
+		t.Fatalf("domainNode.Startup failed: %v", err)
 	}
-	defer memberNode2.Shutdown()
+	defer domainNode.Shutdown()
 
-	member2Handler := memberNode2.Handler()
-	assertStringSlice(t, masterHandler.LocalService(), []string{"MasterComponent"})
-	assertStringSlice(t, masterHandler.RemoteService(), []string{"GameComponent", "GateComponent"})
-	assertStringSlice(t, member1Handler.LocalService(), []string{"GateComponent"})
-	assertStringSlice(t, member1Handler.RemoteService(), []string{"GameComponent", "MasterComponent"})
-	assertStringSlice(t, member2Handler.LocalService(), []string{"GameComponent"})
-	assertStringSlice(t, member2Handler.RemoteService(), []string{"GateComponent", "MasterComponent"})
+	if domainNode.Role() != cluster.RoleDomain {
+		t.Fatalf("domainNode.Role() = %q, want %q", domainNode.Role(), cluster.RoleDomain)
+	}
+
+	domainHandler := domainNode.Handler()
+	assertStringSlice(t, seedHandler.LocalService(), []string{"SeedComponent"})
+	assertStringSlice(t, seedHandler.RemoteService(), []string{"DomainComponent", "EdgeComponent"})
+	assertStringSlice(t, edgeHandler.LocalService(), []string{"EdgeComponent"})
+	assertStringSlice(t, edgeHandler.RemoteService(), []string{"DomainComponent", "SeedComponent"})
+	assertStringSlice(t, domainHandler.LocalService(), []string{"DomainComponent"})
+	assertStringSlice(t, domainHandler.RemoteService(), []string{"EdgeComponent", "SeedComponent"})
 
 	connector := io.NewConnector()
 	defer connector.Close()
@@ -148,42 +203,42 @@ func TestNodeStartup(t *testing.T) {
 		onResult <- string(data.([]byte))
 	})
 
-	if err := connector.Notify("GateComponent.Test", &testdata.Ping{Content: "ping"}); err != nil {
-		t.Fatalf("Notify GateComponent.Test failed: %v", err)
+	if err := connector.Notify("EdgeComponent.Test", &testdata.Ping{Content: "ping"}); err != nil {
+		t.Fatalf("Notify EdgeComponent.Test failed: %v", err)
 	}
-	if got := <-onResult; !strings.Contains(got, "gate server pong") {
+	if got := <-onResult; !strings.Contains(got, "edge node pong") {
 		t.Fatalf("unexpected response %q", got)
 	}
 
-	if err := connector.Notify("GameComponent.Test", &testdata.Ping{Content: "ping"}); err != nil {
-		t.Fatalf("Notify GameComponent.Test failed: %v", err)
+	if err := connector.Notify("DomainComponent.Test", &testdata.Ping{Content: "ping"}); err != nil {
+		t.Fatalf("Notify DomainComponent.Test failed: %v", err)
 	}
-	if got := <-onResult; !strings.Contains(got, "game server pong") {
+	if got := <-onResult; !strings.Contains(got, "domain node pong") {
 		t.Fatalf("unexpected response %q", got)
 	}
 
-	if err := connector.Request("GateComponent.Test2", &testdata.Ping{Content: "ping"}, func(data any) {
+	if err := connector.Request("EdgeComponent.Test2", &testdata.Ping{Content: "ping"}, func(data any) {
 		onResult <- string(data.([]byte))
 	}); err != nil {
-		t.Fatalf("Request GateComponent.Test2 failed: %v", err)
+		t.Fatalf("Request EdgeComponent.Test2 failed: %v", err)
 	}
-	if got := <-onResult; !strings.Contains(got, "gate server pong2") {
+	if got := <-onResult; !strings.Contains(got, "edge node pong2") {
 		t.Fatalf("unexpected response %q", got)
 	}
 
-	if err := connector.Request("GameComponent.Test2", &testdata.Ping{Content: "ping"}, func(data any) {
+	if err := connector.Request("DomainComponent.Test2", &testdata.Ping{Content: "ping"}, func(data any) {
 		onResult <- string(data.([]byte))
 	}); err != nil {
-		t.Fatalf("Request GameComponent.Test2 failed: %v", err)
+		t.Fatalf("Request DomainComponent.Test2 failed: %v", err)
 	}
-	if got := <-onResult; !strings.Contains(got, "game server pong2") {
+	if got := <-onResult; !strings.Contains(got, "domain node pong2") {
 		t.Fatalf("unexpected response %q", got)
 	}
 
-	if err := connector.Notify("MasterComponent.Test", &testdata.Ping{Content: "ping"}); err != nil {
-		t.Fatalf("Notify MasterComponent.Test failed: %v", err)
+	if err := connector.Notify("SeedComponent.Test", &testdata.Ping{Content: "ping"}); err != nil {
+		t.Fatalf("Notify SeedComponent.Test failed: %v", err)
 	}
-	if got := <-onResult; !strings.Contains(got, "master server pong") {
+	if got := <-onResult; !strings.Contains(got, "seed node pong") {
 		t.Fatalf("unexpected response %q", got)
 	}
 }

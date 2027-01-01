@@ -19,177 +19,177 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	Coordinator_Register_FullMethodName   = "/clusterpb.Coordinator/Register"
-	Coordinator_Unregister_FullMethodName = "/clusterpb.Coordinator/Unregister"
-	Coordinator_Heartbeat_FullMethodName  = "/clusterpb.Coordinator/Heartbeat"
+	Seed_Register_FullMethodName   = "/clusterpb.Seed/Register"
+	Seed_Unregister_FullMethodName = "/clusterpb.Seed/Unregister"
+	Seed_Heartbeat_FullMethodName  = "/clusterpb.Seed/Heartbeat"
 )
 
-// CoordinatorClient is the client API for Coordinator service.
+// SeedClient is the client API for Seed service.
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
-type CoordinatorClient interface {
+type SeedClient interface {
 	Register(ctx context.Context, in *RegisterRequest, opts ...grpc.CallOption) (*RegisterResponse, error)
 	Unregister(ctx context.Context, in *UnregisterRequest, opts ...grpc.CallOption) (*UnregisterResponse, error)
 	Heartbeat(ctx context.Context, in *HeartbeatRequest, opts ...grpc.CallOption) (*HeartbeatResponse, error)
 }
 
-type coordinatorClient struct {
+type seedClient struct {
 	cc grpc.ClientConnInterface
 }
 
-func NewCoordinatorClient(cc grpc.ClientConnInterface) CoordinatorClient {
-	return &coordinatorClient{cc}
+func NewSeedClient(cc grpc.ClientConnInterface) SeedClient {
+	return &seedClient{cc}
 }
 
-func (c *coordinatorClient) Register(ctx context.Context, in *RegisterRequest, opts ...grpc.CallOption) (*RegisterResponse, error) {
+func (c *seedClient) Register(ctx context.Context, in *RegisterRequest, opts ...grpc.CallOption) (*RegisterResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RegisterResponse)
-	err := c.cc.Invoke(ctx, Coordinator_Register_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, Seed_Register_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *coordinatorClient) Unregister(ctx context.Context, in *UnregisterRequest, opts ...grpc.CallOption) (*UnregisterResponse, error) {
+func (c *seedClient) Unregister(ctx context.Context, in *UnregisterRequest, opts ...grpc.CallOption) (*UnregisterResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(UnregisterResponse)
-	err := c.cc.Invoke(ctx, Coordinator_Unregister_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, Seed_Unregister_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-func (c *coordinatorClient) Heartbeat(ctx context.Context, in *HeartbeatRequest, opts ...grpc.CallOption) (*HeartbeatResponse, error) {
+func (c *seedClient) Heartbeat(ctx context.Context, in *HeartbeatRequest, opts ...grpc.CallOption) (*HeartbeatResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(HeartbeatResponse)
-	err := c.cc.Invoke(ctx, Coordinator_Heartbeat_FullMethodName, in, out, cOpts...)
+	err := c.cc.Invoke(ctx, Seed_Heartbeat_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
 }
 
-// CoordinatorServer is the server API for Coordinator service.
-// All implementations must embed UnimplementedCoordinatorServer
+// SeedServer is the server API for Seed service.
+// All implementations must embed UnimplementedSeedServer
 // for forward compatibility.
-type CoordinatorServer interface {
+type SeedServer interface {
 	Register(context.Context, *RegisterRequest) (*RegisterResponse, error)
 	Unregister(context.Context, *UnregisterRequest) (*UnregisterResponse, error)
 	Heartbeat(context.Context, *HeartbeatRequest) (*HeartbeatResponse, error)
-	mustEmbedUnimplementedCoordinatorServer()
+	mustEmbedUnimplementedSeedServer()
 }
 
-// UnimplementedCoordinatorServer must be embedded to have
+// UnimplementedSeedServer must be embedded to have
 // forward compatible implementations.
 //
 // NOTE: this should be embedded by value instead of pointer to avoid a nil
 // pointer dereference when methods are called.
-type UnimplementedCoordinatorServer struct{}
+type UnimplementedSeedServer struct{}
 
-func (UnimplementedCoordinatorServer) Register(context.Context, *RegisterRequest) (*RegisterResponse, error) {
+func (UnimplementedSeedServer) Register(context.Context, *RegisterRequest) (*RegisterResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Register not implemented")
 }
-func (UnimplementedCoordinatorServer) Unregister(context.Context, *UnregisterRequest) (*UnregisterResponse, error) {
+func (UnimplementedSeedServer) Unregister(context.Context, *UnregisterRequest) (*UnregisterResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Unregister not implemented")
 }
-func (UnimplementedCoordinatorServer) Heartbeat(context.Context, *HeartbeatRequest) (*HeartbeatResponse, error) {
+func (UnimplementedSeedServer) Heartbeat(context.Context, *HeartbeatRequest) (*HeartbeatResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method Heartbeat not implemented")
 }
-func (UnimplementedCoordinatorServer) mustEmbedUnimplementedCoordinatorServer() {}
-func (UnimplementedCoordinatorServer) testEmbeddedByValue()                     {}
+func (UnimplementedSeedServer) mustEmbedUnimplementedSeedServer() {}
+func (UnimplementedSeedServer) testEmbeddedByValue()              {}
 
-// UnsafeCoordinatorServer may be embedded to opt out of forward compatibility for this service.
-// Use of this interface is not recommended, as added methods to CoordinatorServer will
+// UnsafeSeedServer may be embedded to opt out of forward compatibility for this service.
+// Use of this interface is not recommended, as added methods to SeedServer will
 // result in compilation errors.
-type UnsafeCoordinatorServer interface {
-	mustEmbedUnimplementedCoordinatorServer()
+type UnsafeSeedServer interface {
+	mustEmbedUnimplementedSeedServer()
 }
 
-func RegisterCoordinatorServer(s grpc.ServiceRegistrar, srv CoordinatorServer) {
-	// If the following call panics, it indicates UnimplementedCoordinatorServer was
+func RegisterSeedServer(s grpc.ServiceRegistrar, srv SeedServer) {
+	// If the following call panics, it indicates UnimplementedSeedServer was
 	// embedded by pointer and is nil.  This will cause panics if an
 	// unimplemented method is ever invoked, so we test this at initialization
 	// time to prevent it from happening at runtime later due to I/O.
 	if t, ok := srv.(interface{ testEmbeddedByValue() }); ok {
 		t.testEmbeddedByValue()
 	}
-	s.RegisterService(&Coordinator_ServiceDesc, srv)
+	s.RegisterService(&Seed_ServiceDesc, srv)
 }
 
-func _Coordinator_Register_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _Seed_Register_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(RegisterRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(CoordinatorServer).Register(ctx, in)
+		return srv.(SeedServer).Register(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Coordinator_Register_FullMethodName,
+		FullMethod: Seed_Register_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(CoordinatorServer).Register(ctx, req.(*RegisterRequest))
+		return srv.(SeedServer).Register(ctx, req.(*RegisterRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Coordinator_Unregister_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _Seed_Unregister_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(UnregisterRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(CoordinatorServer).Unregister(ctx, in)
+		return srv.(SeedServer).Unregister(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Coordinator_Unregister_FullMethodName,
+		FullMethod: Seed_Unregister_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(CoordinatorServer).Unregister(ctx, req.(*UnregisterRequest))
+		return srv.(SeedServer).Unregister(ctx, req.(*UnregisterRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-func _Coordinator_Heartbeat_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+func _Seed_Heartbeat_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(HeartbeatRequest)
 	if err := dec(in); err != nil {
 		return nil, err
 	}
 	if interceptor == nil {
-		return srv.(CoordinatorServer).Heartbeat(ctx, in)
+		return srv.(SeedServer).Heartbeat(ctx, in)
 	}
 	info := &grpc.UnaryServerInfo{
 		Server:     srv,
-		FullMethod: Coordinator_Heartbeat_FullMethodName,
+		FullMethod: Seed_Heartbeat_FullMethodName,
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
-		return srv.(CoordinatorServer).Heartbeat(ctx, req.(*HeartbeatRequest))
+		return srv.(SeedServer).Heartbeat(ctx, req.(*HeartbeatRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
 
-// Coordinator_ServiceDesc is the grpc.ServiceDesc for Coordinator service.
+// Seed_ServiceDesc is the grpc.ServiceDesc for Seed service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
-var Coordinator_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "clusterpb.Coordinator",
-	HandlerType: (*CoordinatorServer)(nil),
+var Seed_ServiceDesc = grpc.ServiceDesc{
+	ServiceName: "clusterpb.Seed",
+	HandlerType: (*SeedServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
 			MethodName: "Register",
-			Handler:    _Coordinator_Register_Handler,
+			Handler:    _Seed_Register_Handler,
 		},
 		{
 			MethodName: "Unregister",
-			Handler:    _Coordinator_Unregister_Handler,
+			Handler:    _Seed_Unregister_Handler,
 		},
 		{
 			MethodName: "Heartbeat",
-			Handler:    _Coordinator_Heartbeat_Handler,
+			Handler:    _Seed_Heartbeat_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

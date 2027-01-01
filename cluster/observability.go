@@ -81,6 +81,7 @@ func (m *MetricsHooks) OnRPCCallCompleted(route string, duration time.Duration, 
 type StatsSnapshot struct {
 	ServiceAddr         string   `json:"serviceAddr"`
 	Label               string   `json:"label,omitempty"`
+	Role                string   `json:"role"`
 	Ready               bool     `json:"ready"`
 	Connections         int64    `json:"connections"`
 	ActiveSessions      int      `json:"activeSessions"`
@@ -112,6 +113,7 @@ func (n *Node) Stats() StatsSnapshot {
 	return StatsSnapshot{
 		ServiceAddr:         n.ServiceAddr,
 		Label:               n.Label,
+		Role:                n.Role(),
 		Ready:               n.ready.Load(),
 		Connections:         service.Connections.Count(),
 		ActiveSessions:      activeSessions,

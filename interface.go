@@ -56,9 +56,8 @@ var app = &struct {
 // until Shutdown is called or a termination signal (SIGINT, SIGQUIT, SIGTERM)
 // is received.
 //
-// When none of WithCoordinator, WithAdvertiseAddr,
-// WithDiscovery, or WithClientAddr is provided, Listen runs in singleton mode
-// and accepts client connections on addr.
+// When none of WithSeed, WithSeedAddr, WithDiscovery, or WithClientAddr is
+// provided, Listen runs in unified mode and accepts client connections on addr.
 func Listen(addr string, opts ...Option) {
 	if atomic.AddInt32(&running, 1) != 1 {
 		log.Println("Nano is already running")
@@ -81,9 +80,9 @@ func Listen(addr string, opts ...Option) {
 		option(&opt)
 	}
 
-	// Default to singleton mode when running outside a cluster.
-	if !opt.IsCoordinator && opt.AdvertiseAddr == "" && opt.Discovery == nil && opt.ClientAddr == "" {
-		log.Println("Starting Nano server in singleton mode")
+	// Default to unified mode when running outside a cluster.
+	if !opt.IsSeed && opt.SeedAddr == "" && opt.Discovery == nil && opt.ClientAddr == "" {
+		log.Println("Starting Nano node in unified mode")
 		opt.ClientAddr = addr
 	}
 
@@ -100,11 +99,23 @@ func Listen(addr string, opts ...Option) {
 	}
 	runtime.CurrentNode = node
 
-	if node.ClientAddr != "" {
-		log.Println(fmt.Sprintf("Started Nano gate server %s (client=%s, service=%s)",
+	switch node.Role() {
+	case cluster.RoleUnified:
+		if node.IsSeed {
+			log.Println(fmt.Sprintf("Started Nano unified node %s (client=%s, service=%s, seed=true)",
+				app.name, node.ClientAddr, node.ServiceAddr))
+		} else {
+			log.Println(fmt.Sprintf("Started Nano unified node %s (client=%s)",
+				app.name, node.ClientAddr))
+		}
+	case cluster.RoleSeed:
+		log.Println(fmt.Sprintf("Started Nano seed node %s (service=%s)",
+			app.name, node.ServiceAddr))
+	case cluster.RoleEdge:
+		log.Println(fmt.Sprintf("Started Nano edge node %s (client=%s, service=%s)",
 			app.name, node.ClientAddr, node.ServiceAddr))
-	} else {
-		log.Println(fmt.Sprintf("Started Nano backend server %s (service=%s)",
+	default:
+		log.Println(fmt.Sprintf("Started Nano domain node %s (service=%s)",
 			app.name, node.ServiceAddr))
 	}
 

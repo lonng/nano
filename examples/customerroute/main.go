@@ -154,7 +154,7 @@ func runMaster(args *cli.Context) error {
 	}
 
 	opts := []nano.Option{
-		nano.WithCoordinator(),
+		nano.WithSeed(),
 		nano.WithSerializer(json.NewSerializer()),
 		nano.WithDebugMode(),
 	}
@@ -182,7 +182,7 @@ func runGate(args *cli.Context) error {
 	}
 
 	opts := []nano.Option{
-		nano.WithAdvertiseAddr(masterAddr),
+		nano.WithSeedAddr(masterAddr),
 		nano.WithClientAddr(gateAddr),
 		nano.WithComponents(onegate.Services),
 		nano.WithSerializer(json.NewSerializer()),
@@ -225,7 +225,7 @@ func runChat(args *cli.Context) error {
 	session.Lifetime.OnClosed(tworoom.OnSessionClosed)
 
 	opts := []nano.Option{
-		nano.WithAdvertiseAddr(masterAddr),
+		nano.WithSeedAddr(masterAddr),
 		nano.WithComponents(tworoom.Services),
 		nano.WithSerializer(json.NewSerializer()),
 		nano.WithDebugMode(),

@@ -85,7 +85,7 @@ func TestAcceptorSyncAndGateSyncSessionRPC(t *testing.T) {
 	stub := &stubSyncMemberClient{}
 	ac := &acceptor{
 		sid:        5555,
-		gateClient: stub,
+		edgeClient: stub,
 		remoteAddr: "198.51.100.10:1234",
 	}
 	backendSession := session.NewWithID(5555, ac)

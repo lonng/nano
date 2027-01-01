@@ -67,7 +67,7 @@ func main() {
 	log.Printf("Starting gate %s (client=%s, service=%s, coordinator=%s, nodeID=%d)",
 		*label, *clientAddr, *serviceAddr, *coordinatorAddr, *nodeID)
 	nano.Listen(*serviceAddr,
-		nano.WithAdvertiseAddr(*coordinatorAddr),
+		nano.WithSeedAddr(*coordinatorAddr),
 		nano.WithClientAddr(*clientAddr),
 		nano.WithHybridTransport(true),
 		nano.WithWSPath("/nano"),

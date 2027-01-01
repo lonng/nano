@@ -55,32 +55,31 @@ func WithRemoteServiceRoute(route cluster.RemoteServiceRoute) Option {
 	}
 }
 
-// WithAdvertiseAddr configures the coordinator node address that a non-coordinator
-// node registers with. An optional retryInterval overrides the default 3-second
+// WithSeedAddr configures the seed node address that an edge or domain node
+// registers with. An optional retryInterval overrides the default 3-second
 // registration retry delay.
-func WithAdvertiseAddr(addr string, retryInterval ...time.Duration) Option {
+func WithSeedAddr(addr string, retryInterval ...time.Duration) Option {
 	return func(opt *cluster.Options) {
-		opt.AdvertiseAddr = addr
+		opt.SeedAddr = addr
 		if len(retryInterval) > 0 {
 			opt.RetryInterval = retryInterval[0]
 		}
 	}
 }
 
-// WithClientAddr sets the network address on which the node accepts client
-// TCP or WebSocket connections.
+// WithClientAddr sets the network address on which a unified or edge node
+// accepts client TCP, TLS, WebSocket, or Hybrid connections.
 func WithClientAddr(addr string) Option {
 	return func(opt *cluster.Options) {
 		opt.ClientAddr = addr
 	}
 }
 
-// WithCoordinator configures the node to act as the built-in cluster
-// coordinator responsible for member registration, heartbeats, and topology
-// broadcasts.
-func WithCoordinator() Option {
+// WithSeed configures the node to run the built-in cluster seed control plane
+// responsible for member registration, heartbeats, and topology broadcasts.
+func WithSeed() Option {
 	return func(opt *cluster.Options) {
-		opt.IsCoordinator = true
+		opt.IsSeed = true
 	}
 }
 
@@ -324,7 +323,7 @@ func WithHealthAddr(addr string) Option {
 
 // WithDiscovery configures a pluggable cluster.Discovery backend (such as etcd,
 // Consul, NATS, or Kubernetes) for cluster service registration and peer
-// membership updates instead of Nano's built-in Coordinator node.
+// membership updates instead of Nano's built-in Seed node.
 func WithDiscovery(d cluster.Discovery) Option {
 	return func(opt *cluster.Options) {
 		opt.Discovery = d
@@ -332,14 +331,14 @@ func WithDiscovery(d cluster.Discovery) Option {
 }
 
 // WithNodeID configures the Snowflake node ID used to generate unique session
-// IDs across multiple gate nodes. By default, the OS process ID is used.
+// IDs across multiple edge nodes. By default, the OS process ID is used.
 func WithNodeID(nodeID uint64) Option {
 	return func(_ *cluster.Options) {
 		service.ResetNodeID(nodeID)
 	}
 }
 
-// WithUnregisterCallback registers a hook invoked on the coordinator node
+// WithUnregisterCallback registers a hook invoked on the seed node
 // whenever a cluster member unregisters or times out.
 func WithUnregisterCallback(fn func(member cluster.Member)) Option {
 	return func(opt *cluster.Options) {

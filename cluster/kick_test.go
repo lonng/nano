@@ -224,7 +224,7 @@ func TestAcceptorKickForwardsToGate(t *testing.T) {
 	stub := &stubMemberClient{}
 	ac := &acceptor{
 		sid:        9876,
-		gateClient: stub,
+		edgeClient: stub,
 	}
 	s := session.New(ac)
 

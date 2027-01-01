@@ -513,10 +513,10 @@ func (h *LocalHandler) remoteProcess(s *session.Session, msg *message.Message, n
 		copy(data, msg.Data)
 	}
 
-	gateAddr := h.currentNode.ServiceAddr
+	edgeAddr := h.currentNode.ServiceAddr
 	sessionID := s.ID()
 	if v, ok := s.NetworkEntity().(*acceptor); ok {
-		gateAddr = v.gateAddr
+		edgeAddr = v.edgeAddr
 		sessionID = v.sid
 	}
 
@@ -532,7 +532,7 @@ func (h *LocalHandler) remoteProcess(s *session.Session, msg *message.Message, n
 	switch msg.Type {
 	case message.Request:
 		request := &clusterpb.RequestMessage{
-			GateAddr:   gateAddr,
+			EdgeAddr:   edgeAddr,
 			SessionId:  sessionID,
 			Id:         msg.ID,
 			Route:      msg.Route,
@@ -543,7 +543,7 @@ func (h *LocalHandler) remoteProcess(s *session.Session, msg *message.Message, n
 		_, err = client.HandleRequest(ctx, request)
 	case message.Notify:
 		request := &clusterpb.NotifyMessage{
-			GateAddr:   gateAddr,
+			EdgeAddr:   edgeAddr,
 			SessionId:  sessionID,
 			Route:      msg.Route,
 			Data:       data,
@@ -703,10 +703,10 @@ func (h *LocalHandler) callProcess(ctx context.Context, s *session.Session, rout
 		return err
 	}
 
-	gateAddr := h.currentNode.ServiceAddr
+	edgeAddr := h.currentNode.ServiceAddr
 	sessionID := s.ID()
 	if v, ok := s.NetworkEntity().(*acceptor); ok {
-		gateAddr = v.gateAddr
+		edgeAddr = v.edgeAddr
 		sessionID = v.sid
 	}
 
@@ -718,7 +718,7 @@ func (h *LocalHandler) callProcess(ctx context.Context, s *session.Session, rout
 	client := clusterpb.NewMemberClient(pool.Get())
 	start := time.Now()
 	reply, err := client.HandleCall(ctx, &clusterpb.RequestMessage{
-		GateAddr:   gateAddr,
+		EdgeAddr:   edgeAddr,
 		SessionId:  sessionID,
 		Id:         1,
 		Route:      route,

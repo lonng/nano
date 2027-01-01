@@ -86,7 +86,9 @@ func TestHealthAndStatsEndpoints(t *testing.T) {
 	node := &Node{
 		ServiceAddr: "127.0.0.1:4100",
 		Options: Options{
-			Label:      "gate-1",
+			Label:      "edge-1",
+			SeedAddr:   "127.0.0.1:24560",
+			ClientAddr: "127.0.0.1:24590",
 			Components: &component.Components{},
 		},
 		sessions: make(map[int64]*session.Session),
@@ -131,7 +133,7 @@ func TestHealthAndStatsEndpoints(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &snap); err != nil {
 		t.Fatalf("unmarshal /stats failed: %v", err)
 	}
-	if !snap.Ready || snap.Label != "gate-1" || snap.ActiveSessions != 1 || len(snap.LocalServices) != 1 || snap.LocalServices[0] != "room" {
+	if !snap.Ready || snap.Label != "edge-1" || snap.Role != RoleEdge || snap.ActiveSessions != 1 || len(snap.LocalServices) != 1 || snap.LocalServices[0] != "room" {
 		t.Fatalf("unexpected stats snapshot: %+v", snap)
 	}
 }

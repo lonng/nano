@@ -28,7 +28,7 @@ import (
 
 // Discovery abstracts cluster service registration and dynamic peer discovery
 // so external backends (such as etcd, Consul, NATS, or Kubernetes) can replace
-// Nano's built-in Master node without changing application code.
+// Nano's built-in Seed node without changing application code.
 type Discovery interface {
 	// Register publishes self into the service registry and returns the
 	// current list of known cluster members.

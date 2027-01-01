@@ -18,7 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-// Package cluster implements Nano's node runtime, TCP/WebSocket client
-// handling, local and remote service dispatch, and gRPC-based master/member
-// cluster membership management.
+// Package cluster implements Nano's Unified Node runtime, TCP/TLS/WebSocket/
+// Hybrid client ingress, local and remote service dispatch, and gRPC-based
+// Seed/Member cluster membership management.
 package cluster

@@ -130,7 +130,7 @@ func TestSessionRemoteCallOverGRPC(t *testing.T) {
 	}
 
 	// Pre-populate session 4242 on backend with inlineScheduler so test does not depend on global scheduler.Sched.
-	backendSess := session.NewWithID(4242, &acceptor{sid: 4242, gateAddr: "gate-1"})
+	backendSess := session.NewWithID(4242, &acceptor{sid: 4242, edgeAddr: "edge-1"})
 	backendSess.Set("inline", inlineScheduler{})
 	backendNode.storeSession(backendSess)
 

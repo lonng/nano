@@ -2,6 +2,7 @@ package nano
 
 import (
 	"testing"
+	"time"
 
 	"github.com/nano-ecosystem/nano/cluster"
 	"github.com/nano-ecosystem/nano/cluster/clusterpb"
@@ -10,7 +11,9 @@ import (
 
 func TestPreV1NormalizedOptions(t *testing.T) {
 	var opt cluster.Options
-	WithCoordinator()(&opt)
+	WithSeed()(&opt)
+	WithSeedAddr("127.0.0.1:24560", 2*time.Second)(&opt)
+	WithClientAddr("127.0.0.1:24590")(&opt)
 	WithWebSocket(true)(&opt)
 	WithTLSConfig("cert.pem", "key.pem")(&opt)
 	WithRemoteServiceRoute(func(_ string, _ *session.Session, members []*clusterpb.MemberInfo) *clusterpb.MemberInfo {
@@ -21,8 +24,14 @@ func TestPreV1NormalizedOptions(t *testing.T) {
 	})(&opt)
 	WithNodeID(42)(&opt)
 
-	if !opt.IsCoordinator {
-		t.Fatal("expected IsCoordinator to be true")
+	if !opt.IsSeed {
+		t.Fatal("expected IsSeed to be true")
+	}
+	if opt.SeedAddr != "127.0.0.1:24560" || opt.RetryInterval != 2*time.Second {
+		t.Fatalf("unexpected seed addr config: addr=%q retry=%v", opt.SeedAddr, opt.RetryInterval)
+	}
+	if opt.ClientAddr != "127.0.0.1:24590" {
+		t.Fatalf("unexpected ClientAddr: %q", opt.ClientAddr)
 	}
 	if !opt.IsWebSocket {
 		t.Fatal("expected IsWebSocket to be true")

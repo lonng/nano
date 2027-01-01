@@ -21,8 +21,10 @@
 // Package nano provides a lightweight, high-performance game server networking
 // framework for Go.
 //
-// Nano supports both standalone (singleton) servers and multi-node clusters
-// connected via gRPC, with TCP and WebSocket client transports, component-based
-// handler registration, single-goroutine message and timer scheduling, inbound
-// and outbound pipelines, session groups, and pluggable serializers.
+// Nano implements the Unified Node Architecture: the same component codebase
+// runs as a single-process Unified node or scales horizontally across Seed,
+// Edge, and Domain nodes connected over gRPC (or external cluster.Discovery),
+// with TCP/TLS/WebSocket/Hybrid client transports, component-based handler
+// registration, single-goroutine message and timer scheduling, inbound and
+// outbound pipelines, session groups, and pluggable serializers.
 package nano
