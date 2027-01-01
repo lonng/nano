@@ -387,9 +387,9 @@
     <g id="master-node">
       <rect x="910" y="130" width="238" height="128" rx="12" fill="url(#masterGrad)" stroke="#C084FC" stroke-width="1.3" filter="url(#cardShadow)"/>
       <text x="924" y="151" class="sans section-kicker" fill="#7E22CE">Control Plane</text>
-      <rect x="1056" y="138" width="80" height="18" rx="9" fill="#131716" stroke="#D8B4FE"/>
-      <text x="1096" y="150" text-anchor="middle" class="mono mono-xs" fill="#7E22CE">WithMaster</text>
-      <text x="924" y="173" class="sans card-title">Master Node</text>
+      <rect x="1028" y="138" width="110" height="18" rx="9" fill="#131716" stroke="#D8B4FE"/>
+      <text x="1083" y="150" text-anchor="middle" class="mono mono-xs" fill="#7E22CE">WithCoordinator</text>
+      <text x="924" y="173" class="sans card-title">Coordinator Node</text>
       <text x="924" y="194" class="sans card-sub">• Service &amp; member directory</text>
       <text x="924" y="212" class="sans card-sub">• Member heartbeat monitoring</text>
       <text x="924" y="230" class="sans card-sub">• Join / leave topology broadcast</text>
@@ -400,7 +400,7 @@
       <rect x="910" y="276" width="238" height="92" rx="12" fill="#181C36" stroke="#818CF8" stroke-width="1.3" filter="url(#cardShadow)"/>
       <text x="924" y="296" class="sans section-kicker" fill="#4338CA">gRPC Mesh &amp; Routing</text>
       <text x="924" y="317" class="sans card-sub">• Sticky <tspan class="mono mono-xs" fill="#312E81">session.Router</tspan> bindings</text>
-      <text x="924" y="335" class="sans card-sub">• <tspan class="mono mono-xs" fill="#312E81">CustomerRemoteServiceRoute</tspan></text>
+      <text x="924" y="335" class="sans card-sub">• <tspan class="mono mono-xs" fill="#312E81">RemoteServiceRoute</tspan></text>
       <text x="924" y="353" class="sans card-sub">• Pooled gRPC client connections</text>
     </g>
 

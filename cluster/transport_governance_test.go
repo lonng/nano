@@ -232,8 +232,8 @@ func TestNativeTCPTLSListener(t *testing.T) {
 	node := &Node{
 		Options: Options{
 			ClientAddr:     "127.0.0.1:0",
-			TSLCertificate: certFile,
-			TSLKey:         keyFile,
+			TLSCertificate: certFile,
+			TLSKey:         keyFile,
 		},
 		sessions: make(map[int64]*session.Session),
 	}

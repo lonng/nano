@@ -55,19 +55,19 @@ func rpcContext() (context.Context, context.CancelFunc) {
 type Options struct {
 	Pipeline                pipeline.Pipeline
 	Middlewares             []pipeline.Middleware
-	IsMaster                bool
+	IsCoordinator           bool
 	AdvertiseAddr           string
 	RetryInterval           time.Duration
 	ClientAddr              string
 	Components              *component.Components
 	Label                   string
-	IsWebsocket             bool
+	IsWebSocket             bool
 	IsHybrid                bool
 	Transport               Transport
-	TSLCertificate          string
-	TSLKey                  string
+	TLSCertificate          string
+	TLSKey                  string
 	UnregisterCallback      func(Member)
-	RemoteServiceRoute      CustomerRemoteServiceRoute
+	RemoteServiceRoute      RemoteServiceRoute
 	SingleSession           bool
 	SingleSessionKickReason string
 	Metrics                 Metrics
@@ -159,8 +159,8 @@ func (n *Node) Startup() error {
 			switch {
 			case n.IsHybrid:
 				n.listenAndServeHybrid()
-			case n.IsWebsocket:
-				if len(n.TSLCertificate) != 0 {
+			case n.IsWebSocket:
+				if len(n.TLSCertificate) != 0 {
 					n.listenAndServeWSTLS()
 				} else {
 					n.listenAndServeWS()
@@ -180,9 +180,9 @@ func (n *Node) Handler() *LocalHandler {
 }
 
 func (n *Node) initNode() error {
-	// Run in singleton mode when neither master, advertise address, nor
+	// Run in singleton mode when neither coordinator, advertise address, nor
 	// external discovery is configured.
-	if !n.IsMaster && n.AdvertiseAddr == "" && n.Discovery == nil {
+	if !n.IsCoordinator && n.AdvertiseAddr == "" && n.Discovery == nil {
 		return nil
 	}
 
@@ -201,11 +201,11 @@ func (n *Node) initNode() error {
 		Services:    n.handler.LocalService(),
 	}
 
-	if n.IsMaster && n.Discovery == nil {
-		clusterpb.RegisterMasterServer(n.server, n.cluster)
+	if n.IsCoordinator && n.Discovery == nil {
+		clusterpb.RegisterCoordinatorServer(n.server, n.cluster)
 		member := &Member{
-			isMaster:   true,
-			memberInfo: selfInfo,
+			isCoordinator: true,
+			memberInfo:    selfInfo,
 		}
 		n.cluster.mu.Lock()
 		n.cluster.members = append(n.cluster.members, member)
@@ -255,12 +255,12 @@ func (n *Node) initNode() error {
 		return nil
 	}
 
-	if !n.IsMaster {
+	if !n.IsCoordinator {
 		pool, err := n.rpcClient.getConnPool(n.AdvertiseAddr)
 		if err != nil {
 			return err
 		}
-		client := clusterpb.NewMasterClient(pool.Get())
+		client := clusterpb.NewCoordinatorClient(pool.Get())
 		request := &clusterpb.RegisterRequest{
 			MemberInfo: selfInfo,
 		}
@@ -344,12 +344,12 @@ func (n *Node) Shutdown() {
 		if err := n.Discovery.Close(); err != nil {
 			log.Println("Failed to close discovery:", err)
 		}
-	} else if !n.IsMaster && n.AdvertiseAddr != "" && n.rpcClient != nil {
+	} else if !n.IsCoordinator && n.AdvertiseAddr != "" && n.rpcClient != nil {
 		pool, err := n.rpcClient.getConnPool(n.AdvertiseAddr)
 		if err != nil {
-			log.Println("Failed to retrieve master connection pool:", err)
+			log.Println("Failed to retrieve coordinator connection pool:", err)
 		} else {
-			client := clusterpb.NewMasterClient(pool.Get())
+			client := clusterpb.NewCoordinatorClient(pool.Get())
 			request := &clusterpb.UnregisterRequest{
 				ServiceAddr: n.ServiceAddr,
 			}
@@ -357,7 +357,7 @@ func (n *Node) Shutdown() {
 			_, err = client.Unregister(ctx, request)
 			cancel()
 			if err != nil {
-				log.Println("Failed to unregister node from master:", err)
+				log.Println("Failed to unregister node from coordinator:", err)
 			}
 		}
 	}
@@ -388,8 +388,8 @@ func (n *Node) listenTCP() (net.Listener, error) {
 		return n.Transport.Listen(n.ClientAddr)
 	}
 	return TCPTransport{
-		CertFile: n.TSLCertificate,
-		KeyFile:  n.TSLKey,
+		CertFile: n.TLSCertificate,
+		KeyFile:  n.TLSKey,
 	}.Listen(n.ClientAddr)
 }
 
@@ -462,7 +462,7 @@ func (n *Node) listenAndServeWSTLS() {
 		n.handler.handleWS(conn)
 	})
 
-	if err := http.ListenAndServeTLS(n.ClientAddr, n.TSLCertificate, n.TSLKey, nil); err != nil {
+	if err := http.ListenAndServeTLS(n.ClientAddr, n.TLSCertificate, n.TLSKey, nil); err != nil {
 		log.Fatal(err.Error())
 	}
 }
@@ -854,18 +854,18 @@ func (n *Node) keepalive() {
 	if n.keepaliveExit == nil {
 		n.keepaliveExit = make(chan struct{})
 	}
-	if n.AdvertiseAddr == "" || n.IsMaster {
+	if n.AdvertiseAddr == "" || n.IsCoordinator {
 		return
 	}
 	heartbeat := func() {
 		pool, err := n.rpcClient.getConnPool(n.AdvertiseAddr)
 		if err != nil {
-			log.Println("Failed to get master RPC connection pool:", err)
+			log.Println("Failed to get coordinator RPC connection pool:", err)
 			return
 		}
-		masterCli := clusterpb.NewMasterClient(pool.Get())
+		coordCli := clusterpb.NewCoordinatorClient(pool.Get())
 		ctx, cancel := rpcContext()
-		_, err = masterCli.Heartbeat(ctx, &clusterpb.HeartbeatRequest{
+		_, err = coordCli.Heartbeat(ctx, &clusterpb.HeartbeatRequest{
 			MemberInfo: &clusterpb.MemberInfo{
 				Label:       n.Label,
 				ServiceAddr: n.ServiceAddr,

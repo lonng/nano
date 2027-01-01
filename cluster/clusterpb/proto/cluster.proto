@@ -29,7 +29,7 @@ message HeartbeatRequest {
 message HeartbeatResponse {
 }
 
-service Master {
+service Coordinator {
     rpc Register (RegisterRequest) returns (RegisterResponse) {}
     rpc Unregister (UnregisterRequest) returns (UnregisterResponse) {}
     rpc Heartbeat (HeartbeatRequest) returns (HeartbeatResponse) {}

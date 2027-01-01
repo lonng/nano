@@ -61,9 +61,9 @@ type rpcHandler func(session *session.Session, msg *message.Message, noCopy bool
 
 type callHandler func(ctx context.Context, s *session.Session, route string, req, resp any) error
 
-// CustomerRemoteServiceRoute selects which remote cluster member handles a
+// RemoteServiceRoute selects which remote cluster member handles a
 // request for service on behalf of session. Returning nil drops the request.
-type CustomerRemoteServiceRoute func(service string, session *session.Session, members []*clusterpb.MemberInfo) *clusterpb.MemberInfo
+type RemoteServiceRoute func(service string, session *session.Session, members []*clusterpb.MemberInfo) *clusterpb.MemberInfo
 
 func computeDictVersion(dict map[string]uint16) string {
 	keys := make([]string, 0, len(dict))

@@ -158,7 +158,7 @@ func main() {
 	http.Handle("/web/", http.StripPrefix("/web/", http.FileServer(http.Dir("web"))))
 
 	nano.Listen(":3250",
-		nano.WithIsWebsocket(true),
+		nano.WithWebSocket(true),
 		nano.WithPipeline(pip),
 		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
 		nano.WithWSPath("/nano"),

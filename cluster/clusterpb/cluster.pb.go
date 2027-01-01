@@ -1332,8 +1332,8 @@ const file_cluster_proto_rawDesc = "" +
 	"\tsessionId\x18\x01 \x01(\x03R\tsessionId\x12\x10\n" +
 	"\x03uid\x18\x02 \x01(\x03R\x03uid\x12\x14\n" +
 	"\x05state\x18\x03 \x01(\fR\x05state\"\x15\n" +
-	"\x13SyncSessionResponse2\xe6\x01\n" +
-	"\x06Master\x12E\n" +
+	"\x13SyncSessionResponse2\xeb\x01\n" +
+	"\vCoordinator\x12E\n" +
 	"\bRegister\x12\x1a.clusterpb.RegisterRequest\x1a\x1b.clusterpb.RegisterResponse\"\x00\x12K\n" +
 	"\n" +
 	"Unregister\x12\x1c.clusterpb.UnregisterRequest\x1a\x1d.clusterpb.UnregisterResponse\"\x00\x12H\n" +
@@ -1399,9 +1399,9 @@ var file_cluster_proto_depIdxs = []int32{
 	0,  // 1: clusterpb.RegisterResponse.members:type_name -> clusterpb.MemberInfo
 	0,  // 2: clusterpb.HeartbeatRequest.memberInfo:type_name -> clusterpb.MemberInfo
 	0,  // 3: clusterpb.NewMemberRequest.memberInfo:type_name -> clusterpb.MemberInfo
-	1,  // 4: clusterpb.Master.Register:input_type -> clusterpb.RegisterRequest
-	3,  // 5: clusterpb.Master.Unregister:input_type -> clusterpb.UnregisterRequest
-	5,  // 6: clusterpb.Master.Heartbeat:input_type -> clusterpb.HeartbeatRequest
+	1,  // 4: clusterpb.Coordinator.Register:input_type -> clusterpb.RegisterRequest
+	3,  // 5: clusterpb.Coordinator.Unregister:input_type -> clusterpb.UnregisterRequest
+	5,  // 6: clusterpb.Coordinator.Heartbeat:input_type -> clusterpb.HeartbeatRequest
 	7,  // 7: clusterpb.Member.HandleRequest:input_type -> clusterpb.RequestMessage
 	8,  // 8: clusterpb.Member.HandleNotify:input_type -> clusterpb.NotifyMessage
 	7,  // 9: clusterpb.Member.HandleCall:input_type -> clusterpb.RequestMessage
@@ -1413,9 +1413,9 @@ var file_cluster_proto_depIdxs = []int32{
 	19, // 15: clusterpb.Member.SessionClosed:input_type -> clusterpb.SessionClosedRequest
 	21, // 16: clusterpb.Member.CloseSession:input_type -> clusterpb.CloseSessionRequest
 	23, // 17: clusterpb.Member.SyncSession:input_type -> clusterpb.SyncSessionRequest
-	2,  // 18: clusterpb.Master.Register:output_type -> clusterpb.RegisterResponse
-	4,  // 19: clusterpb.Master.Unregister:output_type -> clusterpb.UnregisterResponse
-	6,  // 20: clusterpb.Master.Heartbeat:output_type -> clusterpb.HeartbeatResponse
+	2,  // 18: clusterpb.Coordinator.Register:output_type -> clusterpb.RegisterResponse
+	4,  // 19: clusterpb.Coordinator.Unregister:output_type -> clusterpb.UnregisterResponse
+	6,  // 20: clusterpb.Coordinator.Heartbeat:output_type -> clusterpb.HeartbeatResponse
 	13, // 21: clusterpb.Member.HandleRequest:output_type -> clusterpb.MemberHandleResponse
 	13, // 22: clusterpb.Member.HandleNotify:output_type -> clusterpb.MemberHandleResponse
 	14, // 23: clusterpb.Member.HandleCall:output_type -> clusterpb.CallResponse

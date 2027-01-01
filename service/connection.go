@@ -36,9 +36,9 @@ type Connection interface {
 	SessionID() int64
 }
 
-// ResetNodeId reinitializes the global Connections service with the specified
+// ResetNodeID reinitializes the global Connections service with the specified
 // Snowflake node ID.
-func ResetNodeId(nodeID uint64) {
+func ResetNodeID(nodeID uint64) {
 	Connections = newDefaultConnectionServer(nodeID)
 }
 
