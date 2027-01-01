@@ -65,4 +65,4 @@ Wait for **all 11 checks** to turn green before merging (`gh pr checks <pr-numbe
 1. Confirm every Sub-Issue in the Milestone is merged and closed, and `main` is green across all 11 CI jobs.
 2. Open a release preparation PR updating `CHANGELOG.md` (Keep a Changelog format), `nano.VERSION` in `interface.go` (when bumping library version), and any website release metadata.
 3. Merge the release PR once all CI checks pass.
-4. Create and push an annotated Git tag (`git tag -a vX.Y.Z -m "Release vX.Y.Z" && git push origin vX.Y.Z`), publish the GitHub Release (`gh release create vX.Y.Z`), close the Tracking Issue and Milestone, and deploy `website/` to [nano.lonng.org](https://nano.lonng.org) (`cd website && bun run build && bun run test && wrangler deploy`).
+4. Create and push an annotated Git tag (`git tag -a vX.Y.Z -m "Release vX.Y.Z" && git push origin vX.Y.Z`), publish the GitHub Release (`gh release create vX.Y.Z`), close the Tracking Issue and Milestone, and deploy `website/` to [nanogg.dev](https://nanogg.dev) (`cd website && bun run build && bun run test && wrangler deploy`).

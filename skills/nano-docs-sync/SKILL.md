@@ -1,11 +1,11 @@
 ---
 name: nano-docs-sync
-description: 'Update, translate, validate, and deploy Nano documentation across all 6 languages (en, zh-CN, zh-TW, ja, ko, es), vector SVG diagrams, CHANGELOG.md, and the Astro + Pagefind static site (website/ -> https://nano.lonng.org). Use whenever modifying README.md, docs/, website/, or preparing documentation updates for a new Nano feature or release.'
+description: 'Update, translate, validate, and deploy Nano documentation across all 6 languages (en, zh-CN, zh-TW, ja, ko, es), vector SVG diagrams, CHANGELOG.md, and the Astro + Pagefind static site (website/ -> https://nanogg.dev). Use whenever modifying README.md, docs/, website/, or preparing documentation updates for a new Nano feature or release.'
 ---
 
 # Maintaining Nano's 6-Language Documentation & Static Website
 
-Nano publishes its documentation in **6 native languages** (`en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `es`) from a single source of truth (`README.md`, `docs/*.md`, `docs/{locale}/*.md`, `CHANGELOG.md`) consumed directly by the Astro 7 + Tailwind CSS v4 + Pagefind static website in `website/` (`https://nano.lonng.org`).
+Nano publishes its documentation in **6 native languages** (`en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `es`) from a single source of truth (`README.md`, `docs/*.md`, `docs/{locale}/*.md`, `CHANGELOG.md`) consumed directly by the Astro 7 + Tailwind CSS v4 + Pagefind static website in `website/` (`https://nanogg.dev`).
 
 Resolve `references/` paths relative to this skill directory:
 - [6-Locale Structure, Frontmatter & Deployment Checklist](references/locale-checklist.md)
@@ -27,7 +27,7 @@ Resolve `references/` paths relative to this skill directory:
 3. **Never add extra top-level `.md` files to `docs/`.** `website/src/content.config.ts` loads `docs/*.md` (excluding `README.md`) as the 8 user guides, and `website/tests/site.test.ts` enforces exact file parity across all 6 locales. Contributor internals belong in `docs/dev/`.
 4. **Keep light and dark vector SVGs paired.** Architecture and protocol diagrams live in `media/` and `docs/images/` as paired `*.svg` and `*-dark.svg` files.
 5. **Never break relative markdown links or internal website links.** Verify every edit with `make website-test` (`bun run build && bun run test`).
-6. **Keep `nano.lonng.org` AI endpoints in sync.** The website automatically builds `/llms.txt`, `/llms-full.txt`, `/agents.md`, `/skills.json`, and `/skills/<name>.md` from repository files—never hand-edit `website/dist/`.
+6. **Keep `nanogg.dev` AI endpoints in sync.** The website automatically builds `/llms.txt`, `/llms-full.txt`, `/agents.md`, `/skills.json`, and `/skills/<name>.md` from repository files—never hand-edit `website/dist/`.
 
 ## Verification Loop
 
@@ -46,7 +46,7 @@ cd website && bun install --frozen-lockfile && bun run build && bun run test
 
 `bun run test` (`website/tests/site.test.ts`) verifies 6-locale parity, frontmatter alignment, zero broken relative markdown links, zero broken built HTML internal links, and AI/skills integrity.
 
-## Deploying `https://nano.lonng.org`
+## Deploying `https://nanogg.dev`
 
 Nano's website deploys via **Cloudflare Workers Static Assets** (`website/wrangler.jsonc`). Do **not** run `wrangler pages project create`. After merging to `main`, deploy with:
 
@@ -54,4 +54,4 @@ Nano's website deploys via **Cloudflare Workers Static Assets** (`website/wrangl
 cd website && bun install --frozen-lockfile && bun run build && bun run test && wrangler deploy
 ```
 
-Then verify `200 OK` on `https://nano.lonng.org/`, `/zh-CN/`, `/releases`, `/llms.txt`, `/agents.md`, and `/skills.json`.
+Then verify `200 OK` on `https://nanogg.dev/`, `/zh-CN/`, `/releases`, `/llms.txt`, `/agents.md`, and `/skills.json`.

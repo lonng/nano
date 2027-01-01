@@ -10,7 +10,7 @@ const configuredBase = process.env.PUBLIC_SITE_BASE || '/';
 const BASE = configuredBase === '/' ? '/' : `/${configuredBase.replace(/^\/+|\/+$/g, '')}/`;
 
 export default defineConfig({
-  site: 'https://nano.lonng.org',
+  site: 'https://nanogg.dev',
   base: BASE,
   output: 'static',
   trailingSlash: 'never',

@@ -60,5 +60,5 @@ Do **not** add heavy external SDK dependencies (etcd, Consul, Prometheus, OpenTe
 | `docs/{zh-CN,zh-TW,ja,ko,es}/` | Native localized mirrors of `README.md` + all 8 guides (must stay in 100% parity with English) |
 | `docs/images/`, `media/` | Light and dark vector SVG architecture and protocol diagrams (`*.svg` + `*-dark.svg`) |
 | `docs/dev/` | Contributor engineering references (this directory; excluded from user docs collections) |
-| `website/` | Astro 7 + Tailwind CSS v4 + Bun + Pagefind static documentation site deployed to [nano.lonng.org](https://nano.lonng.org) via Cloudflare Workers Static Assets |
+| `website/` | Astro 7 + Tailwind CSS v4 + Bun + Pagefind static documentation site deployed to [nanogg.dev](https://nanogg.dev) via Cloudflare Workers Static Assets |
 | `.github/workflows/` | 5 GitHub Actions workflows running 11 parallel checks on every PR (`go.yml`, `website.yml`, `e2e-standalone.yml`, `e2e-cluster.yml`, `e2e-resilience.yml`) |

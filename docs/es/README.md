@@ -14,14 +14,14 @@
 [pkg-url]: https://pkg.go.dev/github.com/lonng/nano
 [report-badge]: https://goreportcard.com/badge/github.com/lonng/nano
 [report-url]: https://goreportcard.com/report/github.com/lonng/nano
-[site-badge]: https://img.shields.io/badge/docs-nano.lonng.org-0d9488.svg
-[site-url]: https://nano.lonng.org
+[site-badge]: https://img.shields.io/badge/docs-nanogg.dev-0d9488.svg
+[site-url]: https://nanogg.dev
 [license-badge]: https://img.shields.io/badge/license-MIT-blue.svg
 [license-url]: ../../LICENSE
 
 Nano es un framework de red ligero y de alto rendimiento para servidores de videojuegos en Go. Ofrece una arquitectura limpia basada en componentes, un protocolo binario compacto en red, planificación lógica en una sola goroutine y soporte integrado para clústeres distribuidos con gRPC, para que puedas centrarte en la jugabilidad y la lógica de aplicación en lugar de escribir código repetitivo de red.
 
-La documentación completa está disponible en línea en **[nano.lonng.org](https://nano.lonng.org)** y en [`docs/es/`](./get_started.md) en seis idiomas.
+La documentación completa está disponible en línea en **[nanogg.dev](https://nanogg.dev)** y en [`docs/es/`](./get_started.md) en seis idiomas.
 
 Nano es ideal para videojuegos multijugador en tiempo real, juegos sociales, backends de juegos móviles y servicios WebSocket interactivos de cualquier escala.
 
@@ -175,7 +175,7 @@ Consulta el [ejemplo de chat en clúster distribuido](../../examples/cluster) y 
 
 ## Documentación
 
-Explora el sitio de documentación interactiva en **[nano.lonng.org](https://nano.lonng.org)** o lee directamente en el repositorio:
+Explora el sitio de documentación interactiva en **[nanogg.dev](https://nanogg.dev)** o lee directamente en el repositorio:
 
 | Guía | Tema |
 | --- | --- |
@@ -266,7 +266,7 @@ Nano está diseñado para ser amigable con agentes de IA tanto para desarrollado
 
 - **Instrucciones del repositorio**: [AGENTS.md](../../AGENTS.md) (importado por [CLAUDE.md](../../CLAUDE.md) y alineado con [.github/copilot-instructions.md](../../.github/copilot-instructions.md))
 - **Agent Skills (`skills/`)**: Explora el [catálogo de skills](../../skills/README.md) o instálalas con `npx skills add lonng/nano` (cubre desarrollo de apps y clústeres Nano, así como la creación de PRs, Issues, pruebas E2E y documentación en 6 idiomas)
-- **Endpoints legibles por máquina**: [nano.lonng.org/llms.txt](https://nano.lonng.org/llms.txt), [nano.lonng.org/agents.md](https://nano.lonng.org/agents.md) y [nano.lonng.org/skills.json](https://nano.lonng.org/skills.json)
+- **Endpoints legibles por máquina**: [nanogg.dev/llms.txt](https://nanogg.dev/llms.txt), [nanogg.dev/agents.md](https://nanogg.dev/agents.md) y [nanogg.dev/skills.json](https://nanogg.dev/skills.json)
 
 ## Cómo contribuir
 

@@ -38,7 +38,7 @@ jobs:
       - name: Verify 6-Locale Parity & Links
         run: bun run test
 
-      - name: Deploy to Cloudflare (nano.lonng.org)
+      - name: Deploy to Cloudflare (nanogg.dev)
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && env.CLOUDFLARE_API_TOKEN != ''
         uses: cloudflare/wrangler-action@v3
         env:

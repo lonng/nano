@@ -14,14 +14,14 @@
 [pkg-url]: https://pkg.go.dev/github.com/lonng/nano
 [report-badge]: https://goreportcard.com/badge/github.com/lonng/nano
 [report-url]: https://goreportcard.com/report/github.com/lonng/nano
-[site-badge]: https://img.shields.io/badge/docs-nano.lonng.org-0d9488.svg
-[site-url]: https://nano.lonng.org
+[site-badge]: https://img.shields.io/badge/docs-nanogg.dev-0d9488.svg
+[site-url]: https://nanogg.dev
 [license-badge]: https://img.shields.io/badge/license-MIT-blue.svg
 [license-url]: ../../LICENSE
 
 Nano 是一个轻量级、高性能的 Go 游戏服务器网络框架。它提供清晰的组件化架构、紧凑的二进制通信协议、单协程逻辑调度以及开箱即用的 gRPC 分布式集群能力，让你专注于玩法与业务逻辑，而无需反复编写繁琐的网络底层代码。
 
-完整在线文档请访问 **[nano.lonng.org](https://nano.lonng.org)**，或直接在仓库中阅读 [`docs/zh-CN/`](./get_started.md)（支持六种语言）。
+完整在线文档请访问 **[nanogg.dev](https://nanogg.dev)**，或直接在仓库中阅读 [`docs/zh-CN/`](./get_started.md)（支持六种语言）。
 
 Nano 非常适合实时多人在线游戏、社交游戏、手游后端以及各类高并发交互式 WebSocket 服务。
 
@@ -175,7 +175,7 @@ Nano 原生支持多节点集群部署。Gate 网关节点负责承载客户端 
 
 ## 文档导航
 
-你可以访问交互式文档站点 **[nano.lonng.org](https://nano.lonng.org)**，或直接在仓库中查阅以下指南：
+你可以访问交互式文档站点 **[nanogg.dev](https://nanogg.dev)**，或直接在仓库中查阅以下指南：
 
 | 指南 | 内容概览 |
 | --- | --- |
@@ -266,7 +266,7 @@ Nano 为使用框架的应用开发者以及参与仓库建设的贡献者均提
 
 - **仓库级 AI 指南**：[AGENTS.md](../../AGENTS.md)（由 [CLAUDE.md](../../CLAUDE.md) 自动引入，并同步提供 [.github/copilot-instructions.md](../../.github/copilot-instructions.md)）
 - **Agent Skills（`skills/`）**：浏览 [Skills 目录](../../skills/README.md) 或执行 `npx skills add lonng/nano` 一键安装（涵盖 Nano 应用与集群开发，以及符合规范的 PR、Issue、E2E 测试与多语言文档协作）
-- **机器可读站点端点**：[nano.lonng.org/llms.txt](https://nano.lonng.org/llms.txt)、[nano.lonng.org/agents.md](https://nano.lonng.org/agents.md) 与 [nano.lonng.org/skills.json](https://nano.lonng.org/skills.json)
+- **机器可读站点端点**：[nanogg.dev/llms.txt](https://nanogg.dev/llms.txt)、[nanogg.dev/agents.md](https://nanogg.dev/agents.md) 与 [nanogg.dev/skills.json](https://nanogg.dev/skills.json)
 
 ## 参与贡献
 

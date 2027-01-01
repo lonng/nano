@@ -1,7 +1,7 @@
 blank_issues_enabled: true
 contact_links:
-  - name: Online Documentation (nano.lonng.org)
-    url: https://nano.lonng.org
+  - name: Online Documentation (nanogg.dev)
+    url: https://nanogg.dev
     about: Browse guides, architecture docs, protocol references, and configuration options in 6 languages.
   - name: Nano Ecosystem (Plugins & Client SDKs)
     url: https://github.com/nano-ecosystem

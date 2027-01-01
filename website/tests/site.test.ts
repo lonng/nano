@@ -180,8 +180,8 @@ describe('Built static site (dist/) integrity', () => {
     }
 
     const llmsTxt = readFileSync(join(DIST_ROOT, 'llms.txt'), 'utf8');
-    expect(llmsTxt).toContain('https://nano.lonng.org/agents.md');
-    expect(llmsTxt).toContain('https://nano.lonng.org/skills.json');
+    expect(llmsTxt).toContain('https://nanogg.dev/agents.md');
+    expect(llmsTxt).toContain('https://nanogg.dev/skills.json');
     expect(llmsTxt).toContain('https://github.com/nano-ecosystem');
 
     const manifest = JSON.parse(readFileSync(join(DIST_ROOT, 'skills.json'), 'utf8')) as {
@@ -194,7 +194,7 @@ describe('Built static site (dist/) integrity', () => {
 
     for (const dirName of skillDirs) {
       expect(existsSync(join(DIST_ROOT, 'skills', `${dirName}.md`))).toBe(true);
-      expect(llmsTxt).toContain(`https://nano.lonng.org/skills/${dirName}.md`);
+      expect(llmsTxt).toContain(`https://nanogg.dev/skills/${dirName}.md`);
     }
   });
 

@@ -14,14 +14,14 @@
 [pkg-url]: https://pkg.go.dev/github.com/lonng/nano
 [report-badge]: https://goreportcard.com/badge/github.com/lonng/nano
 [report-url]: https://goreportcard.com/report/github.com/lonng/nano
-[site-badge]: https://img.shields.io/badge/docs-nano.lonng.org-0d9488.svg
-[site-url]: https://nano.lonng.org
+[site-badge]: https://img.shields.io/badge/docs-nanogg.dev-0d9488.svg
+[site-url]: https://nanogg.dev
 [license-badge]: https://img.shields.io/badge/license-MIT-blue.svg
 [license-url]: LICENSE
 
 Nano is a lightweight, high-performance game server networking framework for Go. It provides a clean component architecture, compact binary wire protocol, single-goroutine logic scheduling, and built-in gRPC clustering so you can focus on gameplay and application logic instead of boilerplate networking code.
 
-Full documentation is available online at **[nano.lonng.org](https://nano.lonng.org)** and in [`docs/`](./docs/get_started.md) across six languages.
+Full documentation is available online at **[nanogg.dev](https://nanogg.dev)** and in [`docs/`](./docs/get_started.md) across six languages.
 
 Nano is well suited for real-time multiplayer games, social games, mobile game backends, and interactive WebSocket services of any scale.
 
@@ -175,7 +175,7 @@ See the [distributed chat cluster example](./examples/cluster) and the [custom r
 
 ## Documentation
 
-Browse the interactive documentation site at **[nano.lonng.org](https://nano.lonng.org)**, or read directly in the repository:
+Browse the interactive documentation site at **[nanogg.dev](https://nanogg.dev)**, or read directly in the repository:
 
 | Guide | Topic |
 | --- | --- |
@@ -266,7 +266,7 @@ Nano is designed to be AI-friendly for both application developers and repositor
 
 - **Repository instructions**: [AGENTS.md](./AGENTS.md) (imported by [CLAUDE.md](./CLAUDE.md) and mirrored in [.github/copilot-instructions.md](./.github/copilot-instructions.md))
 - **Agent Skills (`skills/`)**: Browse the [skills catalog](./skills/README.md) or install directly with `npx skills add lonng/nano` (covers building Nano apps & clusters as well as opening compliant PRs, Issues, E2E tests, and 6-language docs)
-- **Machine-readable web endpoints**: [nano.lonng.org/llms.txt](https://nano.lonng.org/llms.txt), [nano.lonng.org/agents.md](https://nano.lonng.org/agents.md), and [nano.lonng.org/skills.json](https://nano.lonng.org/skills.json)
+- **Machine-readable web endpoints**: [nanogg.dev/llms.txt](https://nanogg.dev/llms.txt), [nanogg.dev/agents.md](https://nanogg.dev/agents.md), and [nanogg.dev/skills.json](https://nanogg.dev/skills.json)
 
 ## Contributing
 
