@@ -193,8 +193,12 @@ Nano はマルチノードクラスターを標準でサポートしています
 
 ### クライアント SDK
 
-- **JavaScript**: [nano-websocket-client](https://github.com/lonng/nano-websocket-client), [nano-egret-client](https://github.com/lonng/nano-egret-client)
+- **JavaScript**: [nano-websocket-client](https://github.com/nano-ecosystem/nano-websocket-client), [nano-egret-client](https://github.com/nano-ecosystem/nano-egret-client)
 - **TypeScript / Cocos Creator**: [nano-client-ts](https://github.com/adoontheway/nano-client-ts)
+
+### エコシステムとサードパーティプラグイン
+
+公式のサードパーティプラグインや外部連携（etcd / Consul / NATS / Kubernetes 向け `cluster.Discovery` バックエンド、KCP / QUIC などのカスタム `cluster.Transport` アダプター、Prometheus / OpenTelemetry 向け `cluster.Metrics` エクスポーター、カスタムシリアライザー）およびクライアント SDK は **[Nano Ecosystem](https://github.com/nano-ecosystem)** 組織でメンテナンスされており、コアライブラリ `github.com/lonng/nano` の軽量性と最小依存性を保っています。
 
 ### サンプル集
 

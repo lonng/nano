@@ -193,8 +193,12 @@ Explora el sitio de documentación interactiva en **[nano.lonng.org](https://nan
 
 ### SDKs de cliente
 
-- **JavaScript**: [nano-websocket-client](https://github.com/lonng/nano-websocket-client), [nano-egret-client](https://github.com/lonng/nano-egret-client)
+- **JavaScript**: [nano-websocket-client](https://github.com/nano-ecosystem/nano-websocket-client), [nano-egret-client](https://github.com/nano-ecosystem/nano-egret-client)
 - **TypeScript / Cocos Creator**: [nano-client-ts](https://github.com/adoontheway/nano-client-ts)
+
+### Ecosistema y plugins de terceros
+
+Los plugins oficiales de terceros, integraciones externas (backends de `cluster.Discovery` para etcd/Consul/NATS/Kubernetes, adaptadores personalizados de `cluster.Transport` como KCP/QUIC, exportadores de `cluster.Metrics` para Prometheus/OpenTelemetry y serializadores adicionales) y SDKs de cliente se mantienen en la organización **[Nano Ecosystem](https://github.com/nano-ecosystem)** para que el núcleo `github.com/lonng/nano` siga siendo ligero y con dependencias mínimas.
 
 ### Ejemplos
 

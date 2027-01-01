@@ -61,6 +61,8 @@ nano.Listen(":3250",
 )
 ```
 
+第三方傳輸層外掛（如 KCP、QUIC 等介面卡）統一維護於核心模組之外的 [Nano Ecosystem](https://github.com/nano-ecosystem) 組織中。
+
 ## 連線治理與濫用防護
 
 對外公開的 Gate 與單機節點應啟用 Nano 內建的傳輸防護機制：

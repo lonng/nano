@@ -56,7 +56,7 @@ nano.WithMetrics(&cluster.MetricsHooks{
 })
 ```
 
-此外，你可以随时通过 `scheduler.QueueLen()` 观测全局调度队列背压深度，或通过 `service.Connections.Count()` 获取当前活跃连接数。
+此外，你可以随时通过 `scheduler.QueueLen()` 观测全局调度队列背压深度，或通过 `service.Connections.Count()` 获取当前活跃连接数。可复用的 Prometheus / OpenTelemetry 指标导出器插件统一归属 [Nano Ecosystem](https://github.com/nano-ecosystem) 组织。
 
 ## 优雅退出流程
 

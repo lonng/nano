@@ -56,7 +56,7 @@ nano.WithMetrics(&cluster.MetricsHooks{
 })
 ```
 
-또한 언제든지 `scheduler.QueueLen()`으로 전역 스케줄러 백프레셔를 확인하고, `service.Connections.Count()`로 실시간 연결 수를 조회할 수 있습니다.
+또한 언제든지 `scheduler.QueueLen()`으로 전역 스케줄러 백프레셔를 확인하고, `service.Connections.Count()`로 실시간 연결 수를 조회할 수 있습니다. 재사용 가능한 Prometheus 및 OpenTelemetry 익스포터 플러그인은 [Nano Ecosystem](https://github.com/nano-ecosystem) 조직에서 관리됩니다.
 
 ## 우아한 종료 절차
 

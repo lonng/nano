@@ -61,6 +61,8 @@ nano.Listen(":3250",
 )
 ```
 
+第三方传输层插件（如 KCP、QUIC 等适配器）统一维护在核心仓库之外的 [Nano Ecosystem](https://github.com/nano-ecosystem) 组织中。
+
 ## 连接治理与防滥用保护
 
 面向公网暴露的 Gate 与单机节点建议开启 Nano 内置的传输层防护机制：

@@ -61,6 +61,8 @@ nano.Listen(":3250",
 )
 ```
 
+Los adaptadores de transporte de terceros (como KCP o QUIC) se mantienen fuera del módulo principal bajo la organización [Nano Ecosystem](https://github.com/nano-ecosystem).
+
 ## Gobernanza de conexiones y protección contra abusos
 
 Los nodos Gate y Standalone expuestos a redes públicas deben activar las protecciones integradas de transporte de Nano:

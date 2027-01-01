@@ -56,7 +56,7 @@ nano.WithMetrics(&cluster.MetricsHooks{
 })
 ```
 
-你也可以隨時透過 `scheduler.QueueLen()` 檢視全域排程器的背壓深度，並以 `service.Connections.Count()` 查詢即時連線數。
+你也可以隨時透過 `scheduler.QueueLen()` 檢視全域排程器的背壓深度，並以 `service.Connections.Count()` 查詢即時連線數。可重用的 Prometheus 與 OpenTelemetry 匯出器外掛統一維護於 [Nano Ecosystem](https://github.com/nano-ecosystem) 組織。
 
 ## 優雅關閉順序
 

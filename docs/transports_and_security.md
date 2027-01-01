@@ -61,6 +61,8 @@ nano.Listen(":3250",
 )
 ```
 
+Third-party transport adapters (such as KCP or QUIC) are maintained outside the core module under the [Nano Ecosystem](https://github.com/nano-ecosystem) organization.
+
 ## Connection Governance & Abuse Protection
 
 Public-facing Gate and Standalone nodes should enable Nano's built-in transport guards:

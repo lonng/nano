@@ -193,8 +193,12 @@ Nano 原生支持多节点集群部署。Gate 网关节点负责承载客户端 
 
 ### 客户端 SDK
 
-- **JavaScript**：[nano-websocket-client](https://github.com/lonng/nano-websocket-client)、[nano-egret-client](https://github.com/lonng/nano-egret-client)
+- **JavaScript**：[nano-websocket-client](https://github.com/nano-ecosystem/nano-websocket-client)、[nano-egret-client](https://github.com/nano-ecosystem/nano-egret-client)
 - **TypeScript / Cocos Creator**：[nano-client-ts](https://github.com/adoontheway/nano-client-ts)
+
+### 生态与第三方插件
+
+官方第三方插件、外部集成（如基于 etcd / Consul / NATS / Kubernetes 的 `cluster.Discovery` 服务发现插件、KCP / QUIC 等自定义 `cluster.Transport` 传输插件、Prometheus / OpenTelemetry `cluster.Metrics` 导出器以及扩展序列化器）和客户端 SDK 统一维护在 **[Nano Ecosystem](https://github.com/nano-ecosystem)** 组织下，以确保核心库 `github.com/lonng/nano` 始终保持轻量与极简依赖。
 
 ### 示例项目
 

@@ -56,7 +56,7 @@ nano.WithMetrics(&cluster.MetricsHooks{
 })
 ```
 
-また、グローバルスケジューラーのバックプレッシャーは `scheduler.QueueLen()` で、現在の接続数は `service.Connections.Count()` でいつでも取得できます。
+また、グローバルスケジューラーのバックプレッシャーは `scheduler.QueueLen()` で、現在の接続数は `service.Connections.Count()` でいつでも取得できます。再利用可能な Prometheus や OpenTelemetry のエクスポータープラグインは [Nano Ecosystem](https://github.com/nano-ecosystem) 組織で提供されます。
 
 ## グレースフルシャットダウンのシーケンス
 
