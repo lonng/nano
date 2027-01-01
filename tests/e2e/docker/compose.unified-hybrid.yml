@@ -1,11 +1,11 @@
 services:
-  standalone-hybrid:
+  unified-hybrid:
     build:
       context: ../../..
       dockerfile: tests/e2e/docker/Dockerfile
     environment:
-      NANO_ROLE: standalone
-      NANO_LABEL: standalone-hybrid
+      NANO_ROLE: unified
+      NANO_LABEL: unified-hybrid
       NANO_LISTEN: ":3260"
       NANO_CLIENT_ADDR: ":3260"
       NANO_HEALTH_ADDR: ":18082"

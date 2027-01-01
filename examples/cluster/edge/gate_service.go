@@ -1,4 +1,4 @@
-package gate
+package edge
 
 import (
 	"errors"
@@ -8,11 +8,11 @@ import (
 	"github.com/nano-ecosystem/nano/session"
 )
 
-// BindService handles client login on the gate node and forwards registration
-// to the master node.
+// BindService handles client login on the edge node and forwards registration
+// to the seed node.
 type BindService struct {
 	component.Base
-	nextGateUID int64
+	nextEdgeUID int64
 }
 
 func newBindService() *BindService {
@@ -31,10 +31,10 @@ type (
 	}
 )
 
-// Login assigns a gate-local UID and registers the user with TopicService.
+// Login assigns an edge-local UID and registers the user with TopicService.
 func (bs *BindService) Login(s *session.Session, msg *LoginRequest) error {
-	bs.nextGateUID++
-	uid := bs.nextGateUID
+	bs.nextEdgeUID++
+	uid := bs.nextEdgeUID
 	request := &protocol.NewUserRequest{
 		Nickname: msg.Nickname,
 		GateUid:  uid,

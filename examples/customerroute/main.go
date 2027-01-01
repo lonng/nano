@@ -21,17 +21,17 @@ import (
 
 func main() {
 	app := cli.NewApp()
-	app.Name = "NanoCustomerRouteDemo"
+	app.Name = "NanoCustomRouteDemo"
 	app.Author = "Lonng"
 	app.Email = "heng@lonng.org"
-	app.Description = "Nano custom remote routing demo"
+	app.Description = "Nano custom remote routing demo (Seed + Edge + sharded Domain nodes)"
 	app.Commands = []cli.Command{
 		{
-			Name: "master",
+			Name: "seed",
 			Flags: []cli.Flag{
 				cli.StringFlag{
 					Name:   "listen,l",
-					Usage:  "Master service listen address",
+					Usage:  "Seed gRPC service listen address",
 					Value:  "127.0.0.1:34567",
 					EnvVar: "NANO_LISTEN",
 				},
@@ -48,25 +48,25 @@ func main() {
 					EnvVar: "NANO_WEB_ADDR",
 				},
 			},
-			Action: runMaster,
+			Action: runSeed,
 		},
 		{
-			Name: "gate",
+			Name: "edge",
 			Flags: []cli.Flag{
 				cli.StringFlag{
-					Name:   "master",
-					Usage:  "Master server address",
+					Name:   "seed",
+					Usage:  "Seed node address",
 					Value:  "127.0.0.1:34567",
-					EnvVar: "NANO_MASTER",
+					EnvVar: "NANO_SEED",
 				},
 				cli.StringFlag{
 					Name:   "listen,l",
-					Usage:  "Gate service listen address",
+					Usage:  "Edge gRPC service listen address",
 					Value:  "",
 					EnvVar: "NANO_LISTEN",
 				},
 				cli.StringFlag{
-					Name:   "gate-address",
+					Name:   "client-addr",
 					Usage:  "Client listen address",
 					Value:  "",
 					EnvVar: "NANO_CLIENT_ADDR",
@@ -90,20 +90,20 @@ func main() {
 					EnvVar: "NANO_HEALTH_ADDR",
 				},
 			},
-			Action: runGate,
+			Action: runEdge,
 		},
 		{
 			Name: "chat",
 			Flags: []cli.Flag{
 				cli.StringFlag{
-					Name:   "master",
-					Usage:  "Master server address",
+					Name:   "seed",
+					Usage:  "Seed node address",
 					Value:  "127.0.0.1:34567",
-					EnvVar: "NANO_MASTER",
+					EnvVar: "NANO_SEED",
 				},
 				cli.StringFlag{
 					Name:   "listen,l",
-					Usage:  "Chat service listen address",
+					Usage:  "Chat domain service listen address",
 					Value:  "",
 					EnvVar: "NANO_LISTEN",
 				},
@@ -128,16 +128,16 @@ func srcPath() string {
 	return filepath.Dir(file)
 }
 
-func runMaster(args *cli.Context) error {
+func runSeed(args *cli.Context) error {
 	listen := args.String("listen")
 	if listen == "" {
-		return errors.New("master listen address cannot be empty")
+		return errors.New("seed listen address cannot be empty")
 	}
 
 	if webAddr := args.String("web-addr"); webAddr != "" {
 		webDir := filepath.Join(srcPath(), "onemaster", "web")
 		if _, err := os.Stat(webDir); err == nil {
-			log.Println("Nano master server web directory:", webDir)
+			log.Println("Nano seed node web directory:", webDir)
 			mux := http.NewServeMux()
 			mux.Handle("/web/", http.StripPrefix("/web/", http.FileServer(http.Dir(webDir))))
 			srv := &http.Server{
@@ -165,25 +165,25 @@ func runMaster(args *cli.Context) error {
 	return nil
 }
 
-func runGate(args *cli.Context) error {
+func runEdge(args *cli.Context) error {
 	listen := args.String("listen")
 	if listen == "" {
-		return errors.New("gate listen address cannot be empty")
+		return errors.New("edge listen address cannot be empty")
 	}
 
-	masterAddr := args.String("master")
-	if masterAddr == "" {
-		return errors.New("master address cannot be empty")
+	seedAddr := args.String("seed")
+	if seedAddr == "" {
+		return errors.New("seed address cannot be empty")
 	}
 
-	gateAddr := args.String("gate-address")
-	if gateAddr == "" {
-		return errors.New("gate address cannot be empty")
+	clientAddr := args.String("client-addr")
+	if clientAddr == "" {
+		return errors.New("client address cannot be empty")
 	}
 
 	opts := []nano.Option{
-		nano.WithSeedAddr(masterAddr),
-		nano.WithClientAddr(gateAddr),
+		nano.WithSeedAddr(seedAddr),
+		nano.WithClientAddr(clientAddr),
 		nano.WithComponents(onegate.Services),
 		nano.WithSerializer(json.NewSerializer()),
 		nano.WithWSPath("/nano"),
@@ -192,7 +192,7 @@ func runGate(args *cli.Context) error {
 		nano.WithRemoteServiceRoute(customRemoteServiceRoute),
 		nano.WithNodeID(args.Uint64("node-id")),
 		nano.WithErrorHandler(func(s *session.Session, route string, err error) {
-			log.Printf("gate handler error route=%s sid=%d err=%v", route, s.ID(), err)
+			log.Printf("edge handler error route=%s sid=%d err=%v", route, s.ID(), err)
 		}),
 	}
 	switch args.String("transport") {
@@ -217,15 +217,15 @@ func runChat(args *cli.Context) error {
 		return errors.New("chat listen address cannot be empty")
 	}
 
-	masterAddr := args.String("master")
-	if masterAddr == "" {
-		return errors.New("master address cannot be empty")
+	seedAddr := args.String("seed")
+	if seedAddr == "" {
+		return errors.New("seed address cannot be empty")
 	}
 
 	session.Lifetime.OnClosed(tworoom.OnSessionClosed)
 
 	opts := []nano.Option{
-		nano.WithSeedAddr(masterAddr),
+		nano.WithSeedAddr(seedAddr),
 		nano.WithComponents(tworoom.Services),
 		nano.WithSerializer(json.NewSerializer()),
 		nano.WithDebugMode(),
@@ -239,13 +239,11 @@ func runChat(args *cli.Context) error {
 }
 
 func customRemoteServiceRoute(service string, s *session.Session, members []*clusterpb.MemberInfo) *clusterpb.MemberInfo {
-	if len(members) == 0 {
+	count := int64(len(members))
+	if count == 0 {
 		return nil
 	}
-	index := s.UID() % int64(len(members))
-	if index < 0 {
-		index = -index
-	}
-	fmt.Printf("routing remote service %s to %v\n", service, members[index])
+	index := s.UID() % count
+	fmt.Printf("custom remote service route: service=%s uid=%d target=%s\n", service, s.UID(), members[index].ServiceAddr)
 	return members[index]
 }

@@ -18,7 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-// Command e2e-server is a configurable Nano node binary used across standalone,
+// Command e2e-server is a configurable Nano node binary used across unified,
 // clustered, sharded, chaos, and concurrency E2E test topologies.
 package main
 
@@ -60,7 +60,7 @@ import (
 type config struct {
 	role               string
 	listen             string
-	master             string
+	seed               string
 	clientAddr         string
 	healthAddr         string
 	label              string
@@ -119,9 +119,9 @@ func envDuration(key string, def time.Duration) time.Duration {
 
 func parseConfig() config {
 	var c config
-	flag.StringVar(&c.role, "role", envOr("NANO_ROLE", "standalone"), "node role: standalone, master, gate, room, chat")
+	flag.StringVar(&c.role, "role", envOr("NANO_ROLE", "unified"), "node role: unified, seed, edge, room, chat")
 	flag.StringVar(&c.listen, "listen", envOr("NANO_LISTEN", ":34567"), "service listen address")
-	flag.StringVar(&c.master, "master", envOr("NANO_MASTER", ""), "master service address")
+	flag.StringVar(&c.seed, "seed", envOr("NANO_SEED", ""), "seed service address")
 	flag.StringVar(&c.clientAddr, "client-addr", envOr("NANO_CLIENT_ADDR", ""), "client listen address")
 	flag.StringVar(&c.healthAddr, "health-addr", envOr("NANO_HEALTH_ADDR", ":18080"), "health/stats HTTP listen address")
 	flag.StringVar(&c.label, "label", envOr("NANO_LABEL", "node"), "node label")
@@ -138,7 +138,7 @@ func parseConfig() config {
 	flag.BoolVar(&c.useDict, "use-dict", envBool("NANO_USE_DICT", false), "enable route dictionary compression")
 	flag.StringVar(&c.minClientVersion, "min-client-version", envOr("NANO_MIN_CLIENT_VERSION", ""), "minimum client version required in handshake")
 	flag.StringVar(&c.rejectIPPrefix, "reject-ip-prefix", envOr("NANO_REJECT_IP_PREFIX", ""), "reject client remote addresses with this prefix")
-	flag.BoolVar(&c.customSharding, "custom-sharding", envBool("NANO_CUSTOM_SHARDING", false), "enable deterministic UID-modulo sharding on gate")
+	flag.BoolVar(&c.customSharding, "custom-sharding", envBool("NANO_CUSTOM_SHARDING", false), "enable deterministic UID-modulo sharding on edge")
 	flag.Parse()
 	return c
 }
@@ -528,13 +528,13 @@ func main() {
 
 	comps := &component.Components{}
 	switch cfg.role {
-	case "standalone":
+	case "unified":
 		comps.Register(&GateService{node: cfg.label}, component.WithName("gate"))
 		comps.Register(newRoomService(cfg.label), component.WithName("room"))
 		comps.Register(&ChatService{node: cfg.label}, component.WithName("chat"))
-	case "master":
-		// Master coordinates cluster membership.
-	case "gate":
+	case "seed":
+		// Seed coordinates cluster membership.
+	case "edge":
 		comps.Register(&GateService{node: cfg.label}, component.WithName("gate"))
 	case "room":
 		comps.Register(newRoomService(cfg.label), component.WithName("room"))
@@ -649,22 +649,22 @@ func main() {
 	}
 
 	switch cfg.role {
-	case "standalone":
+	case "unified":
 		if cfg.clientAddr != "" {
 			opts = append(opts, nano.WithClientAddr(cfg.clientAddr))
 		}
-	case "master":
+	case "seed":
 		opts = append(opts, nano.WithSeed())
-	case "gate":
+	case "edge":
 		opts = append(opts,
-			nano.WithSeedAddr(cfg.master, 500*time.Millisecond),
+			nano.WithSeedAddr(cfg.seed, 500*time.Millisecond),
 			nano.WithClientAddr(cfg.clientAddr),
 		)
 	case "room", "chat":
-		opts = append(opts, nano.WithSeedAddr(cfg.master, 500*time.Millisecond))
+		opts = append(opts, nano.WithSeedAddr(cfg.seed, 500*time.Millisecond))
 	}
 
-	log.Printf("Starting e2e-server role=%s label=%s listen=%s client=%s master=%s health=%s transport=%s",
-		cfg.role, cfg.label, cfg.listen, cfg.clientAddr, cfg.master, cfg.healthAddr, cfg.transport)
+	log.Printf("Starting e2e-server role=%s label=%s listen=%s client=%s seed=%s health=%s transport=%s",
+		cfg.role, cfg.label, cfg.listen, cfg.clientAddr, cfg.seed, cfg.healthAddr, cfg.transport)
 	nano.Listen(cfg.listen, opts...)
 }

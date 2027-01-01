@@ -1,11 +1,11 @@
 services:
-  standalone-tcp:
+  unified-tcp:
     build:
       context: ../../..
       dockerfile: tests/e2e/docker/Dockerfile
     environment:
-      NANO_ROLE: standalone
-      NANO_LABEL: standalone-tcp
+      NANO_ROLE: unified
+      NANO_LABEL: unified-tcp
       NANO_LISTEN: ":3250"
       NANO_CLIENT_ADDR: ":3250"
       NANO_HEALTH_ADDR: ":18080"
@@ -24,13 +24,13 @@ services:
       timeout: 2s
       retries: 20
 
-  standalone-tls:
+  unified-tls:
     build:
       context: ../../..
       dockerfile: tests/e2e/docker/Dockerfile
     environment:
-      NANO_ROLE: standalone
-      NANO_LABEL: standalone-tls
+      NANO_ROLE: unified
+      NANO_LABEL: unified-tls
       NANO_LISTEN: ":3251"
       NANO_CLIENT_ADDR: ":3251"
       NANO_HEALTH_ADDR: ":18081"
@@ -47,13 +47,13 @@ services:
       timeout: 2s
       retries: 20
 
-  standalone-ipfilter:
+  unified-ipfilter:
     build:
       context: ../../..
       dockerfile: tests/e2e/docker/Dockerfile
     environment:
-      NANO_ROLE: standalone
-      NANO_LABEL: standalone-ipfilter
+      NANO_ROLE: unified
+      NANO_LABEL: unified-ipfilter
       NANO_LISTEN: ":3252"
       NANO_CLIENT_ADDR: ":3252"
       NANO_HEALTH_ADDR: ":18083"

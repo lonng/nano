@@ -1,11 +1,11 @@
 services:
-  master:
+  seed:
     build:
       context: ../..
       dockerfile: examples/cluster/Dockerfile
     command:
-      - master
-      - --listen=master:34567
+      - seed
+      - --listen=seed:34567
       - --health-addr=:18080
       - --web-addr=:12345
       - --web-dir=/app/web
@@ -24,11 +24,11 @@ services:
       dockerfile: examples/cluster/Dockerfile
     command:
       - chat
-      - --master=master:34567
+      - --seed=seed:34567
       - --listen=chat:34580
       - --health-addr=:18082
     depends_on:
-      master:
+      seed:
         condition: service_healthy
     ports:
       - "18082:18082"
@@ -38,20 +38,20 @@ services:
       timeout: 2s
       retries: 20
 
-  gate:
+  edge:
     build:
       context: ../..
       dockerfile: examples/cluster/Dockerfile
     command:
-      - gate
-      - --master=master:34567
-      - --listen=gate:34570
-      - --gate-address=:24590
+      - edge
+      - --seed=seed:34567
+      - --listen=edge:34570
+      - --client-addr=:24590
       - --transport=hybrid
       - --node-id=2
       - --health-addr=:18081
     depends_on:
-      master:
+      seed:
         condition: service_healthy
       chat:
         condition: service_healthy

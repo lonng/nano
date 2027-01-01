@@ -1,12 +1,12 @@
 services:
-  master:
+  seed:
     build:
       context: ../../..
       dockerfile: tests/e2e/docker/Dockerfile
     environment:
-      NANO_ROLE: master
-      NANO_LABEL: master
-      NANO_LISTEN: "master:34567"
+      NANO_ROLE: seed
+      NANO_LABEL: seed
+      NANO_LISTEN: "seed:34567"
       NANO_HEALTH_ADDR: ":18080"
       NANO_HEARTBEAT: "1s"
     ports:
@@ -24,12 +24,12 @@ services:
     environment:
       NANO_ROLE: room
       NANO_LABEL: room-1
-      NANO_MASTER: "master:34567"
+      NANO_SEED: "seed:34567"
       NANO_LISTEN: "room-1:34581"
       NANO_HEALTH_ADDR: ":18083"
       NANO_HEARTBEAT: "1s"
     depends_on:
-      master:
+      seed:
         condition: service_healthy
     ports:
       - "18083:18083"
@@ -46,12 +46,12 @@ services:
     environment:
       NANO_ROLE: room
       NANO_LABEL: room-2
-      NANO_MASTER: "master:34567"
+      NANO_SEED: "seed:34567"
       NANO_LISTEN: "room-2:34582"
       NANO_HEALTH_ADDR: ":18084"
       NANO_HEARTBEAT: "1s"
     depends_on:
-      master:
+      seed:
         condition: service_healthy
     ports:
       - "18084:18084"
@@ -61,15 +61,15 @@ services:
       timeout: 2s
       retries: 20
 
-  gate-1:
+  edge-1:
     build:
       context: ../../..
       dockerfile: tests/e2e/docker/Dockerfile
     environment:
-      NANO_ROLE: gate
-      NANO_LABEL: gate-1
-      NANO_MASTER: "master:34567"
-      NANO_LISTEN: "gate-1:34571"
+      NANO_ROLE: edge
+      NANO_LABEL: edge-1
+      NANO_SEED: "seed:34567"
+      NANO_LISTEN: "edge-1:34571"
       NANO_CLIENT_ADDR: ":24591"
       NANO_HEALTH_ADDR: ":18081"
       NANO_TRANSPORT: hybrid
@@ -77,7 +77,7 @@ services:
       NANO_HEARTBEAT: "1s"
       NANO_RPC_TIMEOUT: "2s"
     depends_on:
-      master:
+      seed:
         condition: service_healthy
       room-1:
         condition: service_healthy
@@ -92,15 +92,15 @@ services:
       timeout: 2s
       retries: 20
 
-  gate-2:
+  edge-2:
     build:
       context: ../../..
       dockerfile: tests/e2e/docker/Dockerfile
     environment:
-      NANO_ROLE: gate
-      NANO_LABEL: gate-2
-      NANO_MASTER: "master:34567"
-      NANO_LISTEN: "gate-2:34572"
+      NANO_ROLE: edge
+      NANO_LABEL: edge-2
+      NANO_SEED: "seed:34567"
+      NANO_LISTEN: "edge-2:34572"
       NANO_CLIENT_ADDR: ":24592"
       NANO_HEALTH_ADDR: ":18082"
       NANO_TRANSPORT: hybrid
@@ -108,7 +108,7 @@ services:
       NANO_HEARTBEAT: "1s"
       NANO_RPC_TIMEOUT: "2s"
     depends_on:
-      master:
+      seed:
         condition: service_healthy
       room-1:
         condition: service_healthy

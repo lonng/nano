@@ -14,6 +14,6 @@ RUN apk add --no-cache ca-certificates wget
 WORKDIR /app
 
 COPY --from=builder /out/cluster /app/cluster
-COPY examples/cluster/master/web /app/web
+COPY examples/cluster/seed/web /app/web
 
 ENTRYPOINT ["/app/cluster"]

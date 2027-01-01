@@ -1,4 +1,4 @@
-package master
+package seed
 
 import (
 	"fmt"
@@ -10,17 +10,17 @@ import (
 	"github.com/nano-ecosystem/nano/session"
 )
 
-// User tracks a connected user on the master node.
+// User tracks a connected user on the seed node.
 type User struct {
 	session  *session.Session
 	nickname string
-	gateID   int64
-	masterID int64
+	edgeID   int64
+	seedID   int64
 	balance  int64
 	message  int
 }
 
-// TopicService manages global user records and message balance on the master node.
+// TopicService manages global user records and message balance on the seed node.
 type TopicService struct {
 	component.Base
 	nextUID int64
@@ -38,7 +38,7 @@ type ExistsMembersResponse struct {
 	Members string `json:"members"`
 }
 
-// NewUser registers a user on the master node and forwards them to RoomService.
+// NewUser registers a user on the seed node and forwards them to RoomService.
 func (ts *TopicService) NewUser(s *session.Session, msg *protocol.NewUserRequest) error {
 	ts.nextUID++
 	uid := ts.nextUID
@@ -57,8 +57,8 @@ func (ts *TopicService) NewUser(s *session.Session, msg *protocol.NewUserRequest
 	ts.users[uid] = &User{
 		session:  s,
 		nickname: msg.Nickname,
-		gateID:   msg.GateUid,
-		masterID: uid,
+		edgeID:   msg.GateUid,
+		seedID:   uid,
 		balance:  1000,
 	}
 

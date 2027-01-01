@@ -35,27 +35,27 @@ import (
 )
 
 func TestConcurrencyStressAndZeroLeaks(t *testing.T) {
-	gate1TCP := envOr("E2E_GATE1_TCP", "127.0.0.1:24591")
-	gate1WS := envOr("E2E_GATE1_WS", "ws://127.0.0.1:24591/nano")
-	gate2TCP := envOr("E2E_GATE2_TCP", "127.0.0.1:24592")
-	gate2WS := envOr("E2E_GATE2_WS", "ws://127.0.0.1:24592/nano")
-	masterHealth := envOr("E2E_MASTER_HEALTH", "http://127.0.0.1:18080")
-	gate1Health := envOr("E2E_GATE1_HEALTH", "http://127.0.0.1:18081")
-	gate2Health := envOr("E2E_GATE2_HEALTH", "http://127.0.0.1:18082")
+	edge1TCP := envOr("E2E_EDGE1_TCP", "127.0.0.1:24591")
+	edge1WS := envOr("E2E_EDGE1_WS", "ws://127.0.0.1:24591/nano")
+	edge2TCP := envOr("E2E_EDGE2_TCP", "127.0.0.1:24592")
+	edge2WS := envOr("E2E_EDGE2_WS", "ws://127.0.0.1:24592/nano")
+	seedHealth := envOr("E2E_SEED_HEALTH", "http://127.0.0.1:18080")
+	edge1Health := envOr("E2E_EDGE1_HEALTH", "http://127.0.0.1:18081")
+	edge2Health := envOr("E2E_EDGE2_HEALTH", "http://127.0.0.1:18082")
 	room1Health := envOr("E2E_ROOM1_HEALTH", "http://127.0.0.1:18083")
 	room2Health := envOr("E2E_ROOM2_HEALTH", "http://127.0.0.1:18084")
 	chatHealth := envOr("E2E_CHAT_HEALTH", "http://127.0.0.1:18085")
 
-	allNodes := []string{masterHealth, gate1Health, gate2Health, room1Health, room2Health, chatHealth}
+	allNodes := []string{seedHealth, edge1Health, edge2Health, room1Health, room2Health, chatHealth}
 	for _, url := range allNodes {
 		assertHealthy(t, url)
 	}
 
-	waitStats(t, masterHealth, 15*time.Second, "master clusterMembers==6", func(s cluster.StatsSnapshot) bool {
+	waitStats(t, seedHealth, 15*time.Second, "seed clusterMembers==6", func(s cluster.StatsSnapshot) bool {
 		return s.ClusterMembers == 6
 	})
-	for _, gURL := range []string{gate1Health, gate2Health} {
-		waitStats(t, gURL, 15*time.Second, "gate discovers room and chat", func(s cluster.StatsSnapshot) bool {
+	for _, eURL := range []string{edge1Health, edge2Health} {
+		waitStats(t, eURL, 15*time.Second, "edge discovers room and chat", func(s cluster.StatsSnapshot) bool {
 			return hasService(s.RemoteServices, "room") && hasService(s.RemoteServices, "chat")
 		})
 	}
@@ -66,13 +66,13 @@ func TestConcurrencyStressAndZeroLeaks(t *testing.T) {
 	dialWorker := func(ctx context.Context, idx int) (*client.Client, error) {
 		switch idx % 4 {
 		case 0:
-			return client.DialTCP(ctx, gate1TCP)
+			return client.DialTCP(ctx, edge1TCP)
 		case 1:
-			return client.DialWS(ctx, gate1WS)
+			return client.DialWS(ctx, edge1WS)
 		case 2:
-			return client.DialTCP(ctx, gate2TCP)
+			return client.DialTCP(ctx, edge2TCP)
 		default:
-			return client.DialWS(ctx, gate2WS)
+			return client.DialWS(ctx, edge2WS)
 		}
 	}
 
@@ -265,16 +265,16 @@ func TestConcurrencyStressAndZeroLeaks(t *testing.T) {
 	for _, url := range allNodes {
 		assertHealthy(t, url)
 	}
-	waitStats(t, masterHealth, 10*time.Second, "master retains all 6 cluster members", func(s cluster.StatsSnapshot) bool {
+	waitStats(t, seedHealth, 10*time.Second, "seed retains all 6 cluster members", func(s cluster.StatsSnapshot) bool {
 		return s.ClusterMembers == 6
 	})
-	for _, gURL := range []string{gate1Health, gate2Health} {
-		waitStats(t, gURL, 15*time.Second, "gate zero leaks after stress", func(s cluster.StatsSnapshot) bool {
+	for _, eURL := range []string{edge1Health, edge2Health} {
+		waitStats(t, eURL, 15*time.Second, "edge zero leaks after stress", func(s cluster.StatsSnapshot) bool {
 			return s.Connections == 0 && s.ActiveSessions == 0 && s.SchedulerQueueDepth == 0
 		})
 	}
-	for _, bURL := range []string{room1Health, room2Health, chatHealth} {
-		waitStats(t, bURL, 15*time.Second, "backend zero active sessions after stress", func(s cluster.StatsSnapshot) bool {
+	for _, dURL := range []string{room1Health, room2Health, chatHealth} {
+		waitStats(t, dURL, 15*time.Second, "domain zero active sessions after stress", func(s cluster.StatsSnapshot) bool {
 			return s.ActiveSessions == 0 && s.SchedulerQueueDepth == 0
 		})
 	}

@@ -35,7 +35,7 @@ import (
 	"github.com/nano-ecosystem/nano/tests/e2e/client"
 )
 
-func TestStandaloneTCPAndTLS(t *testing.T) {
+func TestUnifiedTCPAndTLS(t *testing.T) {
 	tcpAddr := envOr("E2E_TCP_ADDR", "127.0.0.1:3250")
 	tcpHealth := envOr("E2E_TCP_HEALTH", "http://127.0.0.1:18080")
 	tlsAddr := envOr("E2E_TLS_ADDR", "127.0.0.1:3251")
@@ -46,6 +46,10 @@ func TestStandaloneTCPAndTLS(t *testing.T) {
 	assertHealthy(t, tcpHealth)
 	assertHealthy(t, tlsHealth)
 	assertHealthy(t, ipFilterHealth)
+
+	waitStats(t, tcpHealth, 5*time.Second, "role==unified", func(s cluster.StatsSnapshot) bool {
+		return s.Role == cluster.RoleUnified
+	})
 
 	waitZeroConns := func(t *testing.T, healthURL string) {
 		t.Helper()
@@ -66,7 +70,7 @@ func TestStandaloneTCPAndTLS(t *testing.T) {
 		if err := c.Request(ctx, "gate.Login", &loginReq{UID: 1001, Tag: "alpha"}, &id); err != nil {
 			t.Fatalf("gate.Login failed: %v", err)
 		}
-		if id.UID != 1001 || id.SID == 0 || id.Node != "standalone-tcp" || id.Tag != "alpha" {
+		if id.UID != 1001 || id.SID == 0 || id.Node != "unified-tcp" || id.Tag != "alpha" {
 			t.Fatalf("unexpected login identity: %+v", id)
 		}
 
@@ -74,7 +78,7 @@ func TestStandaloneTCPAndTLS(t *testing.T) {
 		if err := c.Request(ctx, "gate.Echo", &echoReq{Text: "hello"}, &echo); err != nil {
 			t.Fatalf("gate.Echo failed: %v", err)
 		}
-		if echo.Reply != "echo:hello" || echo.Node != "standalone-tcp" || echo.MiddlewareTag != "tagged:standalone-tcp" {
+		if echo.Reply != "echo:hello" || echo.Node != "unified-tcp" || echo.MiddlewareTag != "tagged:unified-tcp" {
 			t.Fatalf("unexpected echo response: %+v", echo)
 		}
 	})
@@ -294,7 +298,7 @@ func TestStandaloneTCPAndTLS(t *testing.T) {
 		if err := c.Request(ctx, "gate.Echo", &echoReq{Text: "tls-ok"}, &echo); err != nil {
 			t.Fatalf("TLS gate.Echo failed: %v", err)
 		}
-		if echo.Reply != "echo:tls-ok" || echo.Node != "standalone-tls" {
+		if echo.Reply != "echo:tls-ok" || echo.Node != "unified-tls" {
 			t.Fatalf("unexpected TLS echo: %+v", echo)
 		}
 	})
@@ -314,12 +318,15 @@ func TestStandaloneTCPAndTLS(t *testing.T) {
 	waitZeroConns(t, ipFilterHealth)
 }
 
-func TestStandaloneHybrid(t *testing.T) {
+func TestUnifiedHybrid(t *testing.T) {
 	hybridTCP := envOr("E2E_HYBRID_TCP", "127.0.0.1:3260")
 	hybridWS := envOr("E2E_HYBRID_WS", "ws://127.0.0.1:3260/nano")
 	hybridHealth := envOr("E2E_HYBRID_HEALTH", "http://127.0.0.1:18082")
 
 	assertHealthy(t, hybridHealth)
+	waitStats(t, hybridHealth, 5*time.Second, "role==unified", func(s cluster.StatsSnapshot) bool {
+		return s.Role == cluster.RoleUnified
+	})
 
 	validHS := []byte(`{"sys":{"version":"1.2.0"}}`)
 
@@ -369,7 +376,7 @@ func TestStandaloneHybrid(t *testing.T) {
 			if err := json.Unmarshal(hs.User, &user); err != nil {
 				t.Fatalf("%s unmarshal handshake user: %v (raw=%s)", name, err, string(hs.User))
 			}
-			if user["node"] != "standalone-hybrid" || user["role"] != "standalone" {
+			if user["node"] != "unified-hybrid" || user["role"] != "unified" {
 				t.Fatalf("%s unexpected handshake user payload: %+v", name, user)
 			}
 		}
@@ -429,7 +436,7 @@ func TestStandaloneHybrid(t *testing.T) {
 		if err := cachedClient.Request(ctx, "gate.Echo", &echoReq{Text: "dict-cached"}, &echo); err != nil {
 			t.Fatalf("gate.Echo with cached dict failed: %v", err)
 		}
-		if echo.Reply != "echo:dict-cached" || echo.MiddlewareTag != "tagged:standalone-hybrid" {
+		if echo.Reply != "echo:dict-cached" || echo.MiddlewareTag != "tagged:unified-hybrid" {
 			t.Fatalf("unexpected cached-dict echo: %+v", echo)
 		}
 	})
