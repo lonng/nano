@@ -123,7 +123,7 @@ jobs:
           for tmpl in standalone cluster ws-chat; do
             echo "=== Verifying template: ${tmpl} ==="
             proj="${TMPDIR}/app-${tmpl}"
-            "$NANO_BIN" init "$proj" --template "$tmpl" --module "example.com/app-${tmpl}"
+            "$NANO_BIN" init --template "$tmpl" --module "example.com/app-${tmpl}" "$proj"
             (
               cd "$proj"
               go mod edit -replace "github.com/nano-ecosystem/nano=${REPO_ROOT}"
