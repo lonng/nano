@@ -1,13 +1,13 @@
 # {{.ProjectName}} — Agent Instructions
 
-This project is built on [Nano](https://github.com/nano-ecosystem/nano) (`{{.Module}}`).
+This project is built on [Nano](https://github.com/nano-ecosystem/nano) (`{{.Module}}`) using Nano's **Unified Node Architecture** (`Unified`, `Seed`, `Edge`, `Domain`).
 
 ## Key Rules
 
 - **Single-goroutine scheduler**: Never run blocking I/O (DB queries, external HTTP) directly on a component handler goroutine. Capture `mid := s.LastMid()` before spawning async work (or enqueueing onto `scheduler.KeyedQueue[K]`), then mutate state and reply via `scheduler.PushTask` + `s.ResponseMID(mid, resp)`.
 - **Valid handler signatures**: Component handlers must match `func (*T) Method(s *session.Session, req *Req) error` or `func (*T) Method(s *session.Session, raw []byte) error`.
 - **Clean up sessions**: Register `session.Lifetime.OnClosed` in `AfterInit()` to remove closed sessions from `nano.Group`s and maps.
-- **Cluster state**: When a backend node calls `s.Bind(uid)` or `s.Set(k, v)`, call `s.Sync()` to synchronize state back to the originating Gate. Assign a distinct `nano.WithNodeID(id)` to every Gate node.
+- **Cluster state**: When a `Domain` node calls `s.Bind(uid)` or `s.Set(k, v)`, call `s.Sync()` to synchronize state back to the originating `Edge` node. Assign a distinct `nano.WithNodeID(id)` to every `Edge` node.
 
 ## Useful Commands
 
@@ -15,14 +15,14 @@ This project is built on [Nano](https://github.com/nano-ecosystem/nano) (`{{.Mod
 # Run local development topology defined in nano.yaml (with hot reload)
 nano dev
 
-# Inspect live health and stats for all nodes in nano.yaml
+# Inspect live health, roles, and stats for all nodes in nano.yaml
 nano stats --json
 
 # Generate a new component + mock unit test
 nano add component Match
 
 # Add a new cluster node and register it in nano.yaml
-nano add node chat --role backend
+nano add node chat --role domain
 
 # Verify formatting, vet, and race-detected unit tests
 gofmt -l .

@@ -28,8 +28,8 @@ func TestTemplateListAndExport(t *testing.T) {
 
 	out.Reset()
 	errBuf.Reset()
-	exported := filepath.Join(dir, "custom-standalone")
-	if code := app.Run([]string{"template", "export", "standalone", exported}); code != 0 {
+	exported := filepath.Join(dir, "custom-unified")
+	if code := app.Run([]string{"template", "export", "unified", exported}); code != 0 {
 		t.Fatalf("template export exit = %d, err=%s", code, errBuf.String())
 	}
 	if _, err := os.Stat(filepath.Join(exported, "main.go.tmpl")); err != nil {
@@ -54,7 +54,7 @@ func TestInitAllTemplatesCompileAndPassTests(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, tmpl := range []string{"standalone", "cluster", "ws-chat"} {
+	for _, tmpl := range []string{"unified", "cluster", "ws-chat"} {
 		t.Run(tmpl, func(t *testing.T) {
 			work := t.TempDir()
 			projectDir := filepath.Join(work, "demo-"+tmpl)

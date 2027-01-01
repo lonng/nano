@@ -95,7 +95,7 @@ func recordEvent(ev string) {
 func main() {
 	name := os.Getenv("NANO_NODE_NAME")
 	health := os.Getenv("NANO_HEALTH_ADDR")
-	coord := os.Getenv("NANO_COORDINATOR_ADDR")
+	seed := os.Getenv("NANO_SEED_ADDR")
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("/readyz", func(w http.ResponseWriter, _ *http.Request) {
@@ -108,7 +108,7 @@ func main() {
 	}()
 
 	recordEvent("start:" + name)
-	fmt.Printf("node=%%s coord=%%s marker=%s\n", name, coord)
+	fmt.Printf("node=%%s seed=%%s marker=%s\n", name, seed)
 
 	sigCh := make(chan os.Signal, 2)
 	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
@@ -132,16 +132,16 @@ func TestDevMultiNodeStartupReadinessAndGracefulShutdown(t *testing.T) {
 
 	dir := t.TempDir()
 	eventLog := filepath.Join(dir, "events.log")
-	coordSvc := freeLocalAddr(t)
-	coordHealth := freeLocalAddr(t)
-	gateSvc := freeLocalAddr(t)
-	gateHealth := freeLocalAddr(t)
+	seedSvc := freeLocalAddr(t)
+	seedHealth := freeLocalAddr(t)
+	edgeSvc := freeLocalAddr(t)
+	edgeHealth := freeLocalAddr(t)
 
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/devtest\n\ngo 1.26\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	writeDevStubProgram(t, filepath.Join(dir, "cmd", "coordinator", "main.go"), "v1")
-	writeDevStubProgram(t, filepath.Join(dir, "cmd", "gate", "main.go"), "v1")
+	writeDevStubProgram(t, filepath.Join(dir, "cmd", "seed", "main.go"), "v1")
+	writeDevStubProgram(t, filepath.Join(dir, "cmd", "edge", "main.go"), "v1")
 
 	m := &Manifest{
 		Name:       "devtest",
@@ -150,21 +150,21 @@ func TestDevMultiNodeStartupReadinessAndGracefulShutdown(t *testing.T) {
 		Serializer: "json",
 		Nodes: []NodeSpec{
 			{
-				Name:        "gate-1",
-				Role:        RoleGate,
-				Cmd:         "./cmd/gate",
-				DependsOn:   []string{"coordinator"},
+				Name:        "edge-1",
+				Role:        RoleEdge,
+				Cmd:         "./cmd/edge",
+				DependsOn:   []string{"seed"},
 				NodeID:      1,
-				ServiceAddr: gateSvc,
-				HealthAddr:  gateHealth,
+				ServiceAddr: edgeSvc,
+				HealthAddr:  edgeHealth,
 				Env:         map[string]string{"EVENT_LOG": eventLog},
 			},
 			{
-				Name:        "coordinator",
-				Role:        RoleCoordinator,
-				Cmd:         "./cmd/coordinator",
-				ServiceAddr: coordSvc,
-				HealthAddr:  coordHealth,
+				Name:        "seed",
+				Role:        RoleSeed,
+				Cmd:         "./cmd/seed",
+				ServiceAddr: seedSvc,
+				HealthAddr:  seedHealth,
 				Env:         map[string]string{"EVENT_LOG": eventLog},
 			},
 		},
@@ -182,12 +182,12 @@ func TestDevMultiNodeStartupReadinessAndGracefulShutdown(t *testing.T) {
 		doneCh <- app.runDevContext(ctx, []string{"--no-watch", "--no-color", "--ready-timeout", "15s"})
 	}()
 
-	// Wait until nano dev reports all nodes running and gate-1 responds 200 on /readyz.
+	// Wait until nano dev reports all nodes running and edge-1 responds 200 on /readyz.
 	deadline := time.Now().Add(20 * time.Second)
 	ready := false
 	for time.Now().Before(deadline) {
 		if strings.Contains(stdout.String(), "[nano] all 2 node(s) running") {
-			resp, err := http.Get("http://" + gateHealth + "/readyz")
+			resp, err := http.Get("http://" + edgeHealth + "/readyz")
 			if err == nil {
 				_ = resp.Body.Close()
 				if resp.StatusCode == http.StatusOK {
@@ -202,7 +202,7 @@ func TestDevMultiNodeStartupReadinessAndGracefulShutdown(t *testing.T) {
 
 	exitCode := <-doneCh
 	if !ready {
-		t.Fatalf("gate-1 never became ready\nstdout:\n%s\nstderr:\n%s", stdout.String(), stderr.String())
+		t.Fatalf("edge-1 never became ready\nstdout:\n%s\nstderr:\n%s", stdout.String(), stderr.String())
 	}
 	if exitCode != 0 {
 		t.Fatalf("expected exit 0, got %d\nstdout:\n%s\nstderr:\n%s", exitCode, stdout.String(), stderr.String())
@@ -210,8 +210,8 @@ func TestDevMultiNodeStartupReadinessAndGracefulShutdown(t *testing.T) {
 
 	out := stdout.String()
 	for _, want := range []string{
-		"[coordinator] node=coordinator coord=" + coordSvc + " marker=v1",
-		"[gate-1] node=gate-1 coord=" + coordSvc + " marker=v1",
+		"[seed] node=seed seed=" + seedSvc + " marker=v1",
+		"[edge-1] node=edge-1 seed=" + seedSvc + " marker=v1",
 		"[nano] all 2 node(s) running",
 	} {
 		if !strings.Contains(out, want) {
@@ -224,7 +224,7 @@ func TestDevMultiNodeStartupReadinessAndGracefulShutdown(t *testing.T) {
 		t.Fatalf("read event log: %v", err)
 	}
 	events := strings.Fields(string(rawEvents))
-	wantOrder := []string{"start:coordinator", "start:gate-1", "stop:gate-1", "stop:coordinator"}
+	wantOrder := []string{"start:seed", "start:edge-1", "stop:edge-1", "stop:seed"}
 	if strings.Join(events, ",") != strings.Join(wantOrder, ",") {
 		t.Fatalf("unexpected lifecycle order: got %v, want %v", events, wantOrder)
 	}
@@ -246,12 +246,12 @@ func TestDevHotReloadRebuildsAndRestarts(t *testing.T) {
 	m := &Manifest{
 		Name:       "reloadtest",
 		Module:     "example.com/reloadtest",
-		Mode:       RoleStandalone,
+		Mode:       RoleUnified,
 		Serializer: "json",
 		Nodes: []NodeSpec{
 			{
 				Name:       "server",
-				Role:       RoleStandalone,
+				Role:       RoleUnified,
 				Cmd:        ".",
 				HealthAddr: healthAddr,
 			},
@@ -308,9 +308,9 @@ func TestDevUnknownOnlyNodeReturnsError(t *testing.T) {
 	m := &Manifest{
 		Name:       "onlytest",
 		Module:     "example.com/onlytest",
-		Mode:       RoleStandalone,
+		Mode:       RoleUnified,
 		Serializer: "json",
-		Nodes:      []NodeSpec{{Name: "server", Role: RoleStandalone, Cmd: "."}},
+		Nodes:      []NodeSpec{{Name: "server", Role: RoleUnified, Cmd: "."}},
 	}
 	if err := SaveManifest(filepath.Join(dir, ManifestFilename), m); err != nil {
 		t.Fatal(err)

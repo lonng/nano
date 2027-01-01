@@ -6,7 +6,7 @@ import (
 	"github.com/nano-ecosystem/nano/session"
 )
 
-// Service hosts stateful room logic on backend cluster nodes.
+// Service hosts stateful room logic on domain cluster nodes.
 type Service struct {
 	component.Base
 	group *nano.Group
@@ -25,20 +25,20 @@ type JoinResponse struct {
 	Result  string `json:"result"`
 }
 
-// BroadcastMessage is broadcast across all gates holding sessions in the room.
+// BroadcastMessage is broadcast across all edge nodes holding sessions in the room.
 type BroadcastMessage struct {
 	UID     int64  `json:"uid"`
 	Content string `json:"content"`
 }
 
-// NewService creates a new room backend component.
+// NewService creates a new room domain component.
 func NewService() *Service {
 	return &Service{
 		group: nano.NewGroup("default-room"),
 	}
 }
 
-// AfterInit cleans up mirrored sessions when gates report client disconnects.
+// AfterInit cleans up mirrored sessions when edge nodes report client disconnects.
 func (svc *Service) AfterInit() {
 	session.Lifetime.OnClosed(func(s *session.Session) {
 		_ = svc.group.Leave(s)
@@ -46,7 +46,7 @@ func (svc *Service) AfterInit() {
 }
 
 // Join binds the UID, synchronizes session metadata back to the originating
-// gate via s.Sync(), and adds the session to the room group.
+// edge node via s.Sync(), and adds the session to the room group.
 func (svc *Service) Join(s *session.Session, req *JoinRequest) error {
 	uid := req.UID
 	if uid < 1 {
@@ -72,7 +72,7 @@ func (svc *Service) Join(s *session.Session, req *JoinRequest) error {
 }
 
 // Say broadcasts a message to all sessions in the room (automatically
-// coalesced per gate via HandleBatchPush).
+// coalesced per edge node via HandleBatchPush).
 func (svc *Service) Say(s *session.Session, msg *BroadcastMessage) error {
 	msg.UID = s.UID()
 	return svc.group.Broadcast("onSay", msg)

@@ -4,24 +4,24 @@ mode: cluster
 serializer: {{.Serializer}}
 
 nodes:
-  - name: coordinator
-    role: coordinator
-    cmd: ./cmd/coordinator
+  - name: seed
+    role: seed
+    cmd: ./cmd/seed
     service_addr: 127.0.0.1:24560
     health_addr: 127.0.0.1:28080
 
-  - name: gate-1
-    role: gate
-    cmd: ./cmd/gate
-    depends_on: [coordinator]
+  - name: edge-1
+    role: edge
+    cmd: ./cmd/edge
+    depends_on: [seed]
     node_id: 1
     service_addr: 127.0.0.1:24561
     client_addr: 127.0.0.1:24590
     health_addr: 127.0.0.1:28081
 
   - name: room-1
-    role: backend
+    role: domain
     cmd: ./cmd/room
-    depends_on: [coordinator]
+    depends_on: [seed]
     service_addr: 127.0.0.1:24562
     health_addr: 127.0.0.1:28082

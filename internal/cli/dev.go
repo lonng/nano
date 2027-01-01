@@ -351,7 +351,7 @@ func (r *devRunner) startTopology(ctx context.Context, manifest *Manifest) error
 		binPaths[n.Name] = binPath
 	}
 
-	coordAddr := manifest.CoordinatorAddr()
+	seedAddr := manifest.SeedAddr()
 	for idx, n := range nodes {
 		if ctx.Err() != nil {
 			return ctx.Err()
@@ -360,7 +360,7 @@ func (r *devRunner) startTopology(ctx context.Context, manifest *Manifest) error
 		if !r.opts.noColor {
 			color = nodeColorPalette[idx%len(nodeColorPalette)]
 		}
-		rn, err := r.launchNode(n, binPaths[n.Name], coordAddr, color)
+		rn, err := r.launchNode(n, binPaths[n.Name], seedAddr, color)
 		if err != nil {
 			return fmt.Errorf("start node %q: %w", n.Name, err)
 		}
@@ -397,7 +397,7 @@ func (r *devRunner) buildNode(ctx context.Context, cmdPkg, outPath string) error
 	return nil
 }
 
-func (r *devRunner) launchNode(n NodeSpec, binPath, coordAddr, color string) (*runningNode, error) {
+func (r *devRunner) launchNode(n NodeSpec, binPath, seedAddr, color string) (*runningNode, error) {
 	cmd := exec.Command(binPath, n.Args...)
 	cmd.Dir = r.projectDir
 	configureProcess(cmd)
@@ -420,8 +420,8 @@ func (r *devRunner) launchNode(n NodeSpec, binPath, coordAddr, color string) (*r
 	if n.NodeID > 0 {
 		env = append(env, "NANO_NODE_ID="+strconv.FormatUint(n.NodeID, 10))
 	}
-	if coordAddr != "" {
-		env = append(env, "NANO_COORDINATOR_ADDR="+coordAddr)
+	if seedAddr != "" {
+		env = append(env, "NANO_SEED_ADDR="+seedAddr)
 	}
 	// Apply explicit node env overrides last so user config takes precedence.
 	if len(n.Env) > 0 {
