@@ -61,7 +61,6 @@ type (
 		session  *session.Session
 		conn     net.Conn
 		writeMu  sync.Mutex
-		lastMid  uint64
 		state    int32
 		chDie    chan struct{}
 		chSend   chan pendingMessage
@@ -122,11 +121,6 @@ func (a *agent) send(m pendingMessage) (err error) {
 	return nil
 }
 
-// LastMID implements session.NetworkEntity.
-func (a *agent) LastMID() uint64 {
-	return a.lastMid
-}
-
 // Push implements session.NetworkEntity.
 func (a *agent) Push(route string, v any) error {
 	if a.status() == statusClosed {
@@ -181,11 +175,6 @@ func (a *agent) Call(ctx context.Context, route string, req, resp any) error {
 		return session.ErrCallUnsupported
 	}
 	return a.callHandler(ctx, a.session, route, req, resp)
-}
-
-// Respond implements session.NetworkEntity.
-func (a *agent) Respond(v any) error {
-	return a.RespondMID(a.lastMid, v)
 }
 
 // RespondMID implements session.NetworkEntity.

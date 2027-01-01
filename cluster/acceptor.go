@@ -42,7 +42,6 @@ type acceptor struct {
 	sid         int64
 	edgeClient  clusterpb.MemberClient
 	session     *session.Session
-	lastMid     uint64
 	rpcHandler  rpcHandler
 	callHandler callHandler
 	edgeAddr    string
@@ -112,16 +111,6 @@ func (a *acceptor) Call(ctx context.Context, route string, req, resp any) error 
 		return session.ErrCallUnsupported
 	}
 	return a.callHandler(ctx, a.session, route, req, resp)
-}
-
-// LastMID implements session.NetworkEntity.
-func (a *acceptor) LastMID() uint64 {
-	return a.lastMid
-}
-
-// Respond implements session.NetworkEntity.
-func (a *acceptor) Respond(v any) error {
-	return a.RespondMID(a.lastMid, v)
 }
 
 // RespondMID implements session.NetworkEntity.

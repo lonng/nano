@@ -393,6 +393,8 @@ func toPackageName(raw string) string {
 const componentSourceTmpl = `package {{.Package}}
 
 import (
+	"context"
+
 	"github.com/nano-ecosystem/nano"
 	"github.com/nano-ecosystem/nano/component"
 	"github.com/nano-ecosystem/nano/session"
@@ -422,35 +424,33 @@ func New{{.TypeName}}() *{{.TypeName}} {
 	}
 }
 
-// AfterInit registers cleanup hooks when client sessions close.
-func (c *{{.TypeName}}) AfterInit() {
-	session.Lifetime.OnClosed(func(s *session.Session) {
-		_ = c.group.Leave(s)
-	})
+// OnSessionClosed removes disconnected sessions on this component's scheduler lane.
+func (c *{{.TypeName}}) OnSessionClosed(s *session.Session) {
+	_ = c.group.Leave(s)
 }
 
 // Join adds the session to the component group.
-func (c *{{.TypeName}}) Join(s *session.Session, _ []byte) error {
+func (c *{{.TypeName}}) Join(_ context.Context, s *session.Session, _ []byte) (*{{.TypeName}}PingResponse, error) {
 	if s.UID() == 0 {
 		if err := s.Bind(s.ID()); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if err := c.group.Add(s); err != nil {
-		return err
+		return nil, err
 	}
-	return s.Response(&{{.TypeName}}PingResponse{
+	return &{{.TypeName}}PingResponse{
 		Reply:   "joined",
 		Members: c.group.Count(),
-	})
+	}, nil
 }
 
 // Ping echoes the incoming message back to the caller.
-func (c *{{.TypeName}}) Ping(s *session.Session, req *{{.TypeName}}PingRequest) error {
-	return s.Response(&{{.TypeName}}PingResponse{
+func (c *{{.TypeName}}) Ping(_ context.Context, _ *session.Session, req *{{.TypeName}}PingRequest) (*{{.TypeName}}PingResponse, error) {
+	return &{{.TypeName}}PingResponse{
 		Reply:   req.Message,
 		Members: c.group.Count(),
-	})
+	}, nil
 }
 `
 
@@ -460,27 +460,26 @@ import (
 	"testing"
 
 	"github.com/nano-ecosystem/nano"
-	"github.com/nano-ecosystem/nano/nanotest"
 	"github.com/nano-ecosystem/nano/codec"
-	"github.com/nano-ecosystem/nano/session"
+	"github.com/nano-ecosystem/nano/nanotest"
 )
 
 func Test{{.TypeName}}JoinAndPing(t *testing.T) {
 	nano.WithCodec(codec.JSON())(nil)
 
 	comp := New{{.TypeName}}()
-	entity := nanotest.NewNetworkEntity()
-	s := session.New(entity)
+	s, _ := nanotest.NewSession()
+	ctx := nanotest.NewRequestContext(s, 1, "{{.RouteName}}.join", nil)
 
-	if err := comp.Join(s, nil); err != nil {
+	if _, err := comp.Join(ctx, s, nil); err != nil {
 		t.Fatalf("Join failed: %v", err)
 	}
-	if err := comp.Ping(s, &{{.TypeName}}PingRequest{Message: "hello"}); err != nil {
+	resp, err := comp.Ping(ctx, s, &{{.TypeName}}PingRequest{Message: "hello"})
+	if err != nil {
 		t.Fatalf("Ping failed: %v", err)
 	}
-	resp, ok := entity.LastResponse().(*{{.TypeName}}PingResponse)
-	if !ok || resp.Reply != "hello" || resp.Members != 1 {
-		t.Fatalf("unexpected Ping response: %#v", entity.LastResponse())
+	if resp.Reply != "hello" || resp.Members != 1 {
+		t.Fatalf("unexpected Ping response: %#v", resp)
 	}
 }
 `

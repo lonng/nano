@@ -110,8 +110,8 @@ func (c *memoryDiscoveryClient) Close() error {
 type DiscoverySvcA struct{ component.Base }
 type DiscoverySvcB struct{ component.Base }
 
-func (DiscoverySvcA) Ping(_ *session.Session, _ []byte) error { return nil }
-func (DiscoverySvcB) Ping(_ *session.Session, _ []byte) error { return nil }
+func (DiscoverySvcA) Ping(_ context.Context, _ *session.Session, _ []byte) error { return nil }
+func (DiscoverySvcB) Ping(_ context.Context, _ *session.Session, _ []byte) error { return nil }
 
 func freeLocalAddr(t *testing.T) string {
 	t.Helper()

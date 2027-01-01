@@ -1,6 +1,7 @@
 package logic
 
 import (
+	"context"
 	"log"
 
 	"github.com/nano-ecosystem/nano/component"
@@ -19,14 +20,14 @@ func NewManager() *Manager {
 }
 
 // Login binds the guest's session ID as its UID and acknowledges login.
-func (m *Manager) Login(s *session.Session, msg *protocol.JoyLoginRequest) error {
+func (m *Manager) Login(_ context.Context, s *session.Session, msg *protocol.JoyLoginRequest) (*protocol.LoginResponse, error) {
 	log.Println(msg)
 	id := s.ID()
 	if err := s.Bind(id); err != nil {
-		return err
+		return nil, err
 	}
-	return s.Response(protocol.LoginResponse{
+	return &protocol.LoginResponse{
 		Status: protocol.LoginStatusSucc,
 		ID:     id,
-	})
+	}, nil
 }

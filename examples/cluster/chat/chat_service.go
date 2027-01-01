@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"context"
 	"fmt"
 	"log"
 
@@ -23,7 +24,7 @@ func newRoomService() *RoomService {
 }
 
 // JoinRoom binds the user's UID and adds the session to the room group.
-func (rs *RoomService) JoinRoom(s *session.Session, msg *protocol.JoinRoomRequest) error {
+func (rs *RoomService) JoinRoom(_ context.Context, s *session.Session, msg *protocol.JoinRoomRequest) error {
 	if err := s.Bind(msg.MasterUid); err != nil {
 		return err
 	}
@@ -47,7 +48,7 @@ type SyncMessage struct {
 }
 
 // SyncMessage updates user statistics on the seed node and broadcasts the message.
-func (rs *RoomService) SyncMessage(s *session.Session, msg *SyncMessage) error {
+func (rs *RoomService) SyncMessage(_ context.Context, s *session.Session, msg *SyncMessage) error {
 	if err := s.Notify("TopicService.Stats", &protocol.MasterStats{Uid: s.UID()}); err != nil {
 		return err
 	}

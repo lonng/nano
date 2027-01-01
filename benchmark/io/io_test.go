@@ -23,6 +23,7 @@
 package io
 
 import (
+	"context"
 	"log"
 	"os"
 	"os/signal"
@@ -70,7 +71,7 @@ func NewTestHandler() *TestHandler {
 }
 
 // Ping echoes the payload back to the sender and increments the QPS counter.
-func (h *TestHandler) Ping(s *session.Session, data *testdata.Ping) error {
+func (h *TestHandler) Ping(_ context.Context, s *session.Session, data *testdata.Ping) error {
 	atomic.AddInt32(&h.metrics, 1)
 	return s.Push("pong", &testdata.Pong{Content: data.Content})
 }

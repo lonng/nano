@@ -187,8 +187,6 @@ type closeOnlyEntity struct {
 
 func (e *closeOnlyEntity) Push(string, any) error       { return nil }
 func (e *closeOnlyEntity) Notify(string, any) error     { return nil }
-func (e *closeOnlyEntity) LastMID() uint64              { return 0 }
-func (e *closeOnlyEntity) Respond(any) error            { return nil }
 func (e *closeOnlyEntity) RespondMID(uint64, any) error { return nil }
 func (e *closeOnlyEntity) Close() error                 { e.closed = true; return nil }
 func (e *closeOnlyEntity) RemoteAddr() net.Addr         { return nil }

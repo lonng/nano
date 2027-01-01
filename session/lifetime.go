@@ -30,9 +30,15 @@ type (
 	// BindHandler is invoked whenever a session binds to a UID via Session.Bind.
 	BindHandler func(s *Session, oldUID, newUID int64)
 
+	closedEntry struct {
+		id uint64
+		fn LifetimeHandler
+	}
+
 	lifetime struct {
 		mu       sync.RWMutex
-		onClosed []LifetimeHandler
+		nextID   uint64
+		onClosed []closedEntry
 		onBound  []BindHandler
 	}
 )
@@ -43,9 +49,35 @@ var Lifetime = &lifetime{}
 // OnClosed registers h to be invoked after a session is closed.
 // Note that the underlying network connection is already closed when h runs.
 func (lt *lifetime) OnClosed(h LifetimeHandler) {
+	_ = lt.OnClosedCancel(h)
+}
+
+// OnClosedCancel registers h to be invoked after a session is closed and
+// returns a function that unregisters h. Calling the returned function more
+// than once is safe.
+func (lt *lifetime) OnClosedCancel(h LifetimeHandler) func() {
+	if h == nil {
+		return func() {}
+	}
 	lt.mu.Lock()
-	defer lt.mu.Unlock()
-	lt.onClosed = append(lt.onClosed, h)
+	lt.nextID++
+	id := lt.nextID
+	lt.onClosed = append(lt.onClosed, closedEntry{id: id, fn: h})
+	lt.mu.Unlock()
+
+	var once sync.Once
+	return func() {
+		once.Do(func() {
+			lt.mu.Lock()
+			defer lt.mu.Unlock()
+			for i, entry := range lt.onClosed {
+				if entry.id == id {
+					lt.onClosed = append(lt.onClosed[:i], lt.onClosed[i+1:]...)
+					break
+				}
+			}
+		})
+	}
 }
 
 // OnBound registers h to be invoked whenever a session binds to a UID.
@@ -55,11 +87,18 @@ func (lt *lifetime) OnBound(h BindHandler) {
 	lt.onBound = append(lt.onBound, h)
 }
 
-// Close invokes all registered OnClosed callbacks for s in registration order.
+// Close cancels the session's context and invokes all registered OnClosed
+// callbacks for s in registration order.
 func (lt *lifetime) Close(s *Session) {
+	if s != nil {
+		s.cancelContext()
+	}
+
 	lt.mu.RLock()
 	handlers := make([]LifetimeHandler, len(lt.onClosed))
-	copy(handlers, lt.onClosed)
+	for i, entry := range lt.onClosed {
+		handlers[i] = entry.fn
+	}
 	lt.mu.RUnlock()
 
 	for _, h := range handlers {

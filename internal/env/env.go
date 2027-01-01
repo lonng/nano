@@ -23,6 +23,7 @@
 package env
 
 import (
+	"context"
 	"net"
 	"net/http"
 	"time"
@@ -60,9 +61,10 @@ var (
 	// returns a custom "user" object to embed in the handshake response.
 	HandshakeHandler func(*session.Session, []byte) (any, error)
 
-	// ErrorHandler handles non-nil errors returned by component handlers and
-	// recovered handler panics. When nil, handler errors are logged.
-	ErrorHandler func(*session.Session, string, error)
+	// ErrorHandler handles non-nil errors returned by component handlers,
+	// recovered handler panics, and Result.Then continuation failures.
+	// Callers can safely reply to the client via s.Respond(ctx, ...).
+	ErrorHandler func(context.Context, *session.Session, string, error)
 
 	// WriteBacklog sets the per-session outbound message queue capacity.
 	WriteBacklog = 16

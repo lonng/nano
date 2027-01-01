@@ -107,7 +107,7 @@ func (mgr *RoomManager) AfterInit() {
 }
 
 // Join adds a client session to the demo chat room.
-func (mgr *RoomManager) Join(s *session.Session, _ []byte) error {
+func (mgr *RoomManager) Join(_ context.Context, s *session.Session, _ []byte) (*JoinResponse, error) {
 	room, found := mgr.rooms[testRoomID]
 	if !found {
 		room = &Room{
@@ -118,23 +118,23 @@ func (mgr *RoomManager) Join(s *session.Session, _ []byte) error {
 
 	// Use the session ID as a demo user ID.
 	if err := s.Bind(s.ID()); err != nil {
-		return err
+		return nil, err
 	}
 	s.Set(roomIDKey, room)
 	if err := s.Push("onMembers", &AllMembers{Members: room.group.Members()}); err != nil {
-		return err
+		return nil, err
 	}
 	if err := room.group.Broadcast("onNewUser", &NewUser{Content: fmt.Sprintf("New user: %d", s.ID())}); err != nil {
-		return err
+		return nil, err
 	}
 	if err := room.group.Add(s); err != nil {
-		return err
+		return nil, err
 	}
-	return s.Response(&JoinResponse{Result: "success"})
+	return &JoinResponse{Result: "success"}, nil
 }
 
 // Message broadcasts a user's chat message to all members of their room.
-func (mgr *RoomManager) Message(s *session.Session, msg *UserMessage) error {
+func (mgr *RoomManager) Message(_ context.Context, s *session.Session, msg *UserMessage) error {
 	if !s.Has(roomIDKey) {
 		return fmt.Errorf("session has not joined a room")
 	}

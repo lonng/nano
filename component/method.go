@@ -21,6 +21,7 @@
 package component
 
 import (
+	"context"
 	"reflect"
 	"unicode"
 	"unicode/utf8"
@@ -29,6 +30,7 @@ import (
 )
 
 var (
+	typeOfContext = reflect.TypeOf((*context.Context)(nil)).Elem()
 	typeOfError   = reflect.TypeOf((*error)(nil)).Elem()
 	typeOfBytes   = reflect.TypeOf(([]byte)(nil))
 	typeOfSession = reflect.TypeOf((*session.Session)(nil))
@@ -39,32 +41,46 @@ func isExported(name string) bool {
 	return unicode.IsUpper(w)
 }
 
-// isHandlerMethod reports whether method satisfies the Nano handler signature:
+func isValidPayloadType(t reflect.Type) bool {
+	return t.Kind() == reflect.Pointer || t == typeOfBytes
+}
+
+func isValidResponseType(t reflect.Type) bool {
+	return t.Kind() == reflect.Pointer || t == typeOfBytes
+}
+
+// inspectHandlerMethod checks whether method satisfies Nano's canonical
+// context-aware handler signatures:
 //
-//	func (receiver) MethodName(s *session.Session, payload *T) error
-//	func (receiver) MethodName(s *session.Session, raw []byte) error
-func isHandlerMethod(method reflect.Method) bool {
+//	// Request handler (returned response is sent automatically using ctx's immutable MID):
+//	func (receiver) Method(ctx context.Context, s *session.Session, req *T | []byte) (*Resp | []byte, error)
+//
+//	// Notify or explicit-response handler (call s.Respond(ctx, resp) when replying):
+//	func (receiver) Method(ctx context.Context, s *session.Session, req *T | []byte) error
+func inspectHandlerMethod(method reflect.Method) (ok bool, hasResponse bool, payloadType reflect.Type) {
 	mt := method.Type
 	if method.PkgPath != "" {
-		return false
+		return false, false, nil
+	}
+	if mt.NumIn() != 4 {
+		return false, false, nil
+	}
+	if mt.In(1) != typeOfContext || mt.In(2) != typeOfSession || !isValidPayloadType(mt.In(3)) {
+		return false, false, nil
 	}
 
-	// Receiver + *session.Session + ([]byte or pointer payload).
-	if mt.NumIn() != 3 {
-		return false
+	switch mt.NumOut() {
+	case 1:
+		if mt.Out(0) != typeOfError {
+			return false, false, nil
+		}
+		return true, false, mt.In(3)
+	case 2:
+		if !isValidResponseType(mt.Out(0)) || mt.Out(1) != typeOfError {
+			return false, false, nil
+		}
+		return true, true, mt.In(3)
+	default:
+		return false, false, nil
 	}
-
-	if mt.NumOut() != 1 {
-		return false
-	}
-
-	if t1 := mt.In(1); t1.Kind() != reflect.Pointer || t1 != typeOfSession {
-		return false
-	}
-
-	if (mt.In(2).Kind() != reflect.Pointer && mt.In(2) != typeOfBytes) || mt.Out(0) != typeOfError {
-		return false
-	}
-
-	return true
 }

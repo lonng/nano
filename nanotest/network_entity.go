@@ -23,10 +23,12 @@
 package nanotest
 
 import (
+	"context"
 	"fmt"
 	"net"
 	"sync"
 
+	"github.com/nano-ecosystem/nano/scheduler"
 	"github.com/nano-ecosystem/nano/session"
 )
 
@@ -71,6 +73,16 @@ func NewSession() (*session.Session, *NetworkEntity) {
 	return session.New(ent), ent
 }
 
+// NewRequestContext creates a request context carrying s, mid, route, and an
+// optional scheduler (defaulting to an inline synchronous scheduler when nil)
+// so unit tests can invoke context-aware handlers directly.
+func NewRequestContext(s *session.Session, mid uint64, route string, sched scheduler.Scheduler) context.Context {
+	if sched == nil {
+		sched = scheduler.SchedulerFunc(func(task scheduler.Task) { task() })
+	}
+	return session.WithRequestContext(s.Context(), s, mid, route, sched, nil)
+}
+
 // Notify records an outbound cluster notify call on route with payload v.
 func (n *NetworkEntity) Notify(route string, v any) error {
 	n.mu.Lock()
@@ -87,19 +99,6 @@ func (n *NetworkEntity) Push(route string, v any) error {
 	return nil
 }
 
-// LastMID returns a fixed message ID of 1.
-func (n *NetworkEntity) LastMID() uint64 {
-	return 1
-}
-
-// Respond records a response payload v.
-func (n *NetworkEntity) Respond(v any) error {
-	n.mu.Lock()
-	n.responses = append(n.responses, v)
-	n.mu.Unlock()
-	return nil
-}
-
 // RespondMID records a response payload v keyed by mid.
 // It returns an error if mid has already been recorded.
 func (n *NetworkEntity) RespondMID(mid uint64, v any) error {
@@ -109,6 +108,7 @@ func (n *NetworkEntity) RespondMID(mid uint64, v any) error {
 		return fmt.Errorf("nanotest: duplicate message id %d", mid)
 	}
 	n.msgmap[mid] = v
+	n.responses = append(n.responses, v)
 	return nil
 }
 
@@ -157,7 +157,7 @@ func (n *NetworkEntity) RemoteAddr() net.Addr {
 	return NetAddr{}
 }
 
-// LastResponse returns the most recently recorded Respond payload, or nil if
+// LastResponse returns the most recently recorded RespondMID payload, or nil if
 // none has been recorded.
 func (n *NetworkEntity) LastResponse() any {
 	n.mu.RLock()

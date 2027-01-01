@@ -1,6 +1,7 @@
 package room
 
 import (
+	"context"
 	"log"
 
 	"github.com/nano-ecosystem/nano"
@@ -22,7 +23,7 @@ func newChatRoomService() *ChatRoomService {
 }
 
 // JoinRoom adds the session to this room shard.
-func (rs *ChatRoomService) JoinRoom(s *session.Session, _ *protocol.JoinRoomRequest) error {
+func (rs *ChatRoomService) JoinRoom(_ context.Context, s *session.Session, _ *protocol.JoinRoomRequest) error {
 	return rs.group.Add(s)
 }
 
@@ -33,7 +34,7 @@ type SyncMessage struct {
 }
 
 // SyncMessage broadcasts a chat message to all members in this room shard.
-func (rs *ChatRoomService) SyncMessage(_ *session.Session, msg *SyncMessage) error {
+func (rs *ChatRoomService) SyncMessage(_ context.Context, _ *session.Session, msg *SyncMessage) error {
 	return rs.group.Broadcast("onMessage", msg)
 }
 

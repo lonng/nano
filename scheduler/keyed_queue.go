@@ -25,11 +25,15 @@ import (
 	"errors"
 	"fmt"
 	"runtime/debug"
+	"strconv"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/nano-ecosystem/nano/internal/log"
 )
+
+var nextKeyedQueueSeq atomic.Uint64
 
 // ErrKeyedQueueClosed is returned when submitting work to a closed KeyedQueue.
 var ErrKeyedQueueClosed = errors.New("scheduler: keyed queue is closed")
@@ -53,6 +57,7 @@ type keyLane struct {
 // ID, or room ID when running handlers on a LocalScheduler or offloading async
 // I/O to worker goroutines.
 type KeyedQueue[K comparable] struct {
+	id     string
 	mu     sync.Mutex
 	closed bool
 	lanes  map[K]*keyLane
@@ -62,6 +67,7 @@ type KeyedQueue[K comparable] struct {
 // NewKeyedQueue creates an empty KeyedQueue.
 func NewKeyedQueue[K comparable]() *KeyedQueue[K] {
 	return &KeyedQueue[K]{
+		id:    "keyed:" + strconv.FormatUint(nextKeyedQueueSeq.Add(1), 10),
 		lanes: make(map[K]*keyLane),
 	}
 }
@@ -170,6 +176,59 @@ func (q *KeyedQueue[K]) ActiveKeys() int {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	return len(q.lanes)
+}
+
+// KeyedLane adapts a specific key of a KeyedQueue to Scheduler and
+// IdentifiedScheduler.
+type KeyedLane[K comparable] struct {
+	queue *KeyedQueue[K]
+	key   K
+}
+
+// LaneID implements IdentifiedScheduler.
+func (l KeyedLane[K]) LaneID() string {
+	if l.queue == nil {
+		return ""
+	}
+	return fmt.Sprintf("%s:%v", l.queue.id, l.key)
+}
+
+// Schedule implements Scheduler by enqueueing task on the serial lane for the
+// bound key.
+func (l KeyedLane[K]) Schedule(task Task) {
+	if l.queue == nil || task == nil {
+		return
+	}
+	_ = l.queue.Enqueue(l.key, task)
+}
+
+// Lane returns an IdentifiedScheduler bound to key's serial lane.
+func (q *KeyedQueue[K]) Lane(key K) KeyedLane[K] {
+	return KeyedLane[K]{queue: q, key: key}
+}
+
+// After schedules fn to run once on key's serial lane after duration d.
+// Because fn executes on key's lane, it can safely mutate entity state owned
+// by key without manual locking.
+func (q *KeyedQueue[K]) After(key K, d time.Duration, fn func()) *Timer {
+	if fn == nil {
+		return After(d, func() {})
+	}
+	return After(d, func() {
+		_ = q.Enqueue(key, fn)
+	})
+}
+
+// Every schedules fn to run repeatedly on key's serial lane every interval.
+// Because fn executes on key's lane, it can safely mutate entity state owned
+// by key without manual locking.
+func (q *KeyedQueue[K]) Every(key K, interval time.Duration, fn func()) *Timer {
+	if fn == nil {
+		return Every(interval, func() {})
+	}
+	return Every(interval, func() {
+		_ = q.Enqueue(key, fn)
+	})
 }
 
 // Close rejects new tasks and waits for all previously enqueued tasks to drain.

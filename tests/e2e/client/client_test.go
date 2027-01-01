@@ -58,15 +58,15 @@ type ClientTestSvc struct {
 	component.Base
 }
 
-func (ClientTestSvc) Echo(s *session.Session, req *echoReq) error {
-	return s.Response(&echoResp{Reply: "echo:" + req.Text})
+func (ClientTestSvc) Echo(_ context.Context, _ *session.Session, req *echoReq) (*echoResp, error) {
+	return &echoResp{Reply: "echo:" + req.Text}, nil
 }
 
-func (ClientTestSvc) PushMe(s *session.Session, req *echoReq) error {
+func (ClientTestSvc) PushMe(_ context.Context, s *session.Session, req *echoReq) error {
 	return s.Push("onAlert", &echoResp{Reply: "push:" + req.Text})
 }
 
-func (ClientTestSvc) KickMe(s *session.Session, req *echoReq) error {
+func (ClientTestSvc) KickMe(_ context.Context, s *session.Session, req *echoReq) error {
 	return s.Kick(req.Text)
 }
 

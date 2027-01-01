@@ -31,6 +31,7 @@ import (
 	"github.com/nano-ecosystem/nano/benchmark/testdata"
 	"github.com/nano-ecosystem/nano/cluster/clusterpb"
 	"github.com/nano-ecosystem/nano/component"
+	"github.com/nano-ecosystem/nano/scheduler"
 	"github.com/nano-ecosystem/nano/session"
 	"google.golang.org/grpc"
 )
@@ -39,18 +40,18 @@ type CallTestComponent struct {
 	component.Base
 }
 
-func (c *CallTestComponent) Echo(s *session.Session, req *testdata.Ping) error {
-	return s.Response(&testdata.Pong{
+func (c *CallTestComponent) Echo(_ context.Context, s *session.Session, req *testdata.Ping) (*testdata.Pong, error) {
+	return &testdata.Pong{
 		Content: req.Content + ":uid=" + string(rune('0'+s.UID())),
-	})
+	}, nil
 }
 
-func (c *CallTestComponent) Fail(_ *session.Session, _ *testdata.Ping) error {
+func (c *CallTestComponent) Fail(_ context.Context, _ *session.Session, _ *testdata.Ping) error {
 	return errors.New("insufficient gold")
 }
 
-func (c *CallTestComponent) Raw(s *session.Session, data []byte) error {
-	return s.Response(append([]byte("echo:"), data...))
+func (c *CallTestComponent) Raw(_ context.Context, _ *session.Session, data []byte) ([]byte, error) {
+	return append([]byte("echo:"), data...), nil
 }
 
 func TestSessionLocalCallAndRPCErrors(t *testing.T) {
@@ -75,7 +76,8 @@ func TestSessionLocalCallAndRPCErrors(t *testing.T) {
 
 	// Local typed Call succeeds without deadlocking the scheduler.
 	var pong testdata.Pong
-	if err := a.session.Call(context.Background(), "calc.Echo", &testdata.Ping{Content: "hello"}, &pong); err != nil {
+	localCtx := scheduler.WithScheduler(context.Background(), scheduler.Global())
+	if err := a.session.Call(localCtx, "calc.Echo", &testdata.Ping{Content: "hello"}, &pong); err != nil {
 		t.Fatalf("local Call failed: %v", err)
 	}
 	if pong.Content != "hello:uid=7" {
@@ -84,7 +86,7 @@ func TestSessionLocalCallAndRPCErrors(t *testing.T) {
 
 	// Local raw []byte Call succeeds.
 	var raw []byte
-	if err := a.session.Call(context.Background(), "calc.Raw", []byte("abc"), &raw); err != nil {
+	if err := a.session.Call(localCtx, "calc.Raw", []byte("abc"), &raw); err != nil {
 		t.Fatalf("local raw Call failed: %v", err)
 	}
 	if string(raw) != "echo:abc" {
@@ -92,7 +94,7 @@ func TestSessionLocalCallAndRPCErrors(t *testing.T) {
 	}
 
 	// Local Call propagates handler error back to the caller.
-	if err := a.session.Call(context.Background(), "calc.Fail", &testdata.Ping{}, nil); err == nil || !strings.Contains(err.Error(), "insufficient gold") {
+	if err := a.session.Call(localCtx, "calc.Fail", &testdata.Ping{}, nil); err == nil || !strings.Contains(err.Error(), "insufficient gold") {
 		t.Fatalf("expected 'insufficient gold' error, got %v", err)
 	}
 
@@ -124,14 +126,13 @@ func TestSessionRemoteCallOverGRPC(t *testing.T) {
 	backendNode.handler = NewHandler(backendNode, nil)
 	if err := backendNode.handler.register(&CallTestComponent{}, []component.Option{
 		component.WithName("remote"),
-		component.WithSchedulerName("inline"),
+		component.WithSchedulerResolver(func(_ *session.Session) scheduler.Scheduler { return inlineScheduler{} }),
 	}); err != nil {
 		t.Fatalf("register backend component failed: %v", err)
 	}
 
-	// Pre-populate session 4242 on backend with inlineScheduler so test does not depend on global scheduler.Sched.
+	// Pre-populate session 4242 on backend.
 	backendSess := session.NewWithID(4242, &acceptor{sid: 4242, edgeAddr: "edge-1"})
-	backendSess.Set("inline", inlineScheduler{})
 	backendNode.storeSession(backendSess)
 
 	grpcSrv := grpc.NewServer()

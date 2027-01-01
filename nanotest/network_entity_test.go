@@ -27,31 +27,23 @@ import (
 )
 
 func TestNetworkEntity(t *testing.T) {
-	entity := nanotest.NewNetworkEntity()
+	sess, entity := nanotest.NewSession()
 
 	if entity.LastResponse() != nil {
 		t.Fatalf("expected nil LastResponse, got %v", entity.LastResponse())
 	}
-	if entity.LastMID() != 1 {
-		t.Fatalf("LastMID() = %d, want 1", entity.LastMID())
-	}
-	if err := entity.Respond("hello"); err != nil {
+
+	ctx := nanotest.NewRequestContext(sess, 7, "room.Join", nil)
+	if err := sess.Respond(ctx, "hello"); err != nil {
 		t.Fatalf("Respond failed: %v", err)
 	}
 	if got, ok := entity.LastResponse().(string); !ok || got != "hello" {
 		t.Fatalf("LastResponse() = %v, want hello", entity.LastResponse())
 	}
-
-	if entity.FindResponseByMID(1) != nil {
-		t.Fatalf("expected nil FindResponseByMID(1), got %v", entity.FindResponseByMID(1))
+	if got, ok := entity.FindResponseByMID(7).(string); !ok || got != "hello" {
+		t.Fatalf("FindResponseByMID(7) = %v, want hello", entity.FindResponseByMID(7))
 	}
-	if err := entity.RespondMID(1, "test"); err != nil {
-		t.Fatalf("RespondMID failed: %v", err)
-	}
-	if got, ok := entity.FindResponseByMID(1).(string); !ok || got != "test" {
-		t.Fatalf("FindResponseByMID(1) = %v, want test", entity.FindResponseByMID(1))
-	}
-	if err := entity.RespondMID(1, "dup"); err == nil {
+	if err := entity.RespondMID(7, "dup"); err == nil {
 		t.Fatal("expected duplicate message id error")
 	}
 
@@ -75,8 +67,8 @@ func TestNetworkEntity(t *testing.T) {
 		t.Fatalf("unexpected close state: closed=%v kicked=%v", entity.Closed(), entity.Kicked())
 	}
 
-	sess, kickEntity := nanotest.NewSession()
-	if err := sess.Kick("maintenance"); err != nil {
+	kickSess, kickEntity := nanotest.NewSession()
+	if err := kickSess.Kick("maintenance"); err != nil {
 		t.Fatalf("Kick failed: %v", err)
 	}
 	if !kickEntity.Kicked() || !kickEntity.Closed() || kickEntity.KickReason() != "maintenance" {

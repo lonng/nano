@@ -20,6 +20,8 @@
 
 package component
 
+import "github.com/nano-ecosystem/nano/session"
+
 // Component defines the lifecycle hooks implemented by every Nano service
 // component. Embed Base to inherit no-op implementations for hooks you do not
 // need.
@@ -28,4 +30,16 @@ type Component interface {
 	AfterInit()
 	BeforeShutdown()
 	Shutdown()
+}
+
+// SessionCloser is an optional interface implemented by components that store
+// per-session state (such as room maps or player tables) and want disconnect
+// cleanup to execute on the exact same serial scheduler lane as the component's
+// message handlers.
+//
+// Implementing SessionCloser eliminates the common race condition of mutating
+// component state inside a global session.Lifetime.OnClosed callback when the
+// component uses a dedicated or keyed scheduler.
+type SessionCloser interface {
+	OnSessionClosed(s *session.Session)
 }

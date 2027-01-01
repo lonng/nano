@@ -21,6 +21,7 @@
 package component
 
 import (
+	"context"
 	"strings"
 	"testing"
 
@@ -31,19 +32,27 @@ type samplePayload struct {
 	Text string
 }
 
+type sampleReply struct {
+	OK bool
+}
+
 type SampleComp struct {
 	Base
 }
 
-func (c *SampleComp) RawHandler(_ *session.Session, _ []byte) error {
+func (c *SampleComp) RawHandler(_ context.Context, _ *session.Session, _ []byte) error {
 	return nil
 }
 
-func (c *SampleComp) TypedHandler(_ *session.Session, _ *samplePayload) error {
+func (c *SampleComp) TypedHandler(_ context.Context, _ *session.Session, _ *samplePayload) (*sampleReply, error) {
+	return &sampleReply{OK: true}, nil
+}
+
+func (c *SampleComp) IgnoredValueArg(_ context.Context, _ *session.Session, _ samplePayload) error {
 	return nil
 }
 
-func (c *SampleComp) IgnoredHandler(_ *session.Session, _ samplePayload) error {
+func (c *SampleComp) IgnoredLegacyTwoArg(_ *session.Session, _ *samplePayload) error {
 	return nil
 }
 
@@ -51,7 +60,7 @@ type unexportedComp struct {
 	Base
 }
 
-func (c *unexportedComp) Handle(_ *session.Session, _ []byte) error {
+func (c *unexportedComp) Handle(_ context.Context, _ *session.Session, _ []byte) error {
 	return nil
 }
 
@@ -63,14 +72,15 @@ func TestServiceExtractHandler(t *testing.T) {
 	svc := NewService(&SampleComp{}, []Option{
 		WithName("custom"),
 		WithNameFunc(strings.ToLower),
-		WithSchedulerName("room_sched"),
+		WithDedicatedScheduler(),
 	})
+	defer svc.CloseScheduler()
 
 	if svc.Name != "custom" {
 		t.Fatalf("expected service name custom, got %q", svc.Name)
 	}
-	if svc.SchedName != "room_sched" {
-		t.Fatalf("expected scheduler name room_sched, got %q", svc.SchedName)
+	if svc.SchedMode != SchedulerDedicated || svc.Lane() == nil {
+		t.Fatalf("expected dedicated scheduler lane, got mode=%v lane=%v", svc.SchedMode, svc.Lane())
 	}
 
 	if err := svc.ExtractHandler(); err != nil {
@@ -82,13 +92,13 @@ func TestServiceExtractHandler(t *testing.T) {
 	}
 
 	rawHandler, ok := svc.Handlers["rawhandler"]
-	if !ok || !rawHandler.IsRawArg {
-		t.Fatalf("expected rawhandler with IsRawArg=true, got %+v", rawHandler)
+	if !ok || !rawHandler.IsRawArg || rawHandler.HasResponse {
+		t.Fatalf("expected rawhandler with IsRawArg=true HasResponse=false, got %+v", rawHandler)
 	}
 
 	typedHandler, ok := svc.Handlers["typedhandler"]
-	if !ok || typedHandler.IsRawArg {
-		t.Fatalf("expected typedhandler with IsRawArg=false, got %+v", typedHandler)
+	if !ok || typedHandler.IsRawArg || !typedHandler.HasResponse {
+		t.Fatalf("expected typedhandler with IsRawArg=false HasResponse=true, got %+v", typedHandler)
 	}
 }
 
