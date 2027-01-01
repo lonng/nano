@@ -105,7 +105,7 @@ func TestAroundMiddlewareChainOrderAndErrorPropagation(t *testing.T) {
 
 	// Middleware can translate/intercept handler errors.
 	var reported error
-	env.ErrorHandler = func(_ *session.Session, _ string, err error) {
+	env.ErrorHandler = func(_ context.Context, _ *session.Session, _ string, err error) {
 		reported = err
 	}
 	translated := errors.New("translated error")

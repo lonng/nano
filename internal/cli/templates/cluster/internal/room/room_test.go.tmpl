@@ -4,29 +4,28 @@ import (
 	"testing"
 
 	"github.com/nano-ecosystem/nano"
-	"github.com/nano-ecosystem/nano/nanotest"
 	"github.com/nano-ecosystem/nano/codec"
-	"github.com/nano-ecosystem/nano/session"
+	"github.com/nano-ecosystem/nano/nanotest"
 )
 
 func TestServiceJoinAndSay(t *testing.T) {
 	nano.WithCodec(codec.JSON())(nil)
 	svc := NewService()
-	entity := nanotest.NewNetworkEntity()
-	s := session.New(entity)
+	s, entity := nanotest.NewSession()
+	ctx := nanotest.NewRequestContext(s, 1, "room.join", nil)
 
-	if err := svc.Join(s, &JoinRequest{UID: 1001, Room: "alpha"}); err != nil {
+	resp, err := svc.Join(ctx, s, &JoinRequest{UID: 1001, Room: "alpha"})
+	if err != nil {
 		t.Fatalf("Join failed: %v", err)
 	}
 	if s.UID() != 1001 || s.String("room") != "alpha" {
 		t.Fatalf("unexpected session state: uid=%d room=%q", s.UID(), s.String("room"))
 	}
-	resp, ok := entity.LastResponse().(*JoinResponse)
-	if !ok || resp.Result != "ok" || resp.Members != 1 {
-		t.Fatalf("unexpected response: %#v", entity.LastResponse())
+	if resp.Result != "ok" || resp.Members != 1 {
+		t.Fatalf("unexpected response: %#v", resp)
 	}
 
-	if err := svc.Say(s, &BroadcastMessage{Content: "hello cluster"}); err != nil {
+	if err := svc.Say(ctx, s, &BroadcastMessage{Content: "hello cluster"}); err != nil {
 		t.Fatalf("Say failed: %v", err)
 	}
 	if pushed := entity.FindResponseByRoute("onSay"); pushed == nil {

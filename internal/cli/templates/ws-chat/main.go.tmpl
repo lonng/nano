@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"embed"
 	"flag"
 	"io/fs"
@@ -10,8 +11,8 @@ import (
 	"strings"
 
 	"github.com/nano-ecosystem/nano"
-	"github.com/nano-ecosystem/nano/component"
 	"github.com/nano-ecosystem/nano/codec"
+	"github.com/nano-ecosystem/nano/component"
 	"github.com/nano-ecosystem/nano/session"
 )
 
@@ -41,26 +42,24 @@ func NewRoom() *Room {
 	return &Room{group: nano.NewGroup("chat")}
 }
 
-// AfterInit registers disconnect cleanup for chat members.
-func (r *Room) AfterInit() {
-	session.Lifetime.OnClosed(func(s *session.Session) {
-		_ = r.group.Leave(s)
-	})
+// OnSessionClosed removes disconnected chat members on Room's scheduler lane.
+func (r *Room) OnSessionClosed(s *session.Session) {
+	_ = r.group.Leave(s)
 }
 
 // Join binds the session and adds it to the room group.
-func (r *Room) Join(s *session.Session, _ []byte) error {
+func (r *Room) Join(_ context.Context, s *session.Session, _ []byte) (*JoinResponse, error) {
 	if err := s.Bind(s.ID()); err != nil {
-		return err
+		return nil, err
 	}
 	if err := r.group.Add(s); err != nil {
-		return err
+		return nil, err
 	}
-	return s.Response(&JoinResponse{Code: 0, Result: "ok"})
+	return &JoinResponse{Code: 0, Result: "ok"}, nil
 }
 
 // Message broadcasts a message to everyone in the chat room.
-func (r *Room) Message(_ *session.Session, msg *UserMessage) error {
+func (r *Room) Message(_ context.Context, _ *session.Session, msg *UserMessage) error {
 	return r.group.Broadcast("onMessage", msg)
 }
 
@@ -82,9 +81,6 @@ func main() {
 	}
 	http.Handle("/", http.FileServer(http.FS(sub)))
 
-	comps := component.NewRegistry()
-	comps.Register(NewRoom(), component.WithName("room"), component.WithNameFunc(strings.ToLower))
-
 	log.Printf("Starting {{.ProjectName}} WebSocket chat on http://127.0.0.1%s (ws path /nano)", *addr)
 	nano.Listen(*addr,
 		nano.WithWebSocket(),
@@ -92,6 +88,6 @@ func main() {
 		nano.WithCheckOrigin(func(_ *http.Request) bool { return true }),
 		nano.WithCodec(codec.JSON()),
 		nano.WithHealthAddr(*healthAddr),
-		nano.WithRegistry(comps),
+		nano.WithComponent(NewRoom(), component.WithName("room"), component.WithNameFunc(strings.ToLower)),
 	)
 }

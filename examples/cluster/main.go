@@ -182,7 +182,7 @@ func commonOptions(label, healthAddr string) []nano.Option {
 		nano.WithCodec(codec.JSON()),
 		nano.WithDebug(),
 		nano.WithMiddleware(loggingMiddleware),
-		nano.WithErrorHandler(func(s *session.Session, route string, err error) {
+		nano.WithErrorHandler(func(_ context.Context, s *session.Session, route string, err error) {
 			log.Printf("handler error route=%s sid=%d err=%v", route, s.ID(), err)
 		}),
 	}

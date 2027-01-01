@@ -21,6 +21,7 @@
 package nano
 
 import (
+	"context"
 	"net"
 	"net/http"
 	"time"
@@ -277,8 +278,9 @@ func WithHandshakeHandler(fn func(*session.Session, []byte) (any, error)) Option
 }
 
 // WithErrorHandler registers a callback invoked whenever a component handler
-// returns a non-nil error or panics during execution.
-func WithErrorHandler(fn func(s *session.Session, route string, err error)) Option {
+// or Result.Then continuation returns a non-nil error or panics. The callback
+// runs on the handler's scheduler lane and may safely reply via s.Respond(ctx, ...).
+func WithErrorHandler(fn func(ctx context.Context, s *session.Session, route string, err error)) Option {
 	return func(_ *cluster.Options) {
 		env.ErrorHandler = fn
 	}

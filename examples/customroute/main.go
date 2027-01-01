@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log"
@@ -191,7 +192,7 @@ func runEdge(args *cli.Context) error {
 		nano.WithDebug(),
 		nano.WithRemoteServiceRoute(customRemoteServiceRoute),
 		nano.WithNodeID(args.Uint64("node-id")),
-		nano.WithErrorHandler(func(s *session.Session, route string, err error) {
+		nano.WithErrorHandler(func(_ context.Context, s *session.Session, route string, err error) {
 			log.Printf("edge handler error route=%s sid=%d err=%v", route, s.ID(), err)
 		}),
 	}

@@ -19,7 +19,7 @@
 // SOFTWARE.
 
 // Package session manages client session state, user ID bindings, remote
-// service routing, and session lifecycle callbacks.
+// service routing, request contexts, Snowflake IDs, and lifecycle callbacks.
 package session
 
 import (
@@ -37,8 +37,6 @@ import (
 type NetworkEntity interface {
 	Push(route string, v any) error
 	Notify(route string, v any) error
-	LastMID() uint64
-	Respond(v any) error
 	RespondMID(mid uint64, v any) error
 	Close() error
 	RemoteAddr() net.Addr
@@ -52,14 +50,14 @@ type Kicker interface {
 }
 
 // Syncer is an optional interface implemented by NetworkEntity types that
-// support synchronizing session identity and state back to an originating gate
+// support synchronizing session identity and state back to an originating edge
 // node.
 type Syncer interface {
 	Sync(uid int64, data map[string]any) error
 }
 
 // BatchPusher is an optional interface implemented by NetworkEntity types that
-// can coalesce pushes targeting multiple sessions on the same remote gate into
+// can coalesce pushes targeting multiple sessions on the same remote edge into
 // a single batch RPC.
 type BatchPusher interface {
 	BatchKey() string
@@ -72,16 +70,24 @@ type Caller interface {
 	Call(ctx context.Context, route string, req, resp any) error
 }
 
-// ErrInvalidUID is returned by Session.Bind when uid is less than 1.
-var ErrInvalidUID = errors.New("session: invalid uid")
-
-// ErrCallUnsupported is returned by Session.Call when the underlying
-// NetworkEntity does not support synchronous request-response RPC calls.
-var ErrCallUnsupported = errors.New("session: synchronous Call is not supported by network entity")
+var (
+	// ErrInvalidUID is returned by Session.Bind when uid is less than 1.
+	ErrInvalidUID = errors.New("session: invalid uid")
+	// ErrCallUnsupported is returned by Session.Call when the underlying
+	// NetworkEntity does not support synchronous request-response RPC calls.
+	ErrCallUnsupported = errors.New("session: synchronous Call is not supported by network entity")
+	// ErrNilSession is returned when a context or call is missing a *Session.
+	ErrNilSession = errors.New("session: nil session")
+	// ErrNoRequestMID is returned by Respond when ctx does not carry a non-zero
+	// request message ID (for example, inside a Notify handler).
+	ErrNoRequestMID = errors.New("session: cannot respond without a request message ID in context")
+	// ErrReplyAlreadySent is returned when Respond is called more than once for
+	// the same request context.
+	ErrReplyAlreadySent = errors.New("session: reply already sent")
+)
 
 // Session represents a connected client session and stores per-connection
-// key-value state for the duration of the connection. A *Session is passed as
-// the first argument to every component handler.
+// key-value state for the duration of the connection.
 type Session struct {
 	sync.RWMutex
 	id       int64
@@ -90,6 +96,9 @@ type Session struct {
 	entity   NetworkEntity
 	data     map[string]any
 	router   *Router
+	ctx      context.Context
+	cancel   context.CancelFunc
+	dirty    atomic.Bool
 }
 
 // New creates and returns a new Session backed by entity with a globally unique
@@ -99,15 +108,33 @@ func New(entity NetworkEntity) *Session {
 }
 
 // NewWithID creates and returns a new Session backed by entity using the
-// specified session ID. It is primarily used by backend cluster nodes to mirror
-// the originating gate session ID.
+// specified session ID. It is primarily used by domain cluster nodes to mirror
+// the originating edge session ID.
 func NewWithID(id int64, entity NetworkEntity) *Session {
+	ctx, cancel := context.WithCancel(context.Background())
 	return &Session{
 		id:       id,
 		entity:   entity,
 		data:     make(map[string]any),
 		lastTime: time.Now().Unix(),
 		router:   newRouter(),
+		ctx:      ctx,
+		cancel:   cancel,
+	}
+}
+
+// Context returns a context tied to the lifetime of the session.
+// It is canceled automatically when the session closes or is kicked.
+func (s *Session) Context() context.Context {
+	if s == nil || s.ctx == nil {
+		return context.Background()
+	}
+	return s.ctx
+}
+
+func (s *Session) cancelContext() {
+	if s != nil && s.cancel != nil {
+		s.cancel()
 	}
 }
 
@@ -128,9 +155,14 @@ func (s *Session) Notify(route string, v any) error {
 	return s.entity.Notify(route, v)
 }
 
-// Call invokes a session-scoped request-response RPC on route, serializing req
-// and decoding the remote handler's response into resp (when non-nil).
-// Calls remain anchored to this session's identity, UID, and sticky router.
+// Call invokes a location-transparent, session-scoped request-response call on
+// route, serializing req and decoding the handler's response into resp (when
+// non-nil).
+//
+// When route is hosted in the local process, Call dispatches onto the target
+// component's scheduler lane (running inline when already on the same lane to
+// avoid self-deadlock). When route is hosted remotely, Call forwards over gRPC
+// anchored to this session's identity, UID, and sticky router.
 func (s *Session) Call(ctx context.Context, route string, req, resp any) error {
 	if s.entity == nil {
 		return ErrCallUnsupported
@@ -147,14 +179,33 @@ func (s *Session) Push(route string, v any) error {
 	return s.entity.Push(route, v)
 }
 
-// Response sends a response to the client's most recent request message.
-func (s *Session) Response(v any) error {
-	return s.entity.Respond(v)
-}
-
-// ResponseMID sends a response to the client request identified by mid.
-func (s *Session) ResponseMID(mid uint64, v any) error {
-	return s.entity.RespondMID(mid, v)
+// Respond sends v as the response to the request carried by ctx using the
+// immutable message ID stored in ctx.
+//
+// Calling Respond more than once for the same request context returns
+// ErrReplyAlreadySent. Calling Respond on a context without a non-zero request
+// message ID (such as a Notify) returns ErrNoRequestMID.
+//
+// Note: handlers with signature func(ctx, s, req) (*Resp, error) do not need
+// to call Respond manually; Nano sends the returned *Resp automatically.
+func (s *Session) Respond(ctx context.Context, v any) error {
+	if s == nil {
+		return ErrNilSession
+	}
+	meta, ok := requestMetaFromContext(ctx)
+	if !ok || meta.mid == 0 {
+		return ErrNoRequestMID
+	}
+	if meta.replied != nil && !meta.replied.CompareAndSwap(false, true) {
+		return ErrReplyAlreadySent
+	}
+	if meta.respond != nil {
+		return meta.respond(v)
+	}
+	if s.entity == nil {
+		return ErrNilSession
+	}
+	return s.entity.RespondMID(meta.mid, v)
 }
 
 // ID returns the unique session identifier.
@@ -167,12 +218,6 @@ func (s *Session) UID() int64 {
 	return atomic.LoadInt64(&s.uid)
 }
 
-// LastMID returns the message ID of the most recent request handled for the
-// session.
-func (s *Session) LastMID() uint64 {
-	return s.entity.LastMID()
-}
-
 // Bind associates a positive user identifier with the session.
 // It returns ErrInvalidUID if uid < 1.
 func (s *Session) Bind(uid int64) error {
@@ -182,24 +227,29 @@ func (s *Session) Bind(uid int64) error {
 
 	oldUID := atomic.SwapInt64(&s.uid, uid)
 	if oldUID != uid {
+		s.dirty.Store(true)
 		Lifetime.Bind(s, oldUID, uid)
 	}
 	return nil
 }
 
-// Close closes the underlying network connection. Session key-value data is not
-// automatically cleared; clean up application state in a Lifetime.OnClosed
-// callback if needed.
+// Close closes the underlying network connection and cancels the session
+// context. Session key-value data is not automatically cleared; clean up
+// application state in a component.SessionCloser or Lifetime.OnClosed callback
+// if needed.
 func (s *Session) Close() {
+	s.cancelContext()
 	if s.entity != nil {
 		_ = s.entity.Close()
 	}
 }
 
 // Kick sends a protocol-level kick notification with an optional reason before
-// closing the underlying network connection. If the underlying NetworkEntity
-// does not implement Kicker, Kick falls back to closing the connection.
+// closing the underlying network connection and canceling the session context.
+// If the underlying NetworkEntity does not implement Kicker, Kick falls back to
+// closing the connection.
 func (s *Session) Kick(reason string) error {
+	s.cancelContext()
 	if s.entity == nil {
 		return nil
 	}
@@ -210,7 +260,7 @@ func (s *Session) Kick(reason string) error {
 }
 
 // Sync pushes the session's bound UID and key-value state back to the
-// originating gate node when running on a backend cluster node. In standalone
+// originating edge node when running on a domain cluster node. In unified
 // mode (or when the underlying NetworkEntity does not implement Syncer), Sync
 // is a no-op and returns nil.
 func (s *Session) Sync() error {
@@ -219,9 +269,31 @@ func (s *Session) Sync() error {
 	}
 	syncer, ok := s.entity.(Syncer)
 	if !ok {
+		s.dirty.Store(false)
 		return nil
 	}
-	return syncer.Sync(s.UID(), s.State())
+	if err := syncer.Sync(s.UID(), s.State()); err != nil {
+		return err
+	}
+	s.dirty.Store(false)
+	return nil
+}
+
+// SyncIfDirty invokes Sync only when the session's UID or key-value state has
+// changed since the last successful Sync or MarkClean call. Cluster dispatch
+// calls this automatically after handlers complete.
+func (s *Session) SyncIfDirty() error {
+	if s == nil || !s.dirty.Load() {
+		return nil
+	}
+	return s.Sync()
+}
+
+// MarkClean clears the session's dirty flag without performing a remote sync.
+func (s *Session) MarkClean() {
+	if s != nil {
+		s.dirty.Store(false)
+	}
 }
 
 // RemoteAddr returns the remote network address of the client connection.
@@ -234,7 +306,10 @@ func (s *Session) Delete(key string) {
 	s.Lock()
 	defer s.Unlock()
 
-	delete(s.data, key)
+	if _, exists := s.data[key]; exists {
+		delete(s.data, key)
+		s.dirty.Store(true)
+	}
 }
 
 // Set associates value with key in the session store.
@@ -243,6 +318,7 @@ func (s *Session) Set(key string, value any) {
 	defer s.Unlock()
 
 	s.data[key] = value
+	s.dirty.Store(true)
 }
 
 // Has reports whether key exists in the session store.
@@ -346,9 +422,10 @@ func (s *Session) Restore(data map[string]any) {
 
 	if data == nil {
 		s.data = make(map[string]any)
-		return
+	} else {
+		s.data = maps.Clone(data)
 	}
-	s.data = maps.Clone(data)
+	s.dirty.Store(true)
 }
 
 // Clear resets the bound UID to 0 and removes all entries from the session
@@ -359,4 +436,5 @@ func (s *Session) Clear() {
 
 	atomic.StoreInt64(&s.uid, 0)
 	s.data = make(map[string]any)
+	s.dirty.Store(true)
 }

@@ -21,6 +21,7 @@
 package cluster
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -46,17 +47,17 @@ type ErrorTestComponent struct {
 	okCalled bool
 }
 
-func (c *ErrorTestComponent) Fail(_ *session.Session, _ []byte) error {
+func (c *ErrorTestComponent) Fail(_ context.Context, _ *session.Session, _ []byte) error {
 	return errBoom
 }
 
-func (c *ErrorTestComponent) Panic(_ *session.Session, _ []byte) error {
+func (c *ErrorTestComponent) Panic(_ context.Context, _ *session.Session, _ []byte) error {
 	panic("unexpected nil deref")
 }
 
-func (c *ErrorTestComponent) OK(s *session.Session, _ []byte) error {
+func (c *ErrorTestComponent) OK(ctx context.Context, s *session.Session, _ []byte) error {
 	c.okCalled = true
-	return s.Response("ok")
+	return s.Respond(ctx, "ok")
 }
 
 func setupInlineErrorHandler(t *testing.T) (*Handler, *ErrorTestComponent, *session.Session, *nanotest.NetworkEntity) {
@@ -66,13 +67,11 @@ func setupInlineErrorHandler(t *testing.T) (*Handler, *ErrorTestComponent, *sess
 	comp := &ErrorTestComponent{}
 	if err := h.register(comp, []component.Option{
 		component.WithName("errtest"),
-		component.WithSchedulerName("inline"),
+		component.WithSchedulerResolver(func(_ *session.Session) scheduler.Scheduler { return inlineScheduler{} }),
 	}); err != nil {
 		t.Fatalf("register component failed: %v", err)
 	}
-	entity := nanotest.NewNetworkEntity()
-	s := session.New(entity)
-	s.Set("inline", inlineScheduler{})
+	s, entity := nanotest.NewSession()
 	return h, comp, s, entity
 }
 
@@ -84,10 +83,10 @@ func TestErrorHandlerInvokedOnHandlerError(t *testing.T) {
 
 	var gotRoute string
 	var gotErr error
-	env.ErrorHandler = func(sess *session.Session, route string, err error) {
+	env.ErrorHandler = func(ctx context.Context, sess *session.Session, route string, err error) {
 		gotRoute = route
 		gotErr = err
-		_ = sess.Response("handled:" + err.Error())
+		_ = sess.Respond(ctx, "handled:"+err.Error())
 	}
 
 	handler := h.localHandlers["errtest.Fail"]
@@ -116,10 +115,10 @@ func TestHandlerPanicRecoveredAndRoutedToErrorHandler(t *testing.T) {
 
 	var gotRoute string
 	var gotErr error
-	env.ErrorHandler = func(sess *session.Session, route string, err error) {
+	env.ErrorHandler = func(ctx context.Context, sess *session.Session, route string, err error) {
 		gotRoute = route
 		gotErr = err
-		_ = sess.Response("recovered")
+		_ = sess.Respond(ctx, "recovered")
 	}
 
 	panicHandler := h.localHandlers["errtest.Panic"]

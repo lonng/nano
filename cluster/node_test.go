@@ -21,6 +21,7 @@
 package cluster_test
 
 import (
+	"context"
 	"reflect"
 	"strings"
 	"testing"
@@ -39,24 +40,24 @@ type (
 	DomainComponent struct{ component.Base }
 )
 
-func (c *SeedComponent) Test(s *session.Session, _ []byte) error {
+func (c *SeedComponent) Test(_ context.Context, s *session.Session, _ []byte) error {
 	return s.Push("test", &testdata.Pong{Content: "seed node pong"})
 }
 
-func (c *EdgeComponent) Test(s *session.Session, _ *testdata.Ping) error {
+func (c *EdgeComponent) Test(_ context.Context, s *session.Session, _ *testdata.Ping) error {
 	return s.Push("test", &testdata.Pong{Content: "edge node pong"})
 }
 
-func (c *EdgeComponent) Test2(s *session.Session, _ *testdata.Ping) error {
-	return s.Response(&testdata.Pong{Content: "edge node pong2"})
+func (c *EdgeComponent) Test2(_ context.Context, _ *session.Session, _ *testdata.Ping) (*testdata.Pong, error) {
+	return &testdata.Pong{Content: "edge node pong2"}, nil
 }
 
-func (c *DomainComponent) Test(s *session.Session, _ []byte) error {
+func (c *DomainComponent) Test(_ context.Context, s *session.Session, _ []byte) error {
 	return s.Push("test", &testdata.Pong{Content: "domain node pong"})
 }
 
-func (c *DomainComponent) Test2(s *session.Session, _ *testdata.Ping) error {
-	return s.Response(&testdata.Pong{Content: "domain node pong2"})
+func (c *DomainComponent) Test2(_ context.Context, _ *session.Session, _ *testdata.Ping) (*testdata.Pong, error) {
+	return &testdata.Pong{Content: "domain node pong2"}, nil
 }
 
 func assertStringSlice(t *testing.T, got, want []string) {

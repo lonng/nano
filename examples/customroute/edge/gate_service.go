@@ -1,6 +1,7 @@
 package edge
 
 import (
+	"context"
 	"fmt"
 
 	"github.com/nano-ecosystem/nano/component"
@@ -32,11 +33,11 @@ type (
 )
 
 // Login binds a monotonically increasing UID and joins ChatRoomService.
-func (rs *RegisterService) Login(s *session.Session, msg *RegisterRequest) error {
+func (rs *RegisterService) Login(_ context.Context, s *session.Session, msg *RegisterRequest) (*RegisterResponse, error) {
 	rs.nextGateUID++
 	uid := rs.nextGateUID
 	if err := s.Bind(uid); err != nil {
-		return err
+		return nil, err
 	}
 	fmt.Println("Login uid:", uid)
 	chat := &protocol.JoinRoomRequest{
@@ -45,7 +46,7 @@ func (rs *RegisterService) Login(s *session.Session, msg *RegisterRequest) error
 		MasterUid: uid,
 	}
 	if err := s.Notify("ChatRoomService.JoinRoom", chat); err != nil {
-		return err
+		return nil, err
 	}
-	return s.Response(&RegisterResponse{})
+	return &RegisterResponse{}, nil
 }

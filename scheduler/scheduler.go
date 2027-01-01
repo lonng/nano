@@ -19,34 +19,101 @@
 // SOFTWARE.
 
 // Package scheduler executes message handler tasks and periodic timers
-// sequentially on Nano's main logic goroutine, and defines the Scheduler
-// extension point for custom per-component scheduling.
+// sequentially on Nano's main logic goroutine, and provides dedicated serial
+// Lanes, per-key KeyedQueues, typed lock-free Actor state containers, and
+// generic Result futures for race-free concurrent programming.
 package scheduler
 
 import (
 	"fmt"
 	"runtime/debug"
+	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/nano-ecosystem/nano/internal/log"
 )
 
-// Scheduler dispatches tasks onto a custom execution lane instead of the
-// global scheduler.
+// GlobalLaneID identifies Nano's default single-goroutine main logic lane.
+const GlobalLaneID = "global"
+
+// Task represents a unit of work executed by a Scheduler.
+type Task func()
+
+// Scheduler dispatches tasks onto a specific execution domain (Nano's global
+// main logic goroutine, a dedicated Lane, a KeyedQueue entity lane, or a
+// concurrent executor).
 type Scheduler interface {
 	Schedule(Task)
 }
 
-// Task represents a unit of work executed by the scheduler.
-type Task func()
+// IdentifiedScheduler is implemented by single-lane serial Schedulers that
+// expose a stable lane identifier. Cluster dispatch uses LaneID to detect
+// same-lane re-entrancy during location-transparent local calls and prevent
+// self-deadlocks.
+type IdentifiedScheduler interface {
+	Scheduler
+	LaneID() string
+}
+
+// SchedulerFunc adapts a plain function to the Scheduler interface.
+type SchedulerFunc func(Task)
+
+// Schedule invokes f(task).
+func (f SchedulerFunc) Schedule(task Task) {
+	if f == nil || task == nil {
+		return
+	}
+	f(task)
+}
+
+type globalScheduler struct{}
+
+func (globalScheduler) Schedule(task Task) { Post(task) }
+func (globalScheduler) LaneID() string     { return GlobalLaneID }
+
+// Global returns the IdentifiedScheduler targeting Nano's global main logic
+// goroutine.
+func Global() IdentifiedScheduler {
+	return globalScheduler{}
+}
+
+type concurrentScheduler struct{}
+
+func (concurrentScheduler) Schedule(task Task) {
+	if task == nil {
+		return
+	}
+	go try(task)
+}
+
+// Concurrent returns a Scheduler that runs every task in its own
+// panic-recovered goroutine. Suitable for stateless I/O-bound components.
+func Concurrent() Scheduler {
+	return concurrentScheduler{}
+}
+
+// LaneID returns the serial lane identifier of s, or "" if s is not a
+// single-lane serial scheduler (for example, Concurrent()).
+func LaneID(s Scheduler) string {
+	if id, ok := s.(IdentifiedScheduler); ok {
+		return id.LaneID()
+	}
+	return ""
+}
+
+type engineState struct {
+	mu      sync.Mutex
+	running bool
+	chDie   chan struct{}
+	chExit  chan struct{}
+	chTasks chan Task
+}
 
 var (
-	chDie          = make(chan struct{})
-	chExit         = make(chan struct{})
-	chTasks        = make(chan Task, 1<<8)
-	started        int32
-	closed         int32
+	globalEngine = &engineState{
+		chTasks: make(chan Task, 1<<8),
+	}
 	timerPrecision atomic.Int64
 )
 
@@ -78,11 +145,21 @@ func try(f func()) {
 }
 
 // Run starts the global scheduler loop, driving both queued tasks and
-// registered timers until Close is called. Subsequent calls to Run are no-ops.
+// registered timers until Close is called. Calling Run while already running
+// is a no-op; calling Run again after Close restarts the loop cleanly.
 func Run() {
-	if atomic.AddInt32(&started, 1) != 1 {
+	globalEngine.mu.Lock()
+	if globalEngine.running {
+		globalEngine.mu.Unlock()
 		return
 	}
+	chDie := make(chan struct{})
+	chExit := make(chan struct{})
+	chTasks := globalEngine.chTasks
+	globalEngine.chDie = chDie
+	globalEngine.chExit = chExit
+	globalEngine.running = true
+	globalEngine.mu.Unlock()
 
 	ticker := time.NewTicker(TimerPrecision())
 	defer func() {
@@ -105,23 +182,46 @@ func Run() {
 }
 
 // Close stops the global scheduler loop and waits for it to exit.
-// Calling Close more than once is a no-op.
+// Calling Close when not running or more than once is a no-op.
 func Close() {
-	if atomic.AddInt32(&closed, 1) != 1 {
+	globalEngine.mu.Lock()
+	if !globalEngine.running {
+		globalEngine.mu.Unlock()
 		return
 	}
+	chDie := globalEngine.chDie
+	chExit := globalEngine.chExit
+	globalEngine.running = false
+	globalEngine.chDie = nil
+	globalEngine.chExit = nil
+	globalEngine.mu.Unlock()
+
 	close(chDie)
 	<-chExit
 	log.Println("Scheduler stopped")
 }
 
 // Post enqueues task to be executed sequentially on the main scheduler
-// goroutine. If the scheduler has already been closed, Post is a non-blocking
-// no-op.
+// goroutine. If the scheduler stops while Post is waiting, Post returns
+// without blocking indefinitely.
 func Post(task Task) {
 	if task == nil {
 		return
 	}
+	globalEngine.mu.Lock()
+	chTasks := globalEngine.chTasks
+	chDie := globalEngine.chDie
+	globalEngine.mu.Unlock()
+
+	if chDie == nil {
+		select {
+		case chTasks <- task:
+		default:
+			chTasks <- task
+		}
+		return
+	}
+
 	select {
 	case chTasks <- task:
 	case <-chDie:
@@ -131,5 +231,5 @@ func Post(task Task) {
 // QueueLen returns the number of tasks currently queued in the global
 // scheduler channel.
 func QueueLen() int {
-	return len(chTasks)
+	return len(globalEngine.chTasks)
 }

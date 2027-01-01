@@ -221,76 +221,76 @@ type GateService struct {
 	node string
 }
 
-func (g *GateService) Login(s *session.Session, req *LoginReq) error {
+func (g *GateService) Login(_ context.Context, s *session.Session, req *LoginReq) (*IdentityResp, error) {
 	if req.UID > 0 {
 		if err := s.Bind(req.UID); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if req.Tag != "" {
 		s.Set("tag", req.Tag)
 	}
-	return s.Response(&IdentityResp{
+	return &IdentityResp{
 		SID:        s.ID(),
 		UID:        s.UID(),
 		Node:       g.node,
 		RemoteAddr: s.RemoteAddr().String(),
 		Tag:        s.String("tag"),
-	})
+	}, nil
 }
 
-func (g *GateService) WhoAmI(s *session.Session, _ []byte) error {
-	return s.Response(&IdentityResp{
+func (g *GateService) WhoAmI(_ context.Context, s *session.Session, _ []byte) (*IdentityResp, error) {
+	return &IdentityResp{
 		SID:        s.ID(),
 		UID:        s.UID(),
 		Node:       g.node,
 		RemoteAddr: s.RemoteAddr().String(),
 		Tag:        s.String("tag"),
-	})
+	}, nil
 }
 
-func (g *GateService) Echo(s *session.Session, req *EchoReq) error {
-	return s.Response(&EchoResp{
+func (g *GateService) Echo(_ context.Context, s *session.Session, req *EchoReq) (*EchoResp, error) {
+	return &EchoResp{
 		Reply:         "echo:" + req.Text,
 		Node:          g.node,
 		MiddlewareTag: s.String("mw"),
-	})
+	}, nil
 }
 
-func (g *GateService) Fail(_ *session.Session, _ []byte) error {
+func (g *GateService) Fail(_ context.Context, _ *session.Session, _ []byte) error {
 	return errors.New("simulated handler failure")
 }
 
-func (g *GateService) Panic(_ *session.Session, _ []byte) error {
+func (g *GateService) Panic(_ context.Context, _ *session.Session, _ []byte) error {
 	panic("simulated handler panic")
 }
 
-func (g *GateService) KickSelf(s *session.Session, req *KickReq) error {
+func (g *GateService) KickSelf(_ context.Context, s *session.Session, req *KickReq) error {
 	return s.Kick(req.Reason)
 }
 
-func (g *GateService) CallRoom(s *session.Session, req *EchoReq) error {
+func (g *GateService) CallRoom(ctx context.Context, s *session.Session, req *EchoReq) (*ComputeResp, error) {
 	var resp ComputeResp
-	if err := s.Call(context.Background(), "room.Compute", req, &resp); err != nil {
-		return err
+	if err := s.Call(ctx, "room.Compute", req, &resp); err != nil {
+		return nil, err
 	}
-	return s.Response(&resp)
+	return &resp, nil
 }
 
-func (g *GateService) CallRoomFail(s *session.Session, _ []byte) error {
-	err := s.Call(context.Background(), "room.Fail", &EchoReq{}, nil)
+func (g *GateService) CallRoomFail(ctx context.Context, s *session.Session, _ []byte) (*ErrorResp, error) {
+	err := s.Call(ctx, "room.Fail", &EchoReq{}, nil)
 	if err != nil {
-		return s.Response(&ErrorResp{Error: err.Error()})
+		return &ErrorResp{Error: err.Error()}, nil
 	}
-	return s.Response(&ErrorResp{})
+	return &ErrorResp{}, nil
 }
 
-func (g *GateService) RPCSurfaceErr(s *session.Session, _ []byte) error {
+func (g *GateService) RPCSurfaceErr(_ context.Context, s *session.Session, _ []byte) (*ErrorResp, error) {
 	err := s.Notify("nonexistent.Method", &EchoReq{Text: "x"})
 	if err != nil {
-		return s.Response(&ErrorResp{Error: err.Error()})
+		return &ErrorResp{Error: err.Error()}, nil
 	}
-	return s.Response(&ErrorResp{})
+	return &ErrorResp{}, nil
 }
 
 // --- Room Service ---
@@ -340,17 +340,17 @@ func (r *RoomService) getGroup(name string) *nano.Group {
 	return g
 }
 
-func (r *RoomService) Join(s *session.Session, req *JoinReq) error {
+func (r *RoomService) Join(_ context.Context, s *session.Session, req *JoinReq) (*JoinResp, error) {
 	if req.UID > 0 {
 		if err := s.Bind(req.UID); err != nil {
-			return err
+			return nil, err
 		}
 	}
 	if req.Tag != "" {
 		s.Set("tag", req.Tag)
 	}
 	if err := s.Sync(); err != nil {
-		return err
+		return nil, err
 	}
 	roomName := req.Room
 	if roomName == "" {
@@ -358,18 +358,18 @@ func (r *RoomService) Join(s *session.Session, req *JoinReq) error {
 	}
 	g := r.getGroup(roomName)
 	if err := g.Add(s); err != nil && !errors.Is(err, nano.ErrSessionDuplication) {
-		return err
+		return nil, err
 	}
-	return s.Response(&JoinResp{
+	return &JoinResp{
 		SID:        s.ID(),
 		UID:        s.UID(),
 		Node:       r.node,
 		RemoteAddr: s.RemoteAddr().String(),
 		Members:    g.Members(),
-	})
+	}, nil
 }
 
-func (r *RoomService) Broadcast(s *session.Session, req *BroadcastReq) error {
+func (r *RoomService) Broadcast(_ context.Context, s *session.Session, req *BroadcastReq) (*BroadcastResp, error) {
 	roomName := req.Room
 	if roomName == "" {
 		roomName = "default"
@@ -381,34 +381,33 @@ func (r *RoomService) Broadcast(s *session.Session, req *BroadcastReq) error {
 		Text: req.Text,
 		Node: r.node,
 	}); err != nil {
-		return err
+		return nil, err
 	}
-	return s.Response(&BroadcastResp{
+	return &BroadcastResp{
 		Count: g.Count(),
 		Node:  r.node,
-	})
+	}, nil
 }
 
-func (r *RoomService) Compute(s *session.Session, req *EchoReq) error {
-	return s.Response(&ComputeResp{
+func (r *RoomService) Compute(_ context.Context, s *session.Session, req *EchoReq) (*ComputeResp, error) {
+	return &ComputeResp{
 		Reply:      "computed:" + req.Text,
 		SID:        s.ID(),
 		UID:        s.UID(),
 		Node:       r.node,
 		RemoteAddr: s.RemoteAddr().String(),
-	})
+	}, nil
 }
 
-func (r *RoomService) Fail(_ *session.Session, _ []byte) error {
+func (r *RoomService) Fail(_ context.Context, _ *session.Session, _ []byte) error {
 	return errors.New("room business failure")
 }
 
-func (r *RoomService) KickFromBackend(s *session.Session, req *KickReq) error {
+func (r *RoomService) KickFromBackend(_ context.Context, s *session.Session, req *KickReq) error {
 	return s.Kick(req.Reason)
 }
 
-func (r *RoomService) SerialInc(s *session.Session, req *SerialIncReq) error {
-	mid := s.LastMID()
+func (r *RoomService) SerialInc(ctx context.Context, s *session.Session, req *SerialIncReq) error {
 	key := req.Key
 	if key == "" {
 		key = fmt.Sprintf("uid:%d", s.UID())
@@ -424,8 +423,8 @@ func (r *RoomService) SerialInc(s *session.Session, req *SerialIncReq) error {
 		seq := r.sequences[key]
 		r.seqMu.Unlock()
 
-		scheduler.Post(func() {
-			_ = s.ResponseMID(mid, &SerialIncResp{
+		scheduler.PostContext(ctx, func() {
+			_ = s.Respond(ctx, &SerialIncResp{
 				Seq:  seq,
 				Node: r.node,
 			})
@@ -440,22 +439,22 @@ type ChatService struct {
 	node string
 }
 
-func (c *ChatService) Info(s *session.Session, _ []byte) error {
-	return s.Response(&IdentityResp{
+func (c *ChatService) Info(_ context.Context, s *session.Session, _ []byte) (*IdentityResp, error) {
+	return &IdentityResp{
 		SID:        s.ID(),
 		UID:        s.UID(),
 		Node:       c.node,
 		RemoteAddr: s.RemoteAddr().String(),
 		Tag:        s.String("tag"),
-	})
+	}, nil
 }
 
-func (c *ChatService) CallRoom(s *session.Session, req *EchoReq) error {
+func (c *ChatService) CallRoom(ctx context.Context, s *session.Session, req *EchoReq) (*ComputeResp, error) {
 	var resp ComputeResp
-	if err := s.Call(context.Background(), "room.Compute", req, &resp); err != nil {
-		return err
+	if err := s.Call(ctx, "room.Compute", req, &resp); err != nil {
+		return nil, err
 	}
-	return s.Response(&resp)
+	return &resp, nil
 }
 
 func generateSelfSignedCert() (string, string, error) {
@@ -561,10 +560,8 @@ func main() {
 				return next(ctx, s, msg)
 			}
 		}),
-		nano.WithErrorHandler(func(s *session.Session, _ string, err error) {
-			if s.LastMID() > 0 {
-				_ = s.Response(&ErrorResp{Error: err.Error()})
-			}
+		nano.WithErrorHandler(func(ctx context.Context, s *session.Session, _ string, err error) {
+			_ = s.Respond(ctx, &ErrorResp{Error: err.Error()})
 		}),
 	}
 

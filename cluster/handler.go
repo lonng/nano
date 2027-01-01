@@ -165,6 +165,7 @@ func cache() {
 // component handlers or forwards them to remote cluster nodes.
 type Handler struct {
 	localServices map[string]*component.Service
+	serviceOrder  []*component.Service
 	localHandlers map[string]*component.Handler
 
 	mu             sync.RWMutex
@@ -196,16 +197,45 @@ func (h *Handler) register(comp component.Component, opts []component.Option) er
 	}
 
 	if err := s.ExtractHandler(); err != nil {
+		s.CloseScheduler()
 		return err
 	}
 
 	h.localServices[s.Name] = s
+	h.serviceOrder = append(h.serviceOrder, s)
 	for name, handler := range s.Handlers {
 		n := fmt.Sprintf("%s.%s", s.Name, name)
 		log.Println("Register local handler:", n)
 		h.localHandlers[n] = handler
 	}
 	return nil
+}
+
+func (h *Handler) closeSchedulers() {
+	for i := len(h.serviceOrder) - 1; i >= 0; i-- {
+		h.serviceOrder[i].CloseScheduler()
+	}
+}
+
+func (h *Handler) dispatchSessionClosed(s *session.Session) {
+	if s == nil {
+		return
+	}
+	for _, svc := range h.serviceOrder {
+		closer, ok := svc.Component.(component.SessionCloser)
+		if !ok {
+			continue
+		}
+		if svc.SchedMode == component.SchedulerGlobal {
+			closer.OnSessionClosed(s)
+			continue
+		}
+		sched := svc.ResolveScheduler(s)
+		c := closer
+		sched.Schedule(func() {
+			c.OnSessionClosed(s)
+		})
+	}
 }
 
 func (h *Handler) initRemoteService(members []*clusterpb.MemberInfo) {
@@ -561,27 +591,45 @@ func (h *Handler) remoteProcess(s *session.Session, msg *message.Message, noCopy
 	return nil
 }
 
-// callCaptureEntity wraps a session's NetworkEntity during synchronous Call
-// execution so that Response/ResponseMid capture serialized reply bytes instead
-// of writing directly to the client socket.
-type callCaptureEntity struct {
-	session.NetworkEntity
-	reply []byte
-}
-
-func (c *callCaptureEntity) LastMID() uint64 { return 1 }
-
-func (c *callCaptureEntity) Respond(v any) error {
-	return c.RespondMID(1, v)
-}
-
-func (c *callCaptureEntity) RespondMID(_ uint64, v any) error {
-	data, err := message.Serialize(v)
-	if err != nil {
-		return err
+func isNilResponse(v any) bool {
+	if v == nil {
+		return true
 	}
-	c.reply = data
-	return nil
+	rv := reflect.ValueOf(v)
+	switch rv.Kind() {
+	case reflect.Pointer, reflect.Slice, reflect.Interface, reflect.Map:
+		return rv.IsNil()
+	default:
+		return false
+	}
+}
+
+func extractHandlerResult(handler *component.Handler, results []reflect.Value) (any, error) {
+	if handler.HasResponse {
+		var resp any
+		if len(results) > 0 {
+			resp = results[0].Interface()
+		}
+		if len(results) > 1 {
+			if errVal := results[1].Interface(); errVal != nil {
+				if err, ok := errVal.(error); ok {
+					return nil, err
+				}
+				return nil, fmt.Errorf("%v", errVal)
+			}
+		}
+		return resp, nil
+	}
+
+	if len(results) > 0 {
+		if errVal := results[0].Interface(); errVal != nil {
+			if err, ok := errVal.(error); ok {
+				return nil, err
+			}
+			return nil, fmt.Errorf("%v", errVal)
+		}
+	}
+	return nil, nil
 }
 
 func decodeCallReply(data []byte, resp any) error {
@@ -597,8 +645,7 @@ func decodeCallReply(data []byte, resp any) error {
 	return env.Codec.Unmarshal(data, resp)
 }
 
-func (h *Handler) invokeLocalCall(handler *component.Handler, s *session.Session, msg *message.Message) ([]byte, error) {
-	ctx := context.Background()
+func (h *Handler) invokeLocalCall(ctx context.Context, targetSched scheduler.Scheduler, handler *component.Handler, s *session.Session, msg *message.Message) ([]byte, error) {
 	if pipe := h.pipeline; pipe != nil {
 		if err := pipe.Inbound().Process(ctx, s, msg); err != nil {
 			return nil, err
@@ -615,16 +662,30 @@ func (h *Handler) invokeLocalCall(handler *component.Handler, s *session.Session
 		}
 	}
 
-	capture := &callCaptureEntity{NetworkEntity: s.NetworkEntity()}
-	callSess := session.NewWithID(s.ID(), capture)
-	if uid := s.UID(); uid > 0 {
-		_ = callSess.Bind(uid)
+	var capturedReply []byte
+	parentCtx := ctx
+	if parentCtx == nil {
+		parentCtx = s.Context()
 	}
-	callSess.Restore(s.State())
+	reqCtx := session.WithCallContext(parentCtx, s, msg.Route, targetSched, func(cbCtx context.Context, sess *session.Session, route string, err error) {
+		if errHandler := env.ErrorHandler; errHandler != nil {
+			errHandler(cbCtx, sess, route, err)
+		}
+	}, func(v any) error {
+		encoded, encErr := message.Serialize(v)
+		if encErr != nil {
+			return encErr
+		}
+		capturedReply = encoded
+		return nil
+	})
 
-	args := []reflect.Value{handler.Receiver, reflect.ValueOf(callSess), reflect.ValueOf(data)}
+	args := []reflect.Value{handler.Receiver, reflect.ValueOf(reqCtx), reflect.ValueOf(s), reflect.ValueOf(data)}
 
-	var callErr error
+	var (
+		returnedResp any
+		callErr      error
+	)
 	func() {
 		defer func() {
 			if r := recover(); r != nil {
@@ -633,30 +694,34 @@ func (h *Handler) invokeLocalCall(handler *component.Handler, s *session.Session
 			}
 		}()
 
-		invoke := func(_ context.Context, sess *session.Session, m *message.Message) error {
-			result := handler.Method.Func.Call(args)
-			if len(result) > 0 {
-				if errVal := result[0].Interface(); errVal != nil {
-					if err, ok := errVal.(error); ok {
-						return err
-					}
-					return fmt.Errorf("%v", errVal)
-				}
-			}
-			return nil
+		invoke := func(c context.Context, sess *session.Session, m *message.Message) error {
+			respVal, err := extractHandlerResult(handler, handler.Method.Func.Call(args))
+			returnedResp = respVal
+			return err
 		}
 		if mws := h.middlewares; len(mws) > 0 {
 			for i := len(mws) - 1; i >= 0; i-- {
 				invoke = mws[i](invoke)
 			}
 		}
-		callErr = invoke(ctx, callSess, msg)
+		callErr = invoke(reqCtx, s, msg)
 	}()
+
+	if syncErr := s.SyncIfDirty(); syncErr != nil && env.Debug {
+		log.Println(fmt.Sprintf("Session auto-sync failed for Call route %s: %v", msg.Route, syncErr))
+	}
 
 	if callErr != nil {
 		return nil, callErr
 	}
-	return capture.reply, nil
+	if !isNilResponse(returnedResp) {
+		encoded, err := message.Serialize(returnedResp)
+		if err != nil {
+			return nil, err
+		}
+		return encoded, nil
+	}
+	return capturedReply, nil
 }
 
 func (h *Handler) callProcess(ctx context.Context, s *session.Session, route string, req, resp any) error {
@@ -675,8 +740,11 @@ func (h *Handler) callProcess(ctx context.Context, s *session.Session, route str
 		return err
 	}
 
-	// Execute synchronously in-process when the target route is local to avoid
-	// self-deadlocking on the single logic scheduler goroutine.
+	// Execute location-transparently in-process when the target route is local.
+	// Dispatch onto the target component's configured lane when it differs from
+	// the caller's lane so local calls preserve the exact same serial isolation
+	// as remote gRPC HandleCall, while running inline on same-lane calls to
+	// avoid self-deadlocks.
 	if handler, found := h.localHandlers[route]; found {
 		msg := &message.Message{
 			Type:  message.Request,
@@ -684,7 +752,41 @@ func (h *Handler) callProcess(ctx context.Context, s *session.Session, route str
 			Route: route,
 			Data:  reqBytes,
 		}
-		replyBytes, callErr := h.invokeLocalCall(handler, s, msg)
+
+		var targetSched scheduler.Scheduler = scheduler.Global()
+		if idx := strings.LastIndex(route, "."); idx > 0 {
+			if svc, ok := h.localServices[route[:idx]]; ok {
+				targetSched = svc.ResolveScheduler(s)
+			}
+		}
+
+		targetLane := scheduler.LaneID(targetSched)
+		callerLane := scheduler.LaneIDFromContext(ctx)
+
+		var (
+			replyBytes []byte
+			callErr    error
+		)
+		if targetLane == "" || targetLane == callerLane {
+			replyBytes, callErr = h.invokeLocalCall(ctx, targetSched, handler, s, msg)
+		} else {
+			type callResult struct {
+				data []byte
+				err  error
+			}
+			resCh := make(chan callResult, 1)
+			targetSched.Schedule(func() {
+				data, err := h.invokeLocalCall(ctx, targetSched, handler, s, msg)
+				resCh <- callResult{data: data, err: err}
+			})
+			select {
+			case res := <-resCh:
+				replyBytes, callErr = res.data, res.err
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+
 		if callErr != nil {
 			return callErr
 		}
@@ -771,9 +873,28 @@ func (h *Handler) handleWS(conn *websocket.Conn) {
 }
 
 func (h *Handler) localProcess(handler *component.Handler, lastMid uint64, s *session.Session, msg *message.Message) {
-	ctx := context.Background()
+	index := strings.LastIndex(msg.Route, ".")
+	if index < 0 {
+		log.Println(fmt.Sprintf("nano/handler: invalid route %s", msg.Route))
+		return
+	}
+
+	service := msg.Route[:index]
+	var targetSched scheduler.Scheduler = scheduler.Global()
+	if svc, found := h.localServices[service]; found {
+		targetSched = svc.ResolveScheduler(s)
+	}
+
+	reqCtx := session.WithRequestContext(s.Context(), s, lastMid, msg.Route, targetSched, func(cbCtx context.Context, sess *session.Session, route string, err error) {
+		if errHandler := env.ErrorHandler; errHandler != nil {
+			errHandler(cbCtx, sess, route, err)
+		} else {
+			log.Println(fmt.Sprintf("Service %s async error: %+v", route, err))
+		}
+	})
+
 	if pipe := h.pipeline; pipe != nil {
-		if err := pipe.Inbound().Process(ctx, s, msg); err != nil {
+		if err := pipe.Inbound().Process(reqCtx, s, msg); err != nil {
 			log.Println("Inbound pipeline failed:", err.Error())
 			return
 		}
@@ -795,16 +916,12 @@ func (h *Handler) localProcess(handler *component.Handler, lastMid uint64, s *se
 		log.Println(fmt.Sprintf("UID=%d, Message={%s}, Data=%+v", s.UID(), msg.String(), data))
 	}
 
-	args := []reflect.Value{handler.Receiver, reflect.ValueOf(s), reflect.ValueOf(data)}
+	args := []reflect.Value{handler.Receiver, reflect.ValueOf(reqCtx), reflect.ValueOf(s), reflect.ValueOf(data)}
 	task := func() {
-		switch v := s.NetworkEntity().(type) {
-		case *agent:
-			v.lastMid = lastMid
-		case *acceptor:
-			v.lastMid = lastMid
-		}
-
-		var callErr error
+		var (
+			returnedResp any
+			callErr      error
+		)
 		panicked := false
 		start := time.Now()
 		func() {
@@ -816,25 +933,28 @@ func (h *Handler) localProcess(handler *component.Handler, lastMid uint64, s *se
 				}
 			}()
 
-			invoke := func(_ context.Context, sess *session.Session, m *message.Message) error {
-				result := handler.Method.Func.Call(args)
-				if len(result) > 0 {
-					if errVal := result[0].Interface(); errVal != nil {
-						if err, ok := errVal.(error); ok {
-							return err
-						}
-						return fmt.Errorf("%v", errVal)
-					}
-				}
-				return nil
+			invoke := func(c context.Context, sess *session.Session, m *message.Message) error {
+				respVal, err := extractHandlerResult(handler, handler.Method.Func.Call(args))
+				returnedResp = respVal
+				return err
 			}
 			if mws := h.middlewares; len(mws) > 0 {
 				for i := len(mws) - 1; i >= 0; i-- {
 					invoke = mws[i](invoke)
 				}
 			}
-			callErr = invoke(ctx, s, msg)
+			callErr = invoke(reqCtx, s, msg)
 		}()
+
+		if callErr == nil && lastMid != 0 && !isNilResponse(returnedResp) {
+			if respErr := s.Respond(reqCtx, returnedResp); respErr != nil && !errors.Is(respErr, session.ErrReplyAlreadySent) {
+				callErr = respErr
+			}
+		}
+
+		if syncErr := s.SyncIfDirty(); syncErr != nil && env.Debug {
+			log.Println(fmt.Sprintf("Session auto-sync failed for route %s: %v", msg.Route, syncErr))
+		}
 
 		if h.metrics != nil {
 			h.metrics.OnHandlerCompleted(msg.Route, time.Since(start), callErr)
@@ -842,36 +962,12 @@ func (h *Handler) localProcess(handler *component.Handler, lastMid uint64, s *se
 
 		if callErr != nil {
 			if errHandler := env.ErrorHandler; errHandler != nil {
-				errHandler(s, msg.Route, callErr)
+				errHandler(reqCtx, s, msg.Route, callErr)
 			} else if !panicked {
 				log.Println(fmt.Sprintf("Service %s returned error: %+v", msg.Route, callErr))
 			}
 		}
 	}
 
-	index := strings.LastIndex(msg.Route, ".")
-	if index < 0 {
-		log.Println(fmt.Sprintf("nano/handler: invalid route %s", msg.Route))
-		return
-	}
-
-	// Dispatch either to a component-configured Scheduler stored in the
-	// session or to the global scheduler.
-	service := msg.Route[:index]
-	if svc, found := h.localServices[service]; found && svc.SchedName != "" {
-		sched := s.Value(svc.SchedName)
-		if sched == nil {
-			log.Println(fmt.Sprintf("nano/handler: scheduler.Scheduler not found for key %s", svc.SchedName))
-			return
-		}
-
-		local, ok := sched.(scheduler.Scheduler)
-		if !ok {
-			log.Println(fmt.Sprintf("nano/handler: type %T does not implement scheduler.Scheduler", sched))
-			return
-		}
-		local.Schedule(task)
-	} else {
-		scheduler.Post(task)
-	}
+	targetSched.Schedule(task)
 }

@@ -1,6 +1,7 @@
 package seed
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"strings"
@@ -39,7 +40,7 @@ type ExistsMembersResponse struct {
 }
 
 // NewUser registers a user on the seed node and forwards them to RoomService.
-func (ts *TopicService) NewUser(s *session.Session, msg *protocol.NewUserRequest) error {
+func (ts *TopicService) NewUser(_ context.Context, s *session.Session, msg *protocol.NewUserRequest) error {
 	ts.nextUID++
 	uid := ts.nextUID
 	if err := s.Bind(uid); err != nil {
@@ -76,7 +77,7 @@ type UserBalanceResponse struct {
 }
 
 // Stats records a sent message for the user and pushes their updated balance.
-func (ts *TopicService) Stats(s *session.Session, msg *protocol.MasterStats) error {
+func (ts *TopicService) Stats(_ context.Context, s *session.Session, msg *protocol.MasterStats) error {
 	// Safe without a mutex because Nano dispatches handlers sequentially on the
 	// main scheduler goroutine.
 	user, found := ts.users[msg.Uid]

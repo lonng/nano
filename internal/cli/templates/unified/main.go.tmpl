@@ -56,7 +56,7 @@ func main() {
 {{- end}}
 		nano.WithRegistry(comps),
 		nano.WithMiddleware(loggingMW),
-		nano.WithErrorHandler(func(s *session.Session, route string, err error) {
+		nano.WithErrorHandler(func(_ context.Context, s *session.Session, route string, err error) {
 			log.Printf("handler error route=%s sid=%d err=%v", route, s.ID(), err)
 		}),
 		nano.WithMaxConnections(10000),

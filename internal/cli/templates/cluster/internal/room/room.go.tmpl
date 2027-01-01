@@ -1,6 +1,8 @@
 package room
 
 import (
+	"context"
+
 	"github.com/nano-ecosystem/nano"
 	"github.com/nano-ecosystem/nano/component"
 	"github.com/nano-ecosystem/nano/session"
@@ -38,42 +40,37 @@ func NewService() *Service {
 	}
 }
 
-// AfterInit cleans up mirrored sessions when edge nodes report client disconnects.
-func (svc *Service) AfterInit() {
-	session.Lifetime.OnClosed(func(s *session.Session) {
-		_ = svc.group.Leave(s)
-	})
+// OnSessionClosed cleans up mirrored sessions on this component's scheduler lane.
+func (svc *Service) OnSessionClosed(s *session.Session) {
+	_ = svc.group.Leave(s)
 }
 
-// Join binds the UID, synchronizes session metadata back to the originating
-// edge node via s.Sync(), and adds the session to the room group.
-func (svc *Service) Join(s *session.Session, req *JoinRequest) error {
+// Join binds the UID, stores room metadata (auto-synced back to Edge on return),
+// and adds the session to the room group.
+func (svc *Service) Join(_ context.Context, s *session.Session, req *JoinRequest) (*JoinResponse, error) {
 	uid := req.UID
 	if uid < 1 {
 		uid = s.ID()
 	}
 	if err := s.Bind(uid); err != nil {
-		return err
+		return nil, err
 	}
 	if req.Room != "" {
 		s.Set("room", req.Room)
 	}
-	if err := s.Sync(); err != nil {
-		return err
-	}
 	if err := svc.group.Add(s); err != nil {
-		return err
+		return nil, err
 	}
-	return s.Response(&JoinResponse{
+	return &JoinResponse{
 		UID:     s.UID(),
 		Members: svc.group.Count(),
 		Result:  "ok",
-	})
+	}, nil
 }
 
 // Say broadcasts a message to all sessions in the room (automatically
 // coalesced per edge node via HandleBatchPush).
-func (svc *Service) Say(s *session.Session, msg *BroadcastMessage) error {
+func (svc *Service) Say(_ context.Context, s *session.Session, msg *BroadcastMessage) error {
 	msg.UID = s.UID()
 	return svc.group.Broadcast("onSay", msg)
 }

@@ -1,6 +1,8 @@
 package service
 
 import (
+	"context"
+
 	"github.com/nano-ecosystem/nano"
 	"github.com/nano-ecosystem/nano/component"
 	"github.com/nano-ecosystem/nano/session"
@@ -33,30 +35,28 @@ func NewRoom() *Room {
 	}
 }
 
-// AfterInit registers cleanup hooks for disconnected sessions.
-func (r *Room) AfterInit() {
-	session.Lifetime.OnClosed(func(s *session.Session) {
-		_ = r.group.Leave(s)
-	})
+// OnSessionClosed removes disconnected sessions on Room's scheduler lane.
+func (r *Room) OnSessionClosed(s *session.Session) {
+	_ = r.group.Leave(s)
 }
 
 // Join binds the session ID as UID and adds the caller to the lobby group.
-func (r *Room) Join(s *session.Session, _ []byte) error {
+func (r *Room) Join(_ context.Context, s *session.Session, _ []byte) (*JoinResponse, error) {
 	if err := s.Bind(s.ID()); err != nil {
-		return err
+		return nil, err
 	}
 	if err := r.group.Add(s); err != nil {
-		return err
+		return nil, err
 	}
-	return s.Response(&JoinResponse{
+	return &JoinResponse{
 		Code:    0,
 		UID:     s.UID(),
 		Members: r.group.Count(),
 		Result:  "ok",
-	})
+	}, nil
 }
 
 // Message broadcasts a chat message to all members in the room.
-func (r *Room) Message(_ *session.Session, msg *ChatMessage) error {
+func (r *Room) Message(_ context.Context, _ *session.Session, msg *ChatMessage) error {
 	return r.group.Broadcast("onMessage", msg)
 }

@@ -4,21 +4,24 @@ import (
 	"testing"
 
 	"github.com/nano-ecosystem/nano"
-	"github.com/nano-ecosystem/nano/nanotest"
 	"github.com/nano-ecosystem/nano/codec"
-	"github.com/nano-ecosystem/nano/session"
+	"github.com/nano-ecosystem/nano/nanotest"
 )
 
 func TestRoomChat(t *testing.T) {
 	nano.WithCodec(codec.JSON())(nil)
 	room := NewRoom()
-	entity := nanotest.NewNetworkEntity()
-	s := session.New(entity)
+	s, entity := nanotest.NewSession()
+	ctx := nanotest.NewRequestContext(s, 1, "room.join", nil)
 
-	if err := room.Join(s, nil); err != nil {
+	resp, err := room.Join(ctx, s, nil)
+	if err != nil {
 		t.Fatalf("Join failed: %v", err)
 	}
-	if err := room.Message(s, &UserMessage{Name: "bob", Content: "hi"}); err != nil {
+	if resp.Result != "ok" {
+		t.Fatalf("unexpected Join response: %#v", resp)
+	}
+	if err := room.Message(ctx, s, &UserMessage{Name: "bob", Content: "hi"}); err != nil {
 		t.Fatalf("Message failed: %v", err)
 	}
 	if entity.FindResponseByRoute("onMessage") == nil {

@@ -1,6 +1,7 @@
 package logic
 
 import (
+	"context"
 	"log"
 
 	"github.com/google/uuid"
@@ -37,21 +38,21 @@ func (w *World) Init() {
 }
 
 // Enter adds a newly connected guest to the world.
-func (w *World) Enter(s *session.Session, _ []byte) error {
+func (w *World) Enter(_ context.Context, s *session.Session, _ []byte) (*protocol.EnterWorldResponse, error) {
 	if err := w.Add(s); err != nil {
-		return err
+		return nil, err
 	}
 	log.Printf("session count: %d", w.Count())
-	return s.Response(&protocol.EnterWorldResponse{ID: s.ID()})
+	return &protocol.EnterWorldResponse{ID: s.ID()}, nil
 }
 
 // Update broadcasts a tadpole's updated position to all peers.
-func (w *World) Update(_ *session.Session, msg []byte) error {
+func (w *World) Update(_ context.Context, _ *session.Session, msg []byte) error {
 	return w.Broadcast("update", msg)
 }
 
 // Message broadcasts a chat message to all peers in the world.
-func (w *World) Message(s *session.Session, msg *protocol.WorldMessage) error {
+func (w *World) Message(_ context.Context, s *session.Session, msg *protocol.WorldMessage) error {
 	msg.ID = s.ID()
 	return w.Broadcast("message", msg)
 }

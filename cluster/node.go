@@ -106,9 +106,10 @@ type Node struct {
 	healthServer   *http.Server
 	ready          atomic.Bool
 
-	once          sync.Once
-	bindHookOnce  sync.Once
-	keepaliveExit chan struct{}
+	once            sync.Once
+	bindHookOnce    sync.Once
+	closeHookCancel func()
+	keepaliveExit   chan struct{}
 }
 
 // Startup registers components, initializes cluster membership and gRPC
@@ -129,9 +130,11 @@ func (n *Node) Startup() error {
 	components := n.Components.List()
 	for _, c := range components {
 		if err := n.handler.register(c.Comp, c.Opts); err != nil {
+			n.handler.closeSchedulers()
 			return err
 		}
 	}
+	n.closeHookCancel = session.Lifetime.OnClosedCancel(n.handler.dispatchSessionClosed)
 
 	cache()
 	if err := n.initNode(); err != nil {
@@ -408,6 +411,13 @@ func (n *Node) Shutdown() {
 	if n.server != nil {
 		n.server.GracefulStop()
 	}
+	if n.closeHookCancel != nil {
+		n.closeHookCancel()
+		n.closeHookCancel = nil
+	}
+	if n.handler != nil {
+		n.handler.closeSchedulers()
+	}
 }
 
 func (n *Node) listenTCP() (net.Listener, error) {
@@ -642,6 +652,7 @@ func (n *Node) findOrCreateSession(sid int64, edgeAddr string, uid int64, client
 	}
 	if uid > 0 && s.UID() != uid {
 		_ = s.Bind(uid)
+		s.MarkClean()
 	}
 	return s, nil
 }
@@ -706,16 +717,6 @@ func (n *Node) HandleCall(ctx context.Context, req *clusterpb.RequestMessage) (*
 		Data:  req.Data,
 	}
 
-	type callResult struct {
-		data []byte
-		err  error
-	}
-	resCh := make(chan callResult, 1)
-	task := func() {
-		data, callErr := n.handler.invokeLocalCall(handler, s, msg)
-		resCh <- callResult{data: data, err: callErr}
-	}
-
 	index := strings.LastIndex(req.Route, ".")
 	if index < 0 {
 		return &clusterpb.CallResponse{
@@ -723,23 +724,20 @@ func (n *Node) HandleCall(ctx context.Context, req *clusterpb.RequestMessage) (*
 		}, nil
 	}
 	service := req.Route[:index]
-	if svc, ok := n.handler.localServices[service]; ok && svc.SchedName != "" {
-		sched := s.Value(svc.SchedName)
-		if sched == nil {
-			return &clusterpb.CallResponse{
-				Error: fmt.Sprintf("cluster: scheduler.Scheduler not found for key %s", svc.SchedName),
-			}, nil
-		}
-		local, ok := sched.(scheduler.Scheduler)
-		if !ok {
-			return &clusterpb.CallResponse{
-				Error: fmt.Sprintf("cluster: type %T does not implement scheduler.Scheduler", sched),
-			}, nil
-		}
-		local.Schedule(task)
-	} else {
-		scheduler.Post(task)
+	var targetSched scheduler.Scheduler = scheduler.Global()
+	if svc, ok := n.handler.localServices[service]; ok {
+		targetSched = svc.ResolveScheduler(s)
 	}
+
+	type callResult struct {
+		data []byte
+		err  error
+	}
+	resCh := make(chan callResult, 1)
+	targetSched.Schedule(func() {
+		data, callErr := n.handler.invokeLocalCall(ctx, targetSched, handler, s, msg)
+		resCh <- callResult{data: data, err: callErr}
+	})
 
 	select {
 	case res := <-resCh:
@@ -784,7 +782,7 @@ func (n *Node) HandleResponse(_ context.Context, req *clusterpb.ResponseMessage)
 	if s == nil {
 		return &clusterpb.MemberHandleResponse{}, fmt.Errorf("cluster: session not found: %d", req.SessionId)
 	}
-	return &clusterpb.MemberHandleResponse{}, s.ResponseMID(req.Id, req.Data)
+	return &clusterpb.MemberHandleResponse{}, s.NetworkEntity().RespondMID(req.Id, req.Data)
 }
 
 // NewMember implements clusterpb.MemberServer.

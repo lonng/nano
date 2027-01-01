@@ -1,6 +1,7 @@
 package edge
 
 import (
+	"context"
 	"errors"
 
 	"github.com/nano-ecosystem/nano/component"
@@ -32,7 +33,7 @@ type (
 )
 
 // Login assigns an edge-local UID and registers the user with TopicService.
-func (bs *BindService) Login(s *session.Session, msg *LoginRequest) error {
+func (bs *BindService) Login(_ context.Context, s *session.Session, msg *LoginRequest) (*LoginResponse, error) {
 	bs.nextEdgeUID++
 	uid := bs.nextEdgeUID
 	request := &protocol.NewUserRequest{
@@ -40,12 +41,12 @@ func (bs *BindService) Login(s *session.Session, msg *LoginRequest) error {
 		GateUid:  uid,
 	}
 	if err := s.Notify("TopicService.NewUser", request); err != nil {
-		return err
+		return nil, err
 	}
-	return s.Response(&LoginResponse{})
+	return &LoginResponse{}, nil
 }
 
 // BindChatServer is a placeholder handler demonstrating an unimplemented RPC.
-func (bs *BindService) BindChatServer(_ *session.Session, _ []byte) error {
+func (bs *BindService) BindChatServer(_ context.Context, _ *session.Session, _ []byte) error {
 	return errors.New("not implemented")
 }
