@@ -1,10 +1,66 @@
 ---
-import { BASE, UI, type Locale } from '../lib/site';
-export interface Props { locale?: Locale }
+import { BASE, UI, localeDocHref, type Locale } from '../lib/site';
+
+export interface Props {
+  locale?: Locale;
+}
+
 const { locale = 'en' } = Astro.props;
 const ui = UI[locale];
+
+const footerCopy: Record<Locale, { navigate: string; open: string; close: string }> = {
+  en: { navigate: 'Navigate', open: 'Open', close: 'Close' },
+  'zh-CN': { navigate: '选择', open: '打开', close: '关闭' },
+  'zh-TW': { navigate: '選擇', open: '開啟', close: '關閉' },
+  ja: { navigate: '移動', open: '開く', close: '閉じる' },
+  ko: { navigate: '이동', open: '열기', close: '닫기' },
+  es: { navigate: 'Navegar', open: 'Abrir', close: 'Cerrar' },
+};
+
+const quickLinks: Record<Locale, { slug: string; title: string; desc: string }[]> = {
+  en: [
+    { slug: 'get_started', title: 'Getting Started', desc: 'Build your first Hybrid TCP + WebSocket server' },
+    { slug: 'clustering', title: 'Distributed Clustering', desc: 'Master, Gate, Backend, Session.Call & sharding' },
+    { slug: 'communication_protocol', title: 'Communication Protocol', desc: 'Packet framing, handshake, dictVersion & Kick' },
+    { slug: 'configuration_reference', title: 'Configuration Reference', desc: 'Every nano.Option, session & scheduler API' },
+  ],
+  'zh-CN': [
+    { slug: 'get_started', title: '快速上手', desc: '几分钟内构建首个 Hybrid TCP + WebSocket 服务器' },
+    { slug: 'clustering', title: '分布式集群', desc: 'Master / Gate / Backend、Session.Call 与分片路由' },
+    { slug: 'communication_protocol', title: '通信协议', desc: '二进制帧头、握手协商、dictVersion 与 Kick' },
+    { slug: 'configuration_reference', title: '配置与 API 参考', desc: '全量 nano.Option、session 与 scheduler 参考' },
+  ],
+  'zh-TW': [
+    { slug: 'get_started', title: '快速上手', desc: '數分鐘內建置第一個 Hybrid TCP + WebSocket 伺服器' },
+    { slug: 'clustering', title: '分散式叢集', desc: 'Master / Gate / Backend、Session.Call 與分片路由' },
+    { slug: 'communication_protocol', title: '通訊協定', desc: '二進位封包框架、握手協商、dictVersion 與 Kick' },
+    { slug: 'configuration_reference', title: '設定與 API 參考', desc: '完整 nano.Option、session 與 scheduler 參考' },
+  ],
+  ja: [
+    { slug: 'get_started', title: 'はじめに', desc: '最初の Hybrid TCP + WebSocket サーバーを構築' },
+    { slug: 'clustering', title: '分散クラスタリング', desc: 'Master / Gate / Backend、Session.Call とシャーディング' },
+    { slug: 'communication_protocol', title: '通信プロトコル', desc: 'バイナリフレーミング、ハンドシェイク、dictVersion と Kick' },
+    { slug: 'configuration_reference', title: '設定リファレンス', desc: 'すべての nano.Option、session・scheduler API 一覧' },
+  ],
+  ko: [
+    { slug: 'get_started', title: '시작하기', desc: '첫 번째 Hybrid TCP + WebSocket 서버 구축' },
+    { slug: 'clustering', title: '분산 클러스터링', desc: 'Master / Gate / Backend, Session.Call 및 샤딩' },
+    { slug: 'communication_protocol', title: '통신 프로토콜', desc: '패킷 프레이밍, 핸드셰이크, dictVersion 및 Kick' },
+    { slug: 'configuration_reference', title: '설정 레퍼런스', desc: '모든 nano.Option, session 및 scheduler API' },
+  ],
+  es: [
+    { slug: 'get_started', title: 'Primeros pasos', desc: 'Crea tu primer servidor Hybrid TCP + WebSocket' },
+    { slug: 'clustering', title: 'Clúster distribuido', desc: 'Master, Gate, Backend, Session.Call y sharding' },
+    { slug: 'communication_protocol', title: 'Protocolo de comunicación', desc: 'Entramado binario, handshake, dictVersion y Kick' },
+    { slug: 'configuration_reference', title: 'Referencia de configuración', desc: 'Todas las opciones nano.Option, session y scheduler' },
+  ],
+};
+
+const keys = footerCopy[locale];
+const starts = quickLinks[locale];
 ---
-<button type="button" class="search-trigger" id="open-search" aria-label={ui.search}>
+
+<button type="button" class="search-trigger" id="open-search" aria-label={ui.search} aria-keyshortcuts="/ Control+k Meta+k">
   <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
     <circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>
   </svg>
@@ -14,22 +70,79 @@ const ui = UI[locale];
 
 <dialog class="search-dialog" id="search-dialog" aria-label={ui.search}>
   <div class="search-dialog__inner">
-    <div class="search-dialog__head">
-      <span>{ui.search}</span>
-      <button type="button" class="search-dialog__close" id="close-search">Esc</button>
-    </div>
     <div id="pagefind-root"></div>
+    <ul id="search-empty" class="search-start">
+      {starts.map((item) => (
+        <li>
+          <a href={localeDocHref(locale, item.slug)}>
+            <strong>{item.title}</strong>
+            <span>{item.desc}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  </div>
+  <div class="search-dialog__footer" aria-hidden="true">
+    <span><kbd>↑</kbd><kbd>↓</kbd> {keys.navigate}</span>
+    <span><kbd>↵</kbd> {keys.open}</span>
+    <span><kbd>Esc</kbd> {keys.close}</span>
   </div>
 </dialog>
 
 <script define:vars={{ base: BASE, placeholder: ui.searchPlaceholder }}>
   const dialog = document.getElementById('search-dialog');
   const openBtn = document.getElementById('open-search');
-  const closeBtn = document.getElementById('close-search');
+  const emptyList = document.getElementById('search-empty');
   let loaded = false;
 
-  async function ensurePagefind() {
-    if (loaded) return;
+  const getInput = () => dialog?.querySelector('.pagefind-ui__search-input') || null;
+
+  function withoutTrailingSlash(rawUrl) {
+    const [path, hash] = rawUrl.split('#');
+    const trimmed = path.length > 1 ? path.replace(/\/+$/, '') : path;
+    return hash === undefined ? trimmed : `${trimmed}#${hash}`;
+  }
+
+  function syncEmptyState() {
+    if (!emptyList) return;
+    const val = getInput()?.value?.trim() || '';
+    emptyList.hidden = val.length > 0;
+  }
+
+  function initPagefind() {
+    if (!window.PagefindUI) return;
+    new window.PagefindUI({
+      element: '#pagefind-root',
+      bundlePath: `${base}pagefind/`,
+      showImages: false,
+      resetStyles: false,
+      showSubResults: true,
+      translations: { placeholder },
+      processResult: (result) => {
+        result.url = withoutTrailingSlash(result.url);
+        if (Array.isArray(result.sub_results)) {
+          for (const sub of result.sub_results) {
+            sub.url = withoutTrailingSlash(sub.url);
+            sub.title = (sub.title || '').replace(/^#/, '').replace(/#$/, '').trim();
+          }
+        }
+        return result;
+      },
+    });
+    requestAnimationFrame(() => {
+      getInput()?.focus();
+      syncEmptyState();
+    });
+  }
+
+  function ensurePagefind() {
+    if (loaded) {
+      requestAnimationFrame(() => {
+        getInput()?.focus();
+        syncEmptyState();
+      });
+      return;
+    }
     loaded = true;
     const link = document.createElement('link');
     link.rel = 'stylesheet';
@@ -38,16 +151,7 @@ const ui = UI[locale];
 
     const script = document.createElement('script');
     script.src = `${base}pagefind/pagefind-ui.js`;
-    script.onload = () => {
-      if (window.PagefindUI) {
-        new window.PagefindUI({
-          element: '#pagefind-root',
-          showSubResults: true,
-          translations: { placeholder },
-        });
-        setTimeout(() => document.querySelector('#pagefind-root input')?.focus(), 60);
-      }
-    };
+    script.onload = initPagefind;
     script.onerror = () => {
       const root = document.getElementById('pagefind-root');
       if (root) root.textContent = 'Run `bun run build` to build the Pagefind search index.';
@@ -57,21 +161,56 @@ const ui = UI[locale];
 
   function openSearch() {
     if (!dialog) return;
-    dialog.showModal();
+    if (!dialog.open) dialog.showModal();
     ensurePagefind();
-    setTimeout(() => document.querySelector('#pagefind-root input')?.focus(), 40);
   }
 
   openBtn?.addEventListener('click', openSearch);
-  closeBtn?.addEventListener('click', () => dialog?.close());
+  dialog?.addEventListener('input', syncEmptyState);
   dialog?.addEventListener('click', (e) => {
-    if (e.target === dialog) dialog.close();
+    if (e.target !== dialog) return;
+    const box = dialog.getBoundingClientRect();
+    const outside =
+      e.clientX < box.left ||
+      e.clientX > box.right ||
+      e.clientY < box.top ||
+      e.clientY > box.bottom;
+    if (outside) dialog.close();
   });
+
   document.addEventListener('keydown', (e) => {
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       if (dialog?.open) dialog.close();
       else openSearch();
+      return;
     }
+    if (e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !dialog?.open) {
+      const target = e.target;
+      if (target && (/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) || target.isContentEditable)) return;
+      e.preventDefault();
+      openSearch();
+    }
+  });
+
+  dialog?.addEventListener('keydown', (e) => {
+    if (e.isComposing) return;
+    const inp = getInput();
+    const isEnter = e.key === 'Enter' && e.target === inp;
+    if (!isEnter && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+
+    const links = [...dialog.querySelectorAll('.pagefind-ui__result-link, .search-start a')].filter(
+      (el) => el.getClientRects().length > 0,
+    );
+    if (links.length === 0) return;
+
+    e.preventDefault();
+    if (isEnter) {
+      links[0].click();
+      return;
+    }
+    const idx = links.indexOf(document.activeElement);
+    const next = e.key === 'ArrowDown' ? (idx < links.length - 1 ? idx + 1 : 0) : idx > 0 ? idx - 1 : links.length - 1;
+    links[next].focus();
   });
 </script>
