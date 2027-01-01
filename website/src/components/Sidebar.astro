@@ -1,0 +1,62 @@
+---
+import { GROUP_ORDER, type DocPage } from '../lib/docs';
+import { UI, type Locale } from '../lib/site';
+
+export interface Props {
+  pages: DocPage[];
+  currentSlug: string;
+  locale: Locale;
+}
+
+const { pages, currentSlug, locale } = Astro.props;
+const ui = UI[locale];
+const currentPage = pages.find((p) => p.slug === currentSlug);
+const grouped = GROUP_ORDER.map((group) => ({
+  group,
+  label: ui.groups[group],
+  items: pages.filter((p) => p.group === group),
+})).filter((g) => g.items.length > 0);
+---
+
+<aside class="docs-sidebar" aria-label={ui.docs}>
+  <button class="docs-sidebar__toggle" type="button" aria-controls="docs-sidebar-nav" aria-expanded="false">
+    <span>{currentPage?.title ?? ui.docs}</span>
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <path d="m6 9 6 6 6-6"/>
+    </svg>
+  </button>
+  <nav id="docs-sidebar-nav">
+    {grouped.map((g) => (
+      <div>
+        <p class="sidebar-group__title">{g.label}</p>
+        <ul class="sidebar-list">
+          {g.items.map((item) => (
+            <li>
+              <a
+                href={item.href}
+                class:list={['sidebar-item', { active: item.slug === currentSlug }]}
+                aria-current={item.slug === currentSlug ? 'page' : undefined}
+              >
+                {item.title}
+              </a>
+            </li>
+          ))}
+        </ul>
+      </div>
+    ))}
+  </nav>
+</aside>
+
+<script is:inline>
+  (function () {
+    var sidebar = document.querySelector('.docs-sidebar');
+    if (!sidebar) return;
+    var toggle = sidebar.querySelector('.docs-sidebar__toggle');
+    if (!toggle) return;
+    toggle.addEventListener('click', function () {
+      var open = sidebar.getAttribute('data-mobile-open') !== 'true';
+      sidebar.setAttribute('data-mobile-open', String(open));
+      toggle.setAttribute('aria-expanded', String(open));
+    });
+  })();
+</script>

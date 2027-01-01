@@ -1,0 +1,259 @@
+/* ==========================================================================
+   Nano Landing Page Styles (Restrained bands, high typography clarity)
+   ========================================================================== */
+.home { flex: 1; }
+
+.h-in {
+  max-width: var(--layout-max-width);
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.h-hero {
+  padding: 72px 0 56px;
+  border-bottom: 1px solid var(--divider);
+  background: radial-gradient(900px 420px at 50% -120px, var(--accent-soft), transparent 72%);
+}
+
+.h-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--muted-foreground);
+  margin-bottom: 20px;
+}
+.h-badge__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.h-title {
+  margin: 0 0 18px;
+  font-size: clamp(36px, 5.2vw, 56px);
+  line-height: 1.08;
+  letter-spacing: -0.03em;
+  font-weight: 750;
+  max-width: 780px;
+}
+.h-title span {
+  background: linear-gradient(120deg, var(--accent-sky), var(--accent));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.h-lead {
+  margin: 0 0 28px;
+  font-size: clamp(16.5px, 2vw, 19px);
+  line-height: 1.6;
+  color: var(--muted-foreground);
+  max-width: 680px;
+}
+
+.h-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 36px;
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 18px;
+  border-radius: 10px;
+  font-size: 14.5px;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.15s ease, border-color 0.15s ease;
+}
+.btn--primary {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.btn--primary:hover { opacity: 0.92; }
+.btn--secondary {
+  background: var(--raised);
+  border-color: var(--border);
+  color: var(--foreground);
+}
+.btn--secondary:hover { border-color: var(--faint); }
+
+.install-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 42px;
+  padding: 0 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--code-surface);
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  color: var(--foreground);
+}
+.install-pill button {
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  font-size: 12px;
+  font-family: var(--font-sans);
+  padding: 3px 6px;
+  border-radius: 6px;
+}
+.install-pill button:hover { color: var(--accent); background: var(--nav-hover); }
+
+/* Stats strip */
+.h-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+.h-stat {
+  padding: 18px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+}
+.h-stat__val {
+  margin: 0 0 6px;
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--foreground);
+}
+.h-stat__lbl { margin: 0; font-size: 13px; color: var(--muted-foreground); line-height: 1.45; }
+
+/* Sections */
+.h-band {
+  padding: 68px 0;
+  border-bottom: 1px solid var(--divider);
+}
+.h-band--tinted { background: var(--band-tinted); }
+
+.h-sec-head { margin-bottom: 32px; max-width: 700px; }
+.h-sec-head h2 {
+  margin: 0 0 10px;
+  font-size: clamp(24px, 3vw, 32px);
+  letter-spacing: -0.022em;
+  line-height: 1.2;
+}
+.h-sec-head p { margin: 0; font-size: 15.5px; color: var(--muted-foreground); }
+
+/* Capability grid */
+.h-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.h-card {
+  display: flex;
+  flex-direction: column;
+  padding: 24px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+  text-decoration: none;
+  transition: border-color 0.16s ease, transform 0.16s ease;
+}
+.h-card:hover { border-color: var(--accent); transform: translateY(-1px); }
+.h-card__tag {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+.h-card h3 { margin: 0 0 8px; font-size: 18px; font-weight: 700; color: var(--foreground); }
+.h-card p { margin: 0; font-size: 14.5px; color: var(--muted-foreground); line-height: 1.55; }
+
+/* Code Tabs on Home */
+.h-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--segment-track);
+  margin-bottom: 14px;
+}
+.h-tab {
+  padding: 6px 14px;
+  border-radius: 7px;
+  border: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.h-tab[aria-selected="true"] {
+  background: var(--segment-thumb);
+  color: var(--foreground);
+}
+.h-panel[hidden] { display: none; }
+
+/* E2E Grid */
+.h-e2e {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.h-e2e__item {
+  padding: 18px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: var(--card);
+}
+.h-e2e__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+  margin-bottom: 8px;
+}
+.h-e2e__name::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--tip);
+}
+.h-e2e__item p { margin: 0; font-size: 13.5px; color: var(--muted-foreground); line-height: 1.5; }
+
+/* Closing CTA */
+.h-closing {
+  padding: 72px 0;
+  text-align: center;
+}
+.h-closing h2 { margin: 0 0 10px; font-size: clamp(24px, 3vw, 32px); letter-spacing: -0.02em; }
+.h-closing p { margin: 0 auto 24px; max-width: 540px; color: var(--muted-foreground); }
+.h-closing .h-actions { justify-content: center; margin-bottom: 0; }
+
+@media (max-width: 960px) {
+  .h-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .h-e2e { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .h-hero { padding: 48px 0 40px; }
+  .h-stats, .h-grid, .h-e2e { grid-template-columns: 1fr; }
+}

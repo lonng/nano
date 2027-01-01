@@ -1,0 +1,47 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Nav from '../components/Nav.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import { loadReleases } from '../lib/releases';
+import { LOCALES, REPO_URL, UI, localeReleasesHref } from '../lib/site';
+
+const releases = loadReleases();
+const ui = UI.en;
+const languages = LOCALES.map((l) => ({ code: l.code, name: l.name, href: localeReleasesHref(l.code) }));
+const alternates = Object.fromEntries(LOCALES.map((l) => [l.code, l.code === 'en' ? '/releases' : `/${l.code}/releases`]));
+---
+
+<BaseLayout title={ui.releasesTitle} description={ui.releasesDesc} locale="en" alternates={alternates}>
+  <Nav locale="en" active="releases" languages={languages} />
+  <main class="releases-wrap" id="main">
+    <header class="doc-header">
+      <p class="doc-header__kicker">CHANGELOG.md</p>
+      <h1>{ui.releasesTitle}</h1>
+      <p class="doc-header__desc">{ui.releasesDesc}</p>
+    </header>
+
+    {releases.map((rel) => (
+      <section class="release-card" id={rel.version}>
+        <div class="release-card__head">
+          <h2 class="release-card__ver">
+            <a href={`${REPO_URL}/releases/tag/${rel.version}`} target="_blank" rel="noopener noreferrer" style="text-decoration:none;">
+              {rel.version}
+            </a>
+          </h2>
+          {rel.date && <span class="release-card__date">{rel.date}</span>}
+        </div>
+        {rel.sections.map((sec) => (
+          <>
+            <h3>{sec.heading}</h3>
+            <ul>
+              {sec.items.map((item) => (
+                <li>{item}</li>
+              ))}
+            </ul>
+          </>
+        ))}
+      </section>
+    ))}
+  </main>
+  <SiteFooter locale="en" />
+</BaseLayout>

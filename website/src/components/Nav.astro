@@ -1,0 +1,84 @@
+---
+import Logo from './Logo.astro';
+import DocSearch from './DocSearch.astro';
+import ThemeSwitch from './ThemeSwitch.astro';
+import { LOCALES, REPO_URL, UI, localeDocHref, localeHome, localeReleasesHref, type Locale } from '../lib/site';
+
+export interface Props {
+  locale?: Locale;
+  active?: 'home' | 'docs' | 'releases';
+  languages?: { code: Locale; name: string; href: string }[];
+}
+
+const { locale = 'en', active = 'home', languages } = Astro.props;
+const ui = UI[locale];
+const home = localeHome(locale);
+const docsHref = localeDocHref(locale, 'get_started');
+const releasesHref = localeReleasesHref(locale);
+const langMenu = languages ?? LOCALES.map((l) => ({ code: l.code, name: l.name, href: localeHome(l.code) }));
+const currentLangName = langMenu.find((l) => l.code === locale)?.name ?? 'English';
+---
+
+<header class="site-nav" id="site-nav">
+  <div class="site-nav__inner">
+    <a href={home} class="site-nav__brand" aria-label="Nano">
+      <Logo size={28} />
+      <span>Nano</span>
+    </a>
+
+    <nav class="site-nav__links" aria-label="Primary">
+      <a href={docsHref} class:list={['site-nav__link', { active: active === 'docs' }]} aria-current={active === 'docs' ? 'page' : undefined}>
+        {ui.docs}
+      </a>
+      <a href={releasesHref} class:list={['site-nav__link', { active: active === 'releases' }]} aria-current={active === 'releases' ? 'page' : undefined}>
+        {ui.releases}
+      </a>
+      <a href={REPO_URL} class="site-nav__link" target="_blank" rel="noopener noreferrer">
+        GitHub
+      </a>
+    </nav>
+
+    <div class="site-nav__actions">
+      <DocSearch locale={locale} />
+
+      <details class="lang-menu">
+        <summary aria-label={ui.language} title={ui.language}>
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/><path d="M3.6 9h16.8M3.6 15h16.8M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>
+          </svg>
+          <span>{currentLangName}</span>
+          <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </summary>
+        <div class="lang-menu__panel" role="menu">
+          {langMenu.map((item) => (
+            <a
+              href={item.href}
+              class:list={{ 'is-current': item.code === locale }}
+              aria-current={item.code === locale ? 'page' : undefined}
+              hreflang={item.code}
+            >
+              <span>{item.name}</span>
+              {item.code === locale && <span aria-hidden="true">✓</span>}
+            </a>
+          ))}
+        </div>
+      </details>
+
+      <ThemeSwitch locale={locale} />
+    </div>
+  </div>
+</header>
+
+<script>
+  const nav = document.getElementById('site-nav');
+  if (nav) {
+    const sync = () => nav.classList.toggle('is-scrolled', window.scrollY > 8);
+    sync();
+    window.addEventListener('scroll', sync, { passive: true });
+  }
+  document.addEventListener('click', (e) => {
+    document.querySelectorAll<HTMLDetailsElement>('.lang-menu[open]').forEach((el) => {
+      if (!el.contains(e.target as Node)) el.removeAttribute('open');
+    });
+  });
+</script>

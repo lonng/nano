@@ -1,0 +1,48 @@
+---
+import { UI, type Locale } from '../lib/site';
+export interface Props { locale?: Locale }
+const { locale = 'en' } = Astro.props;
+const ui = UI[locale];
+---
+<div class="theme-switch" role="radiogroup" aria-label={ui.appearance}>
+  <button type="button" role="radio" data-pref="system" aria-checked="true" aria-label={ui.system} title={ui.system}>
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>
+    </svg>
+  </button>
+  <button type="button" role="radio" data-pref="light" aria-checked="false" aria-label={ui.light} title={ui.light}>
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+    </svg>
+  </button>
+  <button type="button" role="radio" data-pref="dark" aria-checked="false" aria-label={ui.dark} title={ui.dark}>
+    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+    </svg>
+  </button>
+</div>
+
+<script>
+  const root = document.documentElement;
+  document.querySelectorAll<HTMLElement>('.theme-switch').forEach((group) => {
+    const buttons = [...group.querySelectorAll<HTMLButtonElement>('[data-pref]')];
+    const sync = () => {
+      const pref = root.dataset.themePref ?? 'system';
+      for (const b of buttons) b.setAttribute('aria-checked', String(b.dataset.pref === pref));
+    };
+    const choose = (pref: string) => {
+      root.dataset.themePref = pref;
+      try {
+        if (pref === 'system') localStorage.removeItem('theme');
+        else localStorage.setItem('theme', pref);
+      } catch {}
+      (window as unknown as { __applyTheme?: () => void }).__applyTheme?.();
+      sync();
+    };
+    sync();
+    group.addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-pref]');
+      if (btn?.dataset.pref) choose(btn.dataset.pref);
+    });
+  });
+</script>

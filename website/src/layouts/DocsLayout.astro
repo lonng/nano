@@ -1,0 +1,104 @@
+---
+import BaseLayout from './BaseLayout.astro';
+import Nav from '../components/Nav.astro';
+import Sidebar from '../components/Sidebar.astro';
+import Toc, { type Heading } from '../components/Toc.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import { EDIT_BASE, LOCALES, UI, localeDocHref } from '../lib/site';
+import { getDocAlternates, getDocs, type DocPage } from '../lib/docs';
+
+export interface Props {
+  page: DocPage;
+  headings?: Heading[];
+}
+
+const { page, headings = [] } = Astro.props;
+const locale = page.locale;
+const ui = UI[locale];
+const all = await getDocs(locale);
+const at = all.findIndex((p) => p.slug === page.slug);
+const prev = at > 0 ? all[at - 1] : undefined;
+const next = at >= 0 && at < all.length - 1 ? all[at + 1] : undefined;
+const alternates = await getDocAlternates(page.slug);
+const languages = LOCALES.map((l) => ({
+  code: l.code,
+  name: l.name,
+  href: localeDocHref(l.code, page.slug),
+}));
+const editUrl = `${EDIT_BASE}${page.sourcePath}`;
+const kicker = ui.groups[page.group];
+---
+
+<BaseLayout title={page.title} description={page.description} locale={locale} alternates={alternates}>
+  <Nav locale={locale} active="docs" languages={languages} />
+
+  <div class="docs-layout">
+    <Sidebar pages={all} currentSlug={page.slug} locale={locale} />
+
+    <main class="docs-main" id="main">
+      <article class="doc-content" data-pagefind-body data-pagefind-filter={`lang:${locale}`}>
+        <header class="doc-header">
+          <p class="doc-header__kicker" data-pagefind-ignore>{kicker}</p>
+          <h1 data-pagefind-meta="title">{page.title}</h1>
+          <p class="doc-header__desc">{page.description}</p>
+        </header>
+        <div class="doc-body">
+          <slot />
+        </div>
+      </article>
+
+      {(prev || next) && (
+        <nav class="doc-pager" aria-label="Pagination">
+          {prev ? (
+            <a class="doc-pager__link" href={prev.href} rel="prev">
+              <span class="doc-pager__label">← {ui.prev}</span>
+              <span class="doc-pager__title">{prev.title}</span>
+            </a>
+          ) : <span />}
+          {next && (
+            <a class="doc-pager__link doc-pager__link--next" href={next.href} rel="next">
+              <span class="doc-pager__label">{ui.next} →</span>
+              <span class="doc-pager__title">{next.title}</span>
+            </a>
+          )}
+        </nav>
+      )}
+
+      <div class="doc-meta">
+        <a href={editUrl} target="_blank" rel="noopener noreferrer">{ui.editOnGitHub}</a>
+        <a href={`${page.href}.md`}>{ui.viewMarkdown}</a>
+      </div>
+    </main>
+
+    <Toc headings={headings} locale={locale} />
+  </div>
+
+  <SiteFooter locale={locale} />
+</BaseLayout>
+
+<script define:vars={{ copyLabel: ui.copy, copiedLabel: ui.copied }}>
+  document.querySelectorAll('.doc-body pre').forEach((pre) => {
+    if (pre.parentElement?.classList.contains('code-wrap')) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'code-wrap';
+    pre.parentNode?.insertBefore(wrap, pre);
+    wrap.appendChild(pre);
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'copy-btn';
+    btn.textContent = copyLabel;
+    btn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(pre.textContent || '');
+        btn.textContent = copiedLabel;
+        btn.classList.add('is-copied');
+        setTimeout(() => {
+          btn.textContent = copyLabel;
+          btn.classList.remove('is-copied');
+        }, 1600);
+      } catch {}
+    });
+    wrap.appendChild(btn);
+  });
+</script>

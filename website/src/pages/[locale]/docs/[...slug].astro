@@ -1,0 +1,31 @@
+---
+import { render } from 'astro:content';
+import DocsLayout from '../../../layouts/DocsLayout.astro';
+import { getDocs, type DocPage } from '../../../lib/docs';
+import { NON_DEFAULT_LOCALES } from '../../../lib/site';
+
+export async function getStaticPaths() {
+  const paths = [];
+  for (const locale of NON_DEFAULT_LOCALES) {
+    const docs = await getDocs(locale);
+    for (const page of docs) {
+      paths.push({
+        params: { locale, slug: page.slug },
+        props: { page },
+      });
+    }
+  }
+  return paths;
+}
+
+interface Props {
+  page: DocPage;
+}
+
+const { page } = Astro.props;
+const { Content, headings } = await render(page.entry);
+---
+
+<DocsLayout page={page} headings={headings}>
+  <Content />
+</DocsLayout>

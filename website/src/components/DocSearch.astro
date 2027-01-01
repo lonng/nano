@@ -1,0 +1,77 @@
+---
+import { BASE, UI, type Locale } from '../lib/site';
+export interface Props { locale?: Locale }
+const { locale = 'en' } = Astro.props;
+const ui = UI[locale];
+---
+<button type="button" class="search-trigger" id="open-search" aria-label={ui.search}>
+  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+    <circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>
+  </svg>
+  <span>{ui.search}</span>
+  <kbd>⌘K</kbd>
+</button>
+
+<dialog class="search-dialog" id="search-dialog" aria-label={ui.search}>
+  <div class="search-dialog__inner">
+    <div class="search-dialog__head">
+      <span>{ui.search}</span>
+      <button type="button" class="search-dialog__close" id="close-search">Esc</button>
+    </div>
+    <div id="pagefind-root"></div>
+  </div>
+</dialog>
+
+<script define:vars={{ base: BASE, placeholder: ui.searchPlaceholder }}>
+  const dialog = document.getElementById('search-dialog');
+  const openBtn = document.getElementById('open-search');
+  const closeBtn = document.getElementById('close-search');
+  let loaded = false;
+
+  async function ensurePagefind() {
+    if (loaded) return;
+    loaded = true;
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = `${base}pagefind/pagefind-ui.css`;
+    document.head.appendChild(link);
+
+    const script = document.createElement('script');
+    script.src = `${base}pagefind/pagefind-ui.js`;
+    script.onload = () => {
+      if (window.PagefindUI) {
+        new window.PagefindUI({
+          element: '#pagefind-root',
+          showSubResults: true,
+          translations: { placeholder },
+        });
+        setTimeout(() => document.querySelector('#pagefind-root input')?.focus(), 60);
+      }
+    };
+    script.onerror = () => {
+      const root = document.getElementById('pagefind-root');
+      if (root) root.textContent = 'Run `bun run build` to build the Pagefind search index.';
+    };
+    document.head.appendChild(script);
+  }
+
+  function openSearch() {
+    if (!dialog) return;
+    dialog.showModal();
+    ensurePagefind();
+    setTimeout(() => document.querySelector('#pagefind-root input')?.focus(), 40);
+  }
+
+  openBtn?.addEventListener('click', openSearch);
+  closeBtn?.addEventListener('click', () => dialog?.close());
+  dialog?.addEventListener('click', (e) => {
+    if (e.target === dialog) dialog.close();
+  });
+  document.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      if (dialog?.open) dialog.close();
+      else openSearch();
+    }
+  });
+</script>

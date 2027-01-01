@@ -1,0 +1,381 @@
+import type { Locale } from './site';
+
+export interface HomeCopy {
+  badge: string;
+  slogan: string;
+  lead: string;
+  startCta: string;
+  githubCta: string;
+  stats: { value: string; label: string }[];
+  archTitle: string;
+  archLead: string;
+  featuresTitle: string;
+  featuresLead: string;
+  features: { tag: string; title: string; body: string; hrefSlug: string }[];
+  codeTitle: string;
+  codeLead: string;
+  tabStandalone: string;
+  tabCluster: string;
+  e2eTitle: string;
+  e2eLead: string;
+  e2eItems: { name: string; desc: string }[];
+  closingTitle: string;
+  closingLead: string;
+}
+
+export const HOME_COPY: Record<Locale, HomeCopy> = {
+  en: {
+    badge: 'v0.8.0 · Go 1.26 · MIT',
+    slogan: 'Lightweight Go game server framework.',
+    lead: 'Single-goroutine lock-free logic, compact binary wire framing, Hybrid TCP+WebSocket transports, and built-in gRPC clustering—tested across live container topologies.',
+    startCta: 'Get Started',
+    githubCta: 'View on GitHub',
+    stats: [
+      { value: '1 Goroutine', label: 'Lock-free logic scheduler + optional LocalScheduler & KeyedQueue' },
+      { value: '4 Bytes', label: 'Packet framing header with 2-byte compressed route codes' },
+      { value: 'TCP + WS', label: 'Single-port Hybrid multiplexing, native TLS 1.2+ & pluggable Transport' },
+      { value: '7 E2E Suites', label: 'Containerized standalone, sharded cluster, chaos & stress CI' },
+    ],
+    archTitle: 'One runtime, from single node to sharded cluster',
+    archLead: 'Start with a single standalone binary and scale into Master, Gate, and Backend nodes over gRPC without rewriting a single handler.',
+    featuresTitle: 'Built for real-time backends',
+    featuresLead: 'Every capability maps directly to packages you can inspect, test, and swap in Nano.',
+    features: [
+      {
+        tag: 'component · scheduler',
+        title: 'Lock-free components & KeyedQueue',
+        body: 'Register components with lifecycle hooks, around middlewares, unified error & panic recovery, LocalScheduler per room, and generic KeyedQueue[K] serialization.',
+        hrefSlug: 'design_patterns',
+      },
+      {
+        tag: 'cluster · session',
+        title: 'Session-centric gRPC clustering',
+        body: 'Authentic SID/UID/RemoteAddr mirroring, Session.Sync(), typed Session.Call(), cross-gate HandleBatchPush broadcasts, sticky routing, and pluggable cluster.Discovery.',
+        hrefSlug: 'clustering',
+      },
+      {
+        tag: 'codec · transport',
+        title: 'Multi-transport & governance',
+        body: 'Raw TCP, native TCP TLS 1.2+, WS/WSS, single-port Hybrid TCP+WS, pluggable KCP/QUIC Transport, MaxConnections, HandshakeTimeout, IPFilter, SingleSession & Kick.',
+        hrefSlug: 'transports_and_security',
+      },
+      {
+        tag: 'observability · e2e',
+        title: 'Production probes & chaos-tested',
+        body: 'Zero-dependency MetricsHooks, Kubernetes /healthz /readyz /stats endpoints, graceful SIGTERM session drain, and containerized E2E & chaos regression suites.',
+        hrefSlug: 'observability_and_operations',
+      },
+    ],
+    codeTitle: 'Write clean Go handlers',
+    codeLead: 'Focus on gameplay and domain state—Nano handles packet framing, serialization, session routing, and cross-gate fan-out.',
+    tabStandalone: 'Standalone Hybrid Server',
+    tabCluster: 'Cluster RPC & Sync',
+    e2eTitle: 'Verified across 7 containerized topologies',
+    e2eLead: 'Every pull request runs parallel unit tests (-race) and live Docker Compose suites covering protocol negotiation, sharding, fault injection, and zero-leak cleanup.',
+    e2eItems: [
+      { name: 'standalone-tcp-tls', desc: 'TCP, TLS 1.2+, IPFilter, MaxConnections, HandshakeTimeout, SingleSession, Kick & malformed frames' },
+      { name: 'standalone-hybrid', desc: 'Single-port TCP+WS multiplexing, custom user handshake, 501 rejection, dictVersion & write coalescing' },
+      { name: 'cluster-minimal', desc: 'Master + Gate + Backend registration, Session.Sync(), Session.Call(), error surfacing & backend Kick' },
+      { name: 'cluster-sharded', desc: 'Multi-gate Snowflake IDs, deterministic sharding, cross-gate HandleBatchPush & KeyedQueue' },
+      { name: 'cluster-chaos', desc: 'Backend docker kill failover, router invalidation, master restart self-healing & gate SIGTERM drain' },
+      { name: 'concurrency-stress', desc: '48 concurrent TCP+WS clients across 2 gates + mixed panics + zero-leak /stats assertions' },
+    ],
+    closingTitle: 'Ready to build with Nano?',
+    closingLead: 'Follow the Getting Started guide to launch your first Hybrid TCP+WebSocket server in minutes.',
+  },
+  'zh-CN': {
+    badge: 'v0.8.0 · Go 1.26 · MIT',
+    slogan: '轻量、高性能的 Go 游戏服务器框架。',
+    lead: '单协程无锁逻辑调度、紧凑二进制协议帧、单端口 TCP+WebSocket 复用与内置 gRPC 集群，并由全套容器化混沌与压测 E2E 持续验证。',
+    startCta: '快速开始',
+    githubCta: '访问 GitHub',
+    stats: [
+      { value: '单协程调度', label: '无锁游戏逻辑执行 + 可选 LocalScheduler 与 KeyedQueue' },
+      { value: '4 字节帧头', label: '紧凑二进制协议 + 2 字节路由字典压缩与 dictVersion 缓存' },
+      { value: 'TCP + WS', label: '单端口混合复用、原生 TCP TLS 1.2+ 与可插拔 Transport' },
+      { value: '7 套 E2E 拓扑', label: '容器化单机、分片集群、混沌故障注入与高并发零泄漏回归' },
+    ],
+    archTitle: '同一套代码，从单机平滑演进至分布式集群',
+    archLead: '无需重写业务 Handler，即可从单机进程平滑扩展为 Master、Gate 与多节点 Backend 的 gRPC 集群。',
+    featuresTitle: '为实时交互后端而生',
+    featuresLead: '每一项核心能力都直接对应清晰、可插拔、可测试的 Go 包。',
+    features: [
+      {
+        tag: 'component · scheduler',
+        title: '无锁组件模型与 KeyedQueue',
+        body: '完整组件生命周期、Around 中间件、统一错误处理与 Panic 恢复、房间级 LocalScheduler 与泛型 KeyedQueue[K] 串行队列。',
+        hrefSlug: 'design_patterns',
+      },
+      {
+        tag: 'cluster · session',
+        title: '以 Session 为中心的 gRPC 集群',
+        body: '真实 SID/UID/RemoteAddr 镜像、Session.Sync()、强类型 Session.Call()、跨 Gate 批量推送、自定义分片与可插拔 Discovery。',
+        hrefSlug: 'clustering',
+      },
+      {
+        tag: 'codec · transport',
+        title: '多协议传输与连接治理',
+        body: '原生 TCP、TCP TLS 1.2+、WS/WSS、单端口 Hybrid 复用、自定义 KCP/QUIC Transport、连接限流、握手超时、IP 过滤与单会话互踢。',
+        hrefSlug: 'transports_and_security',
+      },
+      {
+        tag: 'observability · e2e',
+        title: '生产级可观测性与混沌验证',
+        body: '零依赖 MetricsHooks、Kubernetes /healthz /readyz /stats 探针、SIGTERM 优雅摘流及容器化 E2E 与混沌回归测试体系。',
+        hrefSlug: 'observability_and_operations',
+      },
+    ],
+    codeTitle: '简洁直观的 Go Handler',
+    codeLead: '专注业务与游戏状态本身——帧解析、序列化、会话路由与跨网关广播全部交给 Nano。',
+    tabStandalone: '单机 Hybrid 服务',
+    tabCluster: '集群 RPC 与状态同步',
+    e2eTitle: '7 套容器化拓扑持续护航',
+    e2eLead: '每次 PR 均并行执行竞态单元测试与真实 Docker Compose 集群测试，覆盖协议协商、分片路由、故障注入与零泄漏校验。',
+    e2eItems: [
+      { name: 'standalone-tcp-tls', desc: 'TCP、TLS 1.2+、IPFilter、MaxConnections、握手超时、单会话互踢、Kick 与畸形包校验' },
+      { name: 'standalone-hybrid', desc: '单端口 TCP+WS 复用、自定义 user 握手、501 拒绝、dictVersion 缓存与 TCP 写合包' },
+      { name: 'cluster-minimal', desc: 'Master + Gate + Backend 注册、Session.Sync()、Session.Call()、错误透传与后端 Kick' },
+      { name: 'cluster-sharded', desc: '多 Gate 唯一 Snowflake ID、确定性分片、跨 Gate HandleBatchPush 广播与 KeyedQueue' },
+      { name: 'cluster-chaos', desc: 'Backend docker kill 故障切换、Router 失效重选、Master 重启自愈与 Gate SIGTERM 优雅摘流' },
+      { name: 'concurrency-stress', desc: '双 Gate 48 并发 TCP+WS 压测 + 混合 Panic 注入 + 全节点 /stats 零泄漏断言' },
+    ],
+    closingTitle: '准备好用 Nano 构建服务了吗？',
+    closingLead: '跟随快速开始指南，几分钟内启动你的第一个 TCP + WebSocket 实时服务器。',
+  },
+  'zh-TW': {
+    badge: 'v0.8.0 · Go 1.26 · MIT',
+    slogan: '輕量、高效能的 Go 遊戲伺服器框架。',
+    lead: '單協程無鎖邏輯排程、精簡二進位封包框架、單埠 TCP+WebSocket 混合多工與內建 gRPC 叢集，並透過完整容器化混沌與壓測 E2E 持續驗證。',
+    startCta: '快速上手',
+    githubCta: '前往 GitHub',
+    stats: [
+      { value: '單協程排程', label: '無鎖遊戲邏輯執行 + 可選 LocalScheduler 與 KeyedQueue' },
+      { value: '4 位元組標頭', label: '精簡二進位協定 + 2 位元組路由壓縮與 dictVersion 快取' },
+      { value: 'TCP + WS', label: '單埠混合多工、原生 TCP TLS 1.2+ 與可插拔 Transport' },
+      { value: '7 套 E2E 拓撲', label: '容器化單機、分片叢集、混沌故障注入與高並行零洩漏驗證' },
+    ],
+    archTitle: '同一套程式碼，從單機平滑擴展至分散式叢集',
+    archLead: '無需重寫任何 Handler，即可從單機伺服器平滑擴展為 Master、Gate 與多節點 Backend 的 gRPC 叢集。',
+    featuresTitle: '專為即時互動後端打造',
+    featuresLead: '每項核心能力都對應清晰、可檢視且可替換的 Go 套件。',
+    features: [
+      {
+        tag: 'component · scheduler',
+        title: '無鎖元件模型與 KeyedQueue',
+        body: '完整元件生命週期、Around 中介軟體、統一錯誤與 Panic 復原、房間級 LocalScheduler 以及泛型 KeyedQueue[K] 序列化佇列。',
+        hrefSlug: 'design_patterns',
+      },
+      {
+        tag: 'cluster · session',
+        title: '以 Session 為核心的 gRPC 叢集',
+        body: '真實 SID/UID/RemoteAddr 鏡像、Session.Sync()、強型別 Session.Call()、跨 Gate 批次推播、自訂分片與可插拔 Discovery。',
+        hrefSlug: 'clustering',
+      },
+      {
+        tag: 'codec · transport',
+        title: '多傳輸層與連線治理',
+        body: '原生 TCP、TCP TLS 1.2+、WS/WSS、單埠 Hybrid 多工、自訂 KCP/QUIC Transport、連線上限、握手逾時、IP 過濾與單一登入踢除。',
+        hrefSlug: 'transports_and_security',
+      },
+      {
+        tag: 'observability · e2e',
+        title: '正式環境可觀測性與混沌測試',
+        body: '零依賴 MetricsHooks、Kubernetes /healthz /readyz /stats 端點、SIGTERM 優雅排空與容器化 E2E／混沌回歸套件。',
+        hrefSlug: 'observability_and_operations',
+      },
+    ],
+    codeTitle: '簡潔俐落的 Go Handler',
+    codeLead: '專注於遊戲邏輯與領域狀態——封包編解碼、序列化、工作階段路由與跨閘道廣播全由 Nano 負責。',
+    tabStandalone: '單機 Hybrid 伺服器',
+    tabCluster: '叢集 RPC 與狀態同步',
+    e2eTitle: '7 套容器化拓撲全面驗證',
+    e2eLead: '每次 PR 皆平行執行競態單元測試與真實 Docker Compose 叢集測試，涵蓋協定協商、分片、故障注入與零洩漏檢查。',
+    e2eItems: [
+      { name: 'standalone-tcp-tls', desc: 'TCP、TLS 1.2+、IPFilter、MaxConnections、握手逾時、SingleSession、Kick 與畸形封包驗證' },
+      { name: 'standalone-hybrid', desc: '單埠 TCP+WS 多工、自訂 user 握手、501 拒絕、dictVersion 快取與 TCP 寫入合併' },
+      { name: 'cluster-minimal', desc: 'Master + Gate + Backend 註冊、Session.Sync()、Session.Call()、錯誤傳遞與後端 Kick' },
+      { name: 'cluster-sharded', desc: '多 Gate 唯一 Snowflake ID、確定性分片、跨 Gate HandleBatchPush 與 KeyedQueue' },
+      { name: 'cluster-chaos', desc: 'Backend docker kill 容錯移轉、Router 失效重選、Master 重啟自癒與 Gate SIGTERM 優雅排空' },
+      { name: 'concurrency-stress', desc: '雙 Gate 48 並行 TCP+WS 壓測 + 混合 Panic 注入 + 全節點 /stats 零洩漏斷言' },
+    ],
+    closingTitle: '準備好使用 Nano 開發了嗎？',
+    closingLead: '依照快速上手指南，數分鐘內啟動你的第一個 TCP + WebSocket 即時伺服器。',
+  },
+  ja: {
+    badge: 'v0.8.0 · Go 1.26 · MIT',
+    slogan: '軽量・高性能な Go 製ゲームサーバーフレームワーク。',
+    lead: 'シングルゴルーチンのロックフリー設計、コンパクトなバイナリプロトコル、単一ポートの TCP+WebSocket ハイブリッド対応、組み込み gRPC クラスタリングをコンテナ E2E で継続検証。',
+    startCta: 'はじめに',
+    githubCta: 'GitHub で見る',
+    stats: [
+      { value: '1 ゴルーチン', label: 'ロックフリーロジック実行 + LocalScheduler & KeyedQueue' },
+      { value: '4 バイトヘッダ', label: '軽量パケットフレーミング + 2 バイト圧縮ルート & dictVersion' },
+      { value: 'TCP + WS', label: '単一ポートハイブリッド、ネイティブ TLS 1.2+ & 拡張 Transport' },
+      { value: '7 E2E スイート', label: 'コンテナ単体・シャーディング・カオス障害・高負荷ゼロリーク検証' },
+    ],
+    archTitle: '単一ノードからシャードクラスタまで、同じコードでスケール',
+    archLead: 'ハンドラーを書き換えることなく、スタンドアロン起動から Master / Gate / Backend の gRPC クラスタへシームレスに拡張できます。',
+    featuresTitle: 'リアルタイムバックエンドのための設計',
+    featuresLead: 'すべての機能は明確でテスト可能な Go パッケージとして提供されます。',
+    features: [
+      {
+        tag: 'component · scheduler',
+        title: 'ロックフリーコンポーネント & KeyedQueue',
+        body: 'ライフサイクルフック、Around ミドルウェア、統一エラー／パニック回復、ルーム単位の LocalScheduler、汎用 KeyedQueue[K] を搭載。',
+        hrefSlug: 'design_patterns',
+      },
+      {
+        tag: 'cluster · session',
+        title: 'セッション中心の gRPC クラスタリング',
+        body: 'SID/UID/RemoteAddr の正確なミラーリング、Session.Sync()、型付き Session.Call()、ゲート間バッチプッシュ、カスタムシャーディングとプラガブル Discovery。',
+        hrefSlug: 'clustering',
+      },
+      {
+        tag: 'codec · transport',
+        title: 'マルチトランスポートと接続ガバナンス',
+        body: 'Raw TCP、ネイティブ TCP TLS 1.2+、WS/WSS、単一ポート Hybrid、カスタム KCP/QUIC Transport、接続数制限、ハンドシェイクタイムアウト、IPFilter、SingleSession & Kick。',
+        hrefSlug: 'transports_and_security',
+      },
+      {
+        tag: 'observability · e2e',
+        title: '本番オブザーバビリティとカオス検証',
+        body: '依存ゼロの MetricsHooks、Kubernetes 向け /healthz /readyz /stats、SIGTERM グレースフルドレイン、コンテナ E2E・カオス検証スイート。',
+        hrefSlug: 'observability_and_operations',
+      },
+    ],
+    codeTitle: 'シンプルで明快な Go ハンドラー',
+    codeLead: 'ゲームロジックと状態管理に集中できます。フレーミング、シリアライズ、ルーティング、ゲート横断ブロードキャストは Nano が担います。',
+    tabStandalone: 'スタンドアロン Hybrid サーバー',
+    tabCluster: 'クラスタ RPC と状態同期',
+    e2eTitle: '7 つのコンテナトポロジで継続的に検証',
+    e2eLead: 'すべてのプルリクエストで -race ユニットテストと実コンテナ Docker Compose テストを並列実行します。',
+    e2eItems: [
+      { name: 'standalone-tcp-tls', desc: 'TCP、TLS 1.2+、IPFilter、MaxConnections、ハンドシェイクタイムアウト、SingleSession、Kick、不正フレーム検証' },
+      { name: 'standalone-hybrid', desc: '単一ポート TCP+WS、カスタム user ハンドシェイク、501 拒否、dictVersion キャッシュと書き込みコアレッシング' },
+      { name: 'cluster-minimal', desc: 'Master + Gate + Backend 登録、Session.Sync()、Session.Call()、エラー伝播、バックエンド Kick' },
+      { name: 'cluster-sharded', desc: '複数 Gate の一意な Snowflake ID、決定的シャーディング、クロスゲート HandleBatchPush と KeyedQueue' },
+      { name: 'cluster-chaos', desc: 'Backend docker kill フェイルオーバー、Router 無効化、Master 再起動自己修復、Gate SIGTERM ドレイン' },
+      { name: 'concurrency-stress', desc: '2 Gate 48 並列 TCP+WS 負荷 + パニック混在 + 全ノード /stats ゼロリーク検証' },
+    ],
+    closingTitle: 'Nano で開発を始めましょう',
+    closingLead: 'はじめにガイドに沿って、数分で最初の Hybrid TCP+WebSocket サーバーを起動できます。',
+  },
+  ko: {
+    badge: 'v0.8.0 · Go 1.26 · MIT',
+    slogan: '경량 고성능 Go 게임 서버 프레임워크.',
+    lead: '단일 고루틴 락프리 로직 스케줄링, 컴팩트 바이너리 프레이밍, 단일 포트 TCP+WebSocket 하이브리드, 내장 gRPC 클러스터링을 컨테이너 E2E로 지속 검증합니다.',
+    startCta: '시작하기',
+    githubCta: 'GitHub 보기',
+    stats: [
+      { value: '단일 고루틴', label: '락프리 게임 로직 실행 + LocalScheduler 및 KeyedQueue 지원' },
+      { value: '4바이트 헤더', label: '컴팩트 패킷 프레이밍 + 2바이트 라우트 압축 및 dictVersion 캐싱' },
+      { value: 'TCP + WS', label: '단일 포트 하이브리드 멀티플렉싱, 네이티브 TLS 1.2+ 및 확장 Transport' },
+      { value: '7개 E2E 스위트', label: '단독, 샤딩 클러스터, 카오스 장애 주입 및 고부하 제로 리크 CI' },
+    ],
+    archTitle: '단일 노드에서 샤딩 클러스터까지 하나의 런타임으로',
+    archLead: '핸들러 코드를 수정하지 않고 단독 실행 서버에서 Master, Gate, Backend gRPC 클러스터로 수평 확장할 수 있습니다.',
+    featuresTitle: '실시간 백엔드를 위한 설계',
+    featuresLead: '모든 핵심 기능은 검증 가능하고 교체 가능한 Go 패키지로 구성되어 있습니다.',
+    features: [
+      {
+        tag: 'component · scheduler',
+        title: '락프리 컴포넌트 & KeyedQueue',
+        body: '생명주기 훅, Around 미들웨어, 통합 오류 및 패닉 복구, 룸 단위 LocalScheduler, 제네릭 KeyedQueue[K] 직렬화를 제공합니다.',
+        hrefSlug: 'design_patterns',
+      },
+      {
+        tag: 'cluster · session',
+        title: '세션 중심 gRPC 클러스터링',
+        body: '실제 SID/UID/RemoteAddr 미러링, Session.Sync(), 타입 안전 Session.Call(), 크로스 게이트 배치 푸시, 커스텀 샤딩 및 플러그인 Discovery.',
+        hrefSlug: 'clustering',
+      },
+      {
+        tag: 'codec · transport',
+        title: '멀티 전송 계층 및 연결 거버넌스',
+        body: 'Raw TCP, 네이티브 TCP TLS 1.2+, WS/WSS, 단일 포트 Hybrid, 커스텀 KCP/QUIC Transport, 연결 제한, 핸드셰이크 타임아웃, IPFilter, SingleSession & Kick.',
+        hrefSlug: 'transports_and_security',
+      },
+      {
+        tag: 'observability · e2e',
+        title: '프로덕션 관측성 및 카오스 검증',
+        body: '의존성 없는 MetricsHooks, Kubernetes /healthz /readyz /stats 엔드포인트, SIGTERM 우아한 드레인, 컨테이너 E2E 및 카오스 스위트.',
+        hrefSlug: 'observability_and_operations',
+      },
+    ],
+    codeTitle: '간결하고 명확한 Go 핸들러',
+    codeLead: '게임 로직과 도메인 상태에 집중하세요. 패킷 프레이밍, 직렬화, 세션 라우팅 및 크로스 게이트 브로드캐스트는 Nano가 처리합니다.',
+    tabStandalone: '단독 Hybrid 서버',
+    tabCluster: '클러스터 RPC 및 동기화',
+    e2eTitle: '7개 컨테이너 토폴로지로 검증',
+    e2eLead: '모든 PR에서 -race 단위 테스트와 실제 Docker Compose 클러스터 스위트를 병렬 실행하여 안정성을 보장합니다.',
+    e2eItems: [
+      { name: 'standalone-tcp-tls', desc: 'TCP, TLS 1.2+, IPFilter, MaxConnections, 핸드셰이크 타임아웃, SingleSession, Kick 및 비정상 프레임 검증' },
+      { name: 'standalone-hybrid', desc: '단일 포트 TCP+WS 멀티플렉싱, 커스텀 user 핸드셰이크, 501 거부, dictVersion 및 TCP 쓰기 병합' },
+      { name: 'cluster-minimal', desc: 'Master + Gate + Backend 등록, Session.Sync(), Session.Call(), 오류 전파 및 백엔드 Kick' },
+      { name: 'cluster-sharded', desc: '다중 Gate 고유 Snowflake ID, 결정적 샤딩, 크로스 게이트 HandleBatchPush 및 KeyedQueue' },
+      { name: 'cluster-chaos', desc: 'Backend docker kill 장애 조치, Router 무효화, Master 재시작 자가 복구 및 Gate SIGTERM 드레인' },
+      { name: 'concurrency-stress', desc: '2 Gate 48 동시 TCP+WS 클라이언트 부하 + 패닉 혼합 + 전체 노드 /stats 제로 리크 검증' },
+    ],
+    closingTitle: 'Nano로 개발을 시작해 보세요',
+    closingLead: '시작하기 가이드를 따라 몇 분 만에 첫 Hybrid TCP+WebSocket 서버를 실행할 수 있습니다.',
+  },
+  es: {
+    badge: 'v0.8.0 · Go 1.26 · MIT',
+    slogan: 'Framework ligero en Go para servidores de juegos.',
+    lead: 'Planificación sin bloqueos en una sola goroutine, protocolo binario compacto, multiplexación TCP+WebSocket en un puerto y clúster gRPC integrado, validado con suites E2E en contenedores.',
+    startCta: 'Primeros pasos',
+    githubCta: 'Ver en GitHub',
+    stats: [
+      { value: '1 Goroutine', label: 'Lógica sin bloqueos + LocalScheduler y KeyedQueue opcionales' },
+      { value: '4 Bytes', label: 'Cabecera de paquete con códigos de ruta comprimidos de 2 bytes' },
+      { value: 'TCP + WS', label: 'Multiplexación Hybrid en un puerto, TLS 1.2+ nativo y Transport extensible' },
+      { value: '7 Suites E2E', label: 'CI en contenedores para modo autónomo, clúster con sharding, caos y estrés' },
+    ],
+    archTitle: 'Un mismo runtime, de un solo nodo a un clúster distribuido',
+    archLead: 'Empieza con un binario autónomo y escala horizontalmente a nodos Master, Gate y Backend sobre gRPC sin reescribir tus manejadores.',
+    featuresTitle: 'Diseñado para backends en tiempo real',
+    featuresLead: 'Cada capacidad corresponde a paquetes Go claros, probados y extensibles.',
+    features: [
+      {
+        tag: 'component · scheduler',
+        title: 'Componentes sin bloqueos y KeyedQueue',
+        body: 'Hooks de ciclo de vida, middlewares envolventes, gestión centralizada de errores y pánicos, LocalScheduler por sala y cola genérica KeyedQueue[K].',
+        hrefSlug: 'design_patterns',
+      },
+      {
+        tag: 'cluster · session',
+        title: 'Clúster gRPC centrado en sesiones',
+        body: 'Espejo real de SID/UID/RemoteAddr, Session.Sync(), Session.Call() tipado, difusión por lotes HandleBatchPush entre Gates, sharding y Discovery extensible.',
+        hrefSlug: 'clustering',
+      },
+      {
+        tag: 'codec · transport',
+        title: 'Multitransporte y gobernanza de conexiones',
+        body: 'TCP puro, TCP TLS 1.2+ nativo, WS/WSS, Hybrid en un puerto, Transport personalizado (KCP/QUIC), MaxConnections, HandshakeTimeout, IPFilter, SingleSession y Kick.',
+        hrefSlug: 'transports_and_security',
+      },
+      {
+        tag: 'observability · e2e',
+        title: 'Observabilidad en producción y pruebas de caos',
+        body: 'MetricsHooks sin dependencias, endpoints Kubernetes /healthz /readyz /stats, drenaje ordenado con SIGTERM y suites E2E/caos en Docker Compose.',
+        hrefSlug: 'observability_and_operations',
+      },
+    ],
+    codeTitle: 'Manejadores claros y concisos en Go',
+    codeLead: 'Céntrate en la lógica de juego y el estado de dominio: Nano gestiona el entramado binario, la serialización, el enrutamiento y la difusión entre nodos.',
+    tabStandalone: 'Servidor Hybrid autónomo',
+    tabCluster: 'RPC en clúster y Sync',
+    e2eTitle: 'Verificado en 7 topologías con contenedores',
+    e2eLead: 'Cada pull request ejecuta pruebas unitarias con -race y despliegues reales con Docker Compose cubriendo protocolo, sharding, inyección de fallos y cero fugas.',
+    e2eItems: [
+      { name: 'standalone-tcp-tls', desc: 'TCP, TLS 1.2+, IPFilter, MaxConnections, HandshakeTimeout, SingleSession, Kick y tramas inválidas' },
+      { name: 'standalone-hybrid', desc: 'TCP+WS en un puerto, payload user personalizado, rechazo 501, dictVersion y coalescencia TCP' },
+      { name: 'cluster-minimal', desc: 'Registro Master + Gate + Backend, Session.Sync(), Session.Call(), propagación de errores y Kick remoto' },
+      { name: 'cluster-sharded', desc: 'IDs Snowflake únicos en múltiples Gates, sharding determinista, HandleBatchPush y KeyedQueue' },
+      { name: 'cluster-chaos', desc: 'Conmutación tras docker kill de Backend, invalidación de Router, recuperación del Master y drenaje SIGTERM' },
+      { name: 'concurrency-stress', desc: '48 clientes TCP+WS concurrentes en 2 Gates + pánicos mixtos + verificación de cero fugas en /stats' },
+    ],
+    closingTitle: '¿Listo para construir con Nano?',
+    closingLead: 'Sigue la guía de Primeros pasos y levanta tu primer servidor Hybrid TCP+WebSocket en minutos.',
+  },
+};

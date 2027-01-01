@@ -1,0 +1,20 @@
+---
+import { NON_DEFAULT_LOCALES, localeDocHref, type Locale } from '../../../lib/site';
+
+export function getStaticPaths() {
+  return NON_DEFAULT_LOCALES.map((locale) => ({ params: { locale } }));
+}
+
+const locale = Astro.params.locale as Locale;
+const target = localeDocHref(locale, 'get_started');
+---
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="refresh" content={`0;url=${target}`} />
+    <link rel="canonical" href={target} />
+    <title>Redirecting…</title>
+  </head>
+  <body><a href={target}>{target}</a></body>
+</html>
