@@ -77,6 +77,10 @@ func (a *App) Run(args []string) int {
 		return a.runInit(rest)
 	case "template":
 		return a.runTemplate(rest)
+	case "add":
+		return a.runAdd(rest)
+	case "proto":
+		return a.runProto(rest)
 	default:
 		_, _ = fmt.Fprintf(a.Stderr, "nano: unknown command %q\n\n", cmd)
 		a.printUsage()
@@ -92,7 +96,9 @@ Usage:
 
 Commands:
   init        Initialize a new Nano project from a built-in or custom template
+  add         Generate a Nano component or add a cluster node to nano.yaml
   template    List or export built-in project templates
+  proto       Compile .proto definitions with protoc and Go plugins
   doctor      Check local Go, protobuf, Docker, and Nano project prerequisites
   version     Print nano CLI version and runtime details
   help        Show this help message
