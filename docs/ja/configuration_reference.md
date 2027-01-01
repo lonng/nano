@@ -29,11 +29,11 @@ order: 10
 | オプション | デフォルト | 説明 |
 | --- | --- | --- |
 | `WithClientAddr(addr string)` | スタンドアロン時は `addr` | Gate またはスタンドアロンノードにおけるクライアント向け TCP/WebSocket リッスンアドレス。 |
-| `WithIsWebsocket(enable bool)` | `false` | 生 TCP の代わりに WebSocket トランスポート（`ws://` または `wss://`）を有効にします。 |
+| `WithWebSocket(enable bool)` | `false` | 生 TCP の代わりに WebSocket トランスポート（`ws://` または `wss://`）を有効にします。 |
 | `WithHybridTransport(enable bool)` | `false` | 単一ポートでの生 TCP + WebSocket 多重化を有効にします。 |
 | `WithWSPath(path string)` | `""`（`"/"`） | WebSocket アップグレードを待ち受ける HTTP パス（例: `"/nano"`）。 |
 | `WithCheckOriginFunc(fn func(*http.Request) bool)` | すべて許可 | 着信 WebSocket アップグレードリクエストの Origin 検証関数。 |
-| `WithTLSConfig(cert, key string)` | 平文 | ネイティブ TCP TLS と WSS リスナーの両方で TLS 1.2+ を有効にします（`WithTSLConfig` は後方互換エイリアスとして維持されています）。 |
+| `WithTLSConfig(cert, key string)` | 平文 | ネイティブ TCP TLS と WSS リスナーの両方で TLS 1.2+ を有効にします。 |
 | `WithTransport(t cluster.Transport)` | `cluster.TCPTransport` | カスタム `net.Listener` トランスポート（KCP、QUIC、Unix ソケットなど）を差し込みます。 |
 
 ### ハンドシェイク・ガバナンス・パフォーマンス
@@ -64,15 +64,15 @@ order: 10
 
 | オプション | デフォルト | 説明 |
 | --- | --- | --- |
-| `WithMaster()` | `false` | このノードを組み込みクラスター Master として構成します。 |
-| `WithAdvertiseAddr(addr string, retry ...time.Duration)` | `""`（リトライ `3s`） | Gate および Backend ノードが登録先とする Master サービスアドレス。 |
+| `WithCoordinator()` | `false` | このノードを組み込みクラスター Coordinator として構成します。 |
+| `WithAdvertiseAddr(addr string, retry ...time.Duration)` | `""`（リトライ `3s`） | Gate および Backend ノードが登録先とする Coordinator サービスアドレス。 |
 | `WithLabel(label string)` | `""` | クラスターメタデータおよび `/stats` に公開される人間可読なノードラベル。 |
-| `WithNodeId(id uint64)` | OS PID | マルチゲート環境でのセッション ID 生成に用いる一意な Snowflake ノード ID。 |
-| `WithCustomerRemoteServiceRoute(fn)` | ランダム選択 | ステートフルシャーディング用の決定論的カスタムバックエンド選択関数。 |
+| `WithNodeID(id uint64)` | OS PID | マルチゲート環境でのセッション ID 生成に用いる一意な Snowflake ノード ID。 |
+| `WithRemoteServiceRoute(fn)` | ランダム選択 | ステートフルシャーディング用の決定論的カスタムバックエンド選択関数。 |
 | `WithRPCTimeout(d time.Duration)` | `10s` | ノード間 gRPC 呼び出しのコンテキストデッドライン（`<= 0` でタイムアウト無効）。 |
-| `WithGrpcOptions(opts ...grpc.DialOption)` | 平文クレデンシャル | ノード間リンク用のカスタム gRPC ダイヤルオプション（mTLS など）を追加します。 |
-| `WithUnregisterCallback(fn)` | `nil` | ピアの登録解除またはタイムアウト時に Master ノード上で呼び出されます。 |
-| `WithDiscovery(d cluster.Discovery)` | 組み込み Master | 外部のサービスディスカバリーバックエンド（etcd、Consul、NATS、Kubernetes など）を差し込みます。 |
+| `WithGRPCOptions(opts ...grpc.DialOption)` | 平文クレデンシャル | ノード間リンク用のカスタム gRPC ダイヤルオプション（mTLS など）を追加します。 |
+| `WithUnregisterCallback(fn)` | `nil` | ピアの登録解除またはタイムアウト時に Coordinator ノード上で呼び出されます。 |
+| `WithDiscovery(d cluster.Discovery)` | 組み込み Coordinator | 外部のサービスディスカバリーバックエンド（etcd、Consul、NATS、Kubernetes など）を差し込みます。 |
 
 ## コンポーネントオプション（`component.Option`）
 

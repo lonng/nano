@@ -32,7 +32,8 @@ Join the community on [Discord](https://discord.gg/eHEDrBH5PV) or [Reddit](https
 - **Component-based architecture**: Group handlers into reusable components with lifecycle hooks (`Init`, `AfterInit`, `BeforeShutdown`, `Shutdown`), around-style middlewares (`WithMiddleware`), unified error handling (`WithErrorHandler`), and automatic reflection-based route discovery.
 - **Sequential logic scheduling**: All handlers and timers execute sequentially on a single main logic goroutine by default—eliminating lock contention in game logic—with optional per-component `scheduler.LocalScheduler` routing and `scheduler.KeyedQueue` for concurrent workloads.
 - **Flexible transports & governance**: First-class support for raw TCP (plain & TLS), WebSocket (WS/WSS), single-port TCP+WebSocket multiplexing (`WithHybridTransport`), pluggable `cluster.Transport` (for KCP/QUIC), connection limits (`WithMaxConnections`), handshake timeouts, and IP filtering.
-- **Built-in clustering**: Scale seamlessly from a standalone server to a distributed cluster (built-in Master or pluggable `cluster.Discovery`, Gate, and Backend nodes) with sticky session routing, session sync (`s.Sync`), session-scoped request-response RPC (`s.Call`), cross-gate batch push, and server-initiated `s.Kick`.
+- **Built-in clustering**: Scale seamlessly from a standalone server to a distributed cluster (built-in Coordinator or pluggable `cluster.Discovery`, Gate, and Backend nodes) with sticky session routing, session sync (`s.Sync`), session-scoped request-response RPC (`s.Call`), cross-gate batch push, and server-initiated `s.Kick`.
+- **Official zero-dependency CLI (`nano`)**: Scaffold standalone or clustered projects (`nano init`), generate components and nodes (`nano add`), run local multi-node topologies with `/readyz` gating and hot reload (`nano dev`), and inspect live `/stats` (`nano stats`).
 - **Pluggable serialization, pipelines & observability**: Ships with Protocol Buffers (default) and JSON serializers, versioned route dictionary compression, session groups for coalesced multicast/broadcast, inbound/outbound pipelines, metrics hooks (`WithMetrics`), and `/healthz` / `/readyz` / `/stats` probes (`WithHealthAddr`).
 
 ## Architecture Overview
@@ -54,9 +55,21 @@ Inside a handler, reply to the caller with `s.Response(payload)`, push server-in
 
 ## Installation
 
+Install the Go library:
+
 ```bash
 go get github.com/nano-ecosystem/nano
 ```
+
+Optionally install the official zero-dependency `nano` CLI to scaffold projects, orchestrate local multi-node clusters (`nano dev`), and inspect live `/stats` (`nano stats`):
+
+```bash
+go install github.com/nano-ecosystem/nano/cmd/nano@latest
+nano init --template cluster --module github.com/acme/mygame mygame
+cd mygame && go mod tidy && nano dev
+```
+
+See the [Nano CLI guide](./docs/cli.md) for all commands (`init`, `add`, `dev`, `stats`, `proto`, `template`, `doctor`).
 
 ## Quick Start
 
@@ -123,7 +136,7 @@ func main() {
 	)
 
 	nano.Listen(":3250",
-		nano.WithIsWebsocket(true),
+		nano.WithWebSocket(true),
 		nano.WithWSPath("/nano"),
 		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
 		nano.WithSerializer(json.NewSerializer()),
@@ -172,6 +185,7 @@ See the [distributed chat cluster example](./examples/cluster) and the [custom r
 | `serialize` | Pluggable `Serializer` interface with `protobuf` and `json` implementations |
 | `service` | Connection counting and distributed Snowflake session ID generation |
 | `mock` | In-memory `NetworkEntity` test double for unit-testing handlers |
+| `cmd/nano` | Official zero-dependency `nano` CLI (`init`, `add`, `dev`, `stats`, `proto`, `template`, `doctor`) |
 
 ## Documentation
 
@@ -180,10 +194,11 @@ Browse the interactive documentation site at **[nanogg.dev](https://nanogg.dev)*
 | Guide | Topic |
 | --- | --- |
 | [Getting Started](./docs/get_started.md) | Core concepts, components, handlers, sessions, groups & chat server walkthrough |
+| [Nano CLI](./docs/cli.md) | Project scaffolding (`init`), generators (`add`), local cluster orchestrator (`dev`), `stats` & `doctor` |
 | [Design Patterns](./docs/design_patterns.md) | Single-goroutine scheduling, async I/O, `LocalScheduler`, `KeyedQueue`, middlewares & pipelines |
 | [Communication Protocol](./docs/communication_protocol.md) | Packet framing, handshake negotiation (`user`, `500`/`501`, `dictVersion`), heartbeats & `Kick` |
 | [Route Compression](./docs/route_compression.md) | 2-byte dictionary route codes & SHA-256 `dictVersion` reconnect caching |
-| [Distributed Clustering](./docs/clustering.md) | Master/Gate/Backend topology, `Session.Sync`, `Session.Call`, custom sharding, batch push & `Discovery` |
+| [Distributed Clustering](./docs/clustering.md) | Coordinator/Gate/Backend topology, `Session.Sync`, `Session.Call`, custom sharding, batch push & `Discovery` |
 | [Transports & Security](./docs/transports_and_security.md) | TCP, native TCP TLS 1.2+, WS/WSS, Hybrid TCP+WS, custom `Transport`, governance & `SingleSession` |
 | [Observability & Operations](./docs/observability_and_operations.md) | `MetricsHooks`, `/healthz`/`/readyz`/`/stats`, Kubernetes deployment, graceful shutdown & E2E testing |
 | [Configuration Reference](./docs/configuration_reference.md) | Complete reference for every `nano.Option`, `component.Option`, `session`, and `scheduler` API |
@@ -204,7 +219,7 @@ Official third-party plugins, integrations (`cluster.Discovery` backends for etc
 
 - [WebSocket Chat Room](./examples/demo/chat) — a complete chat server in ~100 lines of Go
 - [Tadpole Demo](./examples/demo/tadpole) — real-time multiplayer browser demo
-- [Distributed Cluster Chat](./examples/cluster) — multi-node Master, Gate, and Chat services
+- [Distributed Cluster Chat](./examples/cluster) — multi-node Coordinator, Gate, and Chat services
 - [Custom Remote Service Routing](./examples/customerroute) — custom backend shard selection
 - [Nano Mahjong Server](https://github.com/nano-ecosystem/nanoserver) — full real-world multiplayer game server
 

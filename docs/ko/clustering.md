@@ -1,6 +1,6 @@
 ---
 title: "분산 클러스터링"
-description: "gRPC 라우팅, Session.Call, Session.Sync, 사용자 정의 샤딩 및 확장 가능한 서비스 디스커버리를 통해 Master, Gate, Backend 노드로 Nano를 수평 확장합니다."
+description: "gRPC 라우팅, Session.Call, Session.Sync, 사용자 정의 샤딩 및 확장 가능한 서비스 디스커버리를 통해 Coordinator, Gate, Backend 노드로 Nano를 수평 확장합니다."
 group: production
 order: 10
 ---
@@ -15,26 +15,29 @@ Nano는 컴포넌트 핸들러를 다시 작성하지 않고도 단일 단독 �
 
 | 역할 | 설정 | 책임 |
 | --- | --- | --- |
-| **Master** | `nano.WithMaster()` | 클러스터 멤버십을 유지하고 `NewMember` / `DelMember` 업데이트를 브로드캐스트하며, 피어 하트비트를 모니터링(`4 * Heartbeat` 초과 시 제거)하고 Master 재시작 후 피어를 자동으로 재등록합니다. |
-| **Gate** | `nano.WithAdvertiseAddr(master)` + `nano.WithClientAddr(addr)` | TCP, TLS, WebSocket 또는 하이브리드 클라이언트 연결을 종단하고, 핸드셰이크/하트비트를 처리하며, Snowflake 세션 ID를 할당하고 원격 라우트를 gRPC로 백엔드 노드에 포워딩합니다. |
-| **Backend** | `nano.WithAdvertiseAddr(master)` (`ClientAddr` 미설정) | 상태 저장 또는 무상태 도메인 컴포넌트(`Room`, `Match`, `Inventory`, `Chat`)를 호스팅하고, 원본 Gate 노드를 통해 클라이언트에게 투명하게 응답 및 푸시를 전송합니다. |
+| **Coordinator** | `nano.WithCoordinator()` | 클러스터 멤버십을 유지하고 `NewMember` / `DelMember` 업데이트를 브로드캐스트하며, 피어 하트비트를 모니터링(`4 * Heartbeat` 초과 시 제거)하고 Coordinator 재시작 후 피어를 자동으로 재등록합니다. |
+| **Gate** | `nano.WithAdvertiseAddr(coordinator)` + `nano.WithClientAddr(addr)` | TCP, TLS, WebSocket 또는 하이브리드 클라이언트 연결을 종단하고, 핸드셰이크/하트비트를 처리하며, Snowflake 세션 ID를 할당하고 원격 라우트를 gRPC로 백엔드 노드에 포워딩합니다. |
+| **Backend** | `nano.WithAdvertiseAddr(coordinator)` (`ClientAddr` 미설정) | 상태 저장 또는 무상태 도메인 컴포넌트(`Room`, `Match`, `Inventory`, `Chat`)를 호스팅하고, 원본 Gate 노드를 통해 클라이언트에게 투명하게 응답 및 푸시를 전송합니다. |
 
 > [!IMPORTANT]
-> 여러 Gate 노드를 운영하는 경우 클러스터 전역에서 고유한 세션 ID를 보장하기 위해 각 Gate마다 `nano.WithNodeId(id)`로 고유한 Snowflake 노드 ID를 할당해야 합니다.
+> 여러 Gate 노드를 운영하는 경우 클러스터 전역에서 고유한 세션 ID를 보장하기 위해 각 Gate마다 `nano.WithNodeID(id)`로 고유한 Snowflake 노드 ID를 할당해야 합니다.
 
 ## 최소 클러스터 구성
 
+> [!TIP]
+> [`nano init --template cluster`](./cli.md)를 사용하면 `nano.yaml`과 Docker Compose가 포함된 완전한 Coordinator + Gate + Room 클러스터를 스캐폴딩하고 `nano dev`로 모든 노드를 로컬에서 실행할 수 있습니다.
+
 ```go
-// 1. Master 노드
-nano.Listen("master:34567",
-	nano.WithMaster(),
-	nano.WithLabel("master"),
+// 1. Coordinator 노드
+nano.Listen("coordinator:34567",
+	nano.WithCoordinator(),
+	nano.WithLabel("coordinator"),
 	nano.WithHealthAddr(":18080"),
 )
 
 // 2. Backend 노드 ("room" 컴포넌트 호스팅)
 nano.Listen("room-1:34580",
-	nano.WithAdvertiseAddr("master:34567", 500*time.Millisecond),
+	nano.WithAdvertiseAddr("coordinator:34567", 500*time.Millisecond),
 	nano.WithLabel("room-1"),
 	nano.WithComponents(roomComponents),
 	nano.WithHealthAddr(":18082"),
@@ -42,10 +45,10 @@ nano.Listen("room-1:34580",
 
 // 3. Gate 노드 (:24590에서 클라이언트 연결 종단)
 nano.Listen("gate-1:34570",
-	nano.WithAdvertiseAddr("master:34567", 500*time.Millisecond),
+	nano.WithAdvertiseAddr("coordinator:34567", 500*time.Millisecond),
 	nano.WithClientAddr(":24590"),
 	nano.WithHybridTransport(true),
-	nano.WithNodeId(11),
+	nano.WithNodeID(11),
 	nano.WithLabel("gate-1"),
 	nano.WithComponents(gateComponents),
 	nano.WithHealthAddr(":18081"),
@@ -107,10 +110,10 @@ if err := s.RPC("audit.RecordLogin", &LoginEvent{UID: s.UID()}); err != nil {
 
 세션이 특정 서비스 이름의 백엔드 인스턴스와 한 번 통신하면 Nano는 해당 바인딩을 `s.Router()`에 기록하여 이후 요청도 동일한 상태 저장 인스턴스로 고정(sticky) 라우팅합니다.
 
-결정론적 샤딩(예: `s.UID()` 또는 매치 ID를 해싱하여 여러 `room` 샤드로 분배)을 구현하려면 `nano.WithCustomerRemoteServiceRoute`를 등록하십시오.
+결정론적 샤딩(예: `s.UID()` 또는 매치 ID를 해싱하여 여러 `room` 샤드로 분배)을 구현하려면 `nano.WithRemoteServiceRoute`를 등록하십시오.
 
 ```go
-nano.WithCustomerRemoteServiceRoute(func(
+nano.WithRemoteServiceRoute(func(
 	service string,
 	s *session.Session,
 	members []*clusterpb.MemberInfo,
@@ -142,13 +145,13 @@ nano.WithCustomerRemoteServiceRoute(func(
 
 ## 장애 복구 및 우아한 정리
 
-- **백엔드 장애 조치(Failover)**: 백엔드가 `4 * Heartbeat` 동안 하트비트를 보내지 않으면 Master가 해당 노드를 제거하고 모든 피어에 `DelMember`를 브로드캐스트합니다. 모든 Gate는 `s.Router()`에서 장애 노드를 가리키는 만료된 고정 바인딩을 자동으로 무효화하여 활성 클라이언트 세션이 정상 백엔드로 투명하게 재라우팅되도록 합니다.
-- **Master 재시작 자가 복구**: 기존 Gate 및 Backend 피어들은 주기적 하트비트를 계속 전송하며, Master가 재시작되면 활성 클라이언트 연결을 끊지 않고 자동으로 재등록합니다.
+- **백엔드 장애 조치(Failover)**: 백엔드가 `4 * Heartbeat` 동안 하트비트를 보내지 않으면 Coordinator가 해당 노드를 제거하고 모든 피어에 `DelMember`를 브로드캐스트합니다. 모든 Gate는 `s.Router()`에서 장애 노드를 가리키는 만료된 고정 바인딩을 자동으로 무효화하여 활성 클라이언트 세션이 정상 백엔드로 투명하게 재라우팅되도록 합니다.
+- **Coordinator 재시작 자가 복구**: 기존 Gate 및 Backend 피어들은 주기적 하트비트를 계속 전송하며, Coordinator가 재시작되면 활성 클라이언트 연결을 끊지 않고 자동으로 재등록합니다.
 - **연쇄 `SessionClosed` 전파**: 클라이언트 연결이 끊어지거나 Gate가 `SIGTERM`을 수신해 `Node.Shutdown()`을 실행하면, Nano는 해당 세션이 실제로 방문했던 백엔드 노드에 대해서만 `SessionClosed`를 전달합니다. 백엔드 노드 역시 `s.Router()`에 기록된 하위 피어들로 `SessionClosed`를 연쇄 전파하여 다중 홉 호출 체인 전반에서 세션 누수가 전혀 발생하지 않도록 보장합니다.
 
 ## 확장 가능한 서비스 디스커버리 (`cluster.Discovery`)
 
-Nano의 내장 Master 노드 대신 etcd, Consul, NATS, Kubernetes Endpoints 같은 외부 레지스트리를 사용하려면 `cluster.Discovery`를 구현하고 `nano.WithDiscovery(d)`로 전달하십시오.
+Nano의 내장 Coordinator 노드 대신 etcd, Consul, NATS, Kubernetes Endpoints 같은 외부 레지스트리를 사용하려면 `cluster.Discovery`를 구현하고 `nano.WithDiscovery(d)`로 전달하십시오.
 
 ```go
 type Discovery interface {

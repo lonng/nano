@@ -13,9 +13,9 @@ Nano はクライアント向けトランスポートリスナーをバイナリ
 
 | モード | 設定 | ユースケース |
 | --- | --- | --- |
-| **生 TCP**（デフォルト） | `nano.WithIsWebsocket(false)` | ネイティブモバイル、デスクトップ、Unity/Unreal ゲームクライアント。 |
+| **生 TCP**（デフォルト） | `nano.WithWebSocket(false)` | ネイティブモバイル、デスクトップ、Unity/Unreal ゲームクライアント。 |
 | **ネイティブ TCP + TLS 1.2+** | `nano.WithTLSConfig(cert, key)` | サイドカープロキシなしで最小 TLS 1.2 を強制する暗号化 TCP 接続。 |
-| **WebSocket（WS / WSS）** | `nano.WithIsWebsocket(true)` + `nano.WithWSPath("/nano")`（WSS は `WithTLSConfig` を併用） | ブラウザ、HTML5、Cocos Creator、ミニプログラムクライアント。 |
+| **WebSocket（WS / WSS）** | `nano.WithWebSocket(true)` + `nano.WithWSPath("/nano")`（WSS は `WithTLSConfig` を併用） | ブラウザ、HTML5、Cocos Creator、ミニプログラムクライアント。 |
 | **Hybrid 単一ポート TCP + WS** | `nano.WithHybridTransport(true)` + `nano.WithWSPath("/nano")` | 単一のリッスンポートで生 TCP と WebSocket の両クライアントを同時収容。 |
 | **プラガブル `cluster.Transport`** | `nano.WithTransport(t)` | KCP、QUIC、Unix ドメインソケットなどのカスタムストリームトランスポート。 |
 
@@ -119,4 +119,4 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 
 - **重複ログインの自動追い出し**: `nano.WithSingleSession("duplicate login")` を有効にすると、そのノード上で既にオンラインの UID が新たにバインドされた際、古いセッションに対してプロトコルレベルの `packet.Kick` フレーム（`{"reason":"duplicate login"}`）を送信して自動的に切断します。
 - **手動での追い出し**: 特定のセッションに対して `s.Kick("maintenance")` を呼び出すか、Gate／スタンドアロンノード上で `node.SessionsByUID(uid)` や `node.KickByUID(uid, "account suspended")` を使用します。
-- **ノード間 gRPC の TLS**: デフォルトでは、信頼されたプライベート VPC や Docker ネットワークを想定してノード間 gRPC は平文クレデンシャルを使用します。ゼロトラスト環境では、`nano.WithGrpcOptions(grpc.WithTransportCredentials(creds))` で mTLS クレデンシャルを渡してください。
+- **ノード間 gRPC の TLS**: デフォルトでは、信頼されたプライベート VPC や Docker ネットワークを想定してノード間 gRPC は平文クレデンシャルを使用します。ゼロトラスト環境では、`nano.WithGRPCOptions(grpc.WithTransportCredentials(creds))` で mTLS クレデンシャルを渡してください。

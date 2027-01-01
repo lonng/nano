@@ -35,6 +35,8 @@ Nano 提供零外部相依的遙測掛鉤、相容 Kubernetes 的健康檢查端
 }
 ```
 
+使用 [`nano stats`](./cli.md)（`nano stats --watch 2s` 或 `nano stats --json`）即可一次同時輪詢 `nano.yaml` 拓撲中所有節點的 `/healthz`、`/readyz` 與 `/stats`。
+
 ## 計量指標整合（`WithMetrics`）
 
 透過 `nano.WithMetrics(&cluster.MetricsHooks{...})` 可將計數器與延遲直方圖匯出至 Prometheus、OpenTelemetry 或 StatsD，且無須為 Nano 引入任何第三方相依套件：
@@ -66,7 +68,7 @@ nano.WithMetrics(&cluster.MetricsHooks{
 2. 依註冊的相反順序執行元件的 `BeforeShutdown()` 與 `Shutdown()` 掛鉤。
 3. 停止叢集心跳 goroutine。
 4. 在 Gate／單機節點上排空所有作用中的用戶端 Session、向所有曾存取的後端節點投遞 `SessionClosed`，並關閉用戶端連線。
-5. 向 Master（或外部 `cluster.Discovery`）註銷目前節點。
+5. 向 Coordinator（或外部 `cluster.Discovery`）註銷目前節點。
 6. 關閉對外 gRPC 連線池、用戶端監聽器、HTTP 健康診斷伺服器，並呼叫 `grpc.Server.GracefulStop()`。
 
 ## Kubernetes 部署範例
@@ -92,7 +94,7 @@ spec:
           image: ghcr.io/your-org/nano-game:latest
           args:
             - --role=gate
-            - --master=nano-master:34567
+            - --coordinator=nano-coordinator:34567
             - --client-addr=:24590
             - --health-addr=:18081
           ports:
@@ -128,7 +130,7 @@ make e2e-cluster-minimal
 make e2e-cluster-sharded
 make e2e-examples-cluster
 
-# 真實容器故障注入（docker kill、Master 重啟、Gate SIGTERM）與 48 用戶端壓力／洩漏檢查
+# 真實容器故障注入（docker kill、Coordinator 重啟、Gate SIGTERM）與 48 用戶端壓力／洩漏檢查
 make e2e-chaos
 make e2e-stress
 ```

@@ -22,6 +22,13 @@ order: 10
 go get github.com/nano-ecosystem/nano
 ```
 
+如需在数秒内生成包含 `nano.yaml`、中间件、健康探针与单元测试的项目骨架，也可以安装官方 [`nano` CLI](./cli.md)：
+
+```bash
+go install github.com/nano-ecosystem/nano/cmd/nano@latest
+nano init --template standalone mygame
+```
+
 ## 核心概念
 
 ### 组件
@@ -235,6 +242,7 @@ curl http://127.0.0.1:18080/stats
 
 ## 下一步
 
+- 阅读[Nano CLI](./cli.md)，了解如何快速初始化单机或多节点集群并通过 `nano dev`、`nano stats` 在本地运行调试。
 - 阅读[设计模式](./design_patterns.md)，深入理解单协程调度、异步 I/O、`LocalScheduler` 与 `KeyedQueue`。
 - 阅读[通信协议](./communication_protocol.md)与[路由压缩](./route_compression.md)，掌握底层二进制报文结构。
-- 阅读[分布式集群](./clustering.md)，了解如何水平扩展至 Master、Gate 与 Backend 多节点架构。
+- 阅读[分布式集群](./clustering.md)，了解如何水平扩展至 Coordinator、Gate 与 Backend 多节点架构。

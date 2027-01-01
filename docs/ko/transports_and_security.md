@@ -13,9 +13,9 @@ Nano는 클라이언트 전송 계층 리스너를 바이너리 패킷 코덱 �
 
 | 모드 | 설정 | 사용 사례 |
 | --- | --- | --- |
-| **순수 TCP** (기본값) | `nano.WithIsWebsocket(false)` | 네이티브 모바일, 데스크톱, Unity/Unreal 게임 클라이언트 |
+| **순수 TCP** (기본값) | `nano.WithWebSocket(false)` | 네이티브 모바일, 데스크톱, Unity/Unreal 게임 클라이언트 |
 | **네이티브 TCP + TLS 1.2+** | `nano.WithTLSConfig(cert, key)` | 사이드카 프록시 없이 TLS 1.2 이상을 강제하는 암호화된 TCP 연결 |
-| **WebSocket (WS / WSS)** | `nano.WithIsWebsocket(true)` + `nano.WithWSPath("/nano")` (WSS의 경우 `+ WithTLSConfig`) | 브라우저, HTML5, Cocos Creator 및 미니프로그램 클라이언트 |
+| **WebSocket (WS / WSS)** | `nano.WithWebSocket(true)` + `nano.WithWSPath("/nano")` (WSS의 경우 `+ WithTLSConfig`) | 브라우저, HTML5, Cocos Creator 및 미니프로그램 클라이언트 |
 | **단일 포트 하이브리드 TCP + WS** | `nano.WithHybridTransport(true)` + `nano.WithWSPath("/nano")` | 단일 리슨 포트에서 순수 TCP와 WebSocket 클라이언트를 동시에 서비스 |
 | **확장 가능한 `cluster.Transport`** | `nano.WithTransport(t)` | KCP, QUIC, Unix 도메인 소켓 등의 사용자 정의 스트림 전송 계층 |
 
@@ -119,4 +119,4 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 
 - **자동 중복 로그인 차단**: `nano.WithSingleSession("duplicate login")`을 활성화하면 해당 노드에 이미 접속 중인 UID가 새로 바인딩될 때 기존 세션에 프로토콜 수준의 `packet.Kick` 프레임(`{"reason":"duplicate login"}`)을 전송하고 자동으로 연결을 종료합니다.
 - **수동 강제 종료**: 특정 세션에서 `s.Kick("maintenance")`를 호출하거나, Gate/단독 노드에서 `node.SessionsByUID(uid)` 및 `node.KickByUID(uid, "account suspended")`를 사용할 수 있습니다.
-- **노드 간 gRPC TLS**: 기본적으로 노드 간 gRPC는 신뢰할 수 있는 프라이빗 VPC나 Docker 네트워크를 가정하여 비암호화 자격 증명을 사용합니다. 제로 트러스트 환경에서는 `nano.WithGrpcOptions(grpc.WithTransportCredentials(creds))`를 통해 mTLS 자격 증명을 전달하십시오.
+- **노드 간 gRPC TLS**: 기본적으로 노드 간 gRPC는 신뢰할 수 있는 프라이빗 VPC나 Docker 네트워크를 가정하여 비암호화 자격 증명을 사용합니다. 제로 트러스트 환경에서는 `nano.WithGRPCOptions(grpc.WithTransportCredentials(creds))`를 통해 mTLS 자격 증명을 전달하십시오.

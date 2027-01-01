@@ -35,6 +35,8 @@ Sample `/stats` payload:
 }
 ```
 
+Use [`nano stats`](./cli.md#live-topology-diagnostics-nano-stats) (`nano stats --watch 2s` or `nano stats --json`) to poll `/healthz`, `/readyz`, and `/stats` across every node in your `nano.yaml` topology at once.
+
 ## Metrics Integration (`WithMetrics`)
 
 Attach `nano.WithMetrics(&cluster.MetricsHooks{...})` to export counters and latency histograms to Prometheus, OpenTelemetry, or StatsD without adding third-party dependencies to Nano:
@@ -66,7 +68,7 @@ When a Nano process receives `SIGINT`, `SIGQUIT`, or `SIGTERM` (or when `nano.Sh
 2. Runs component `BeforeShutdown()` and `Shutdown()` hooks in reverse registration order.
 3. Stops cluster heartbeat goroutines.
 4. On Gate/Standalone nodes, drains active client sessions, delivers `SessionClosed` to all visited backend nodes, and closes client connections.
-5. Unregisters the node from the Master (or external `cluster.Discovery`).
+5. Unregisters the node from the Coordinator (or external `cluster.Discovery`).
 6. Closes outbound gRPC connection pools, client listeners, HTTP health server, and calls `grpc.Server.GracefulStop()`.
 
 ## Kubernetes Deployment Example
@@ -92,7 +94,7 @@ spec:
           image: ghcr.io/your-org/nano-game:latest
           args:
             - --role=gate
-            - --master=nano-master:34567
+            - --coordinator=nano-coordinator:34567
             - --client-addr=:24590
             - --health-addr=:18081
           ports:
@@ -128,7 +130,7 @@ make e2e-cluster-minimal
 make e2e-cluster-sharded
 make e2e-examples-cluster
 
-# Live container fault injection (docker kill, master restart, gate SIGTERM) & 48-client stress/leak checks
+# Live container fault injection (docker kill, coordinator restart, gate SIGTERM) & 48-client stress/leak checks
 make e2e-chaos
 make e2e-stress
 ```

@@ -22,6 +22,13 @@ A complete runnable version of this tutorial lives in [`examples/demo/chat`](../
 go get github.com/nano-ecosystem/nano
 ```
 
+To scaffold a project with `nano.yaml`, middleware, health probes, and unit tests in seconds, you can also install the official [`nano` CLI](./cli.md):
+
+```bash
+go install github.com/nano-ecosystem/nano/cmd/nano@latest
+nano init --template standalone mygame
+```
+
 ## Core Concepts
 
 ### Component
@@ -235,6 +242,7 @@ curl http://127.0.0.1:18080/stats
 
 ## Next Steps
 
+- Read [Nano CLI](./cli.md) to scaffold standalone or multi-node clusters and run them locally with `nano dev` and `nano stats`.
 - Read [Design Patterns](./design_patterns.md) to learn single-goroutine scheduling, async I/O, `LocalScheduler`, and `KeyedQueue`.
 - Read [Communication Protocol](./communication_protocol.md) and [Route Compression](./route_compression.md) to understand wire framing.
-- Read [Distributed Clustering](./clustering.md) to scale across Master, Gate, and Backend nodes.
+- Read [Distributed Clustering](./clustering.md) to scale across Coordinator, Gate, and Backend nodes.

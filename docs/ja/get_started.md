@@ -22,6 +22,13 @@ order: 10
 go get github.com/nano-ecosystem/nano
 ```
 
+`nano.yaml`、ミドルウェア、ヘルスプローブ、ユニットテストを備えたプロジェクトを数秒でスキャフォールドするには、公式の [`nano` CLI](./cli.md) もインストールできます：
+
+```bash
+go install github.com/nano-ecosystem/nano/cmd/nano@latest
+nano init --template standalone mygame
+```
+
 ## コア概念
 
 ### コンポーネント
@@ -235,6 +242,7 @@ curl http://127.0.0.1:18080/stats
 
 ## 次のステップ
 
+- [Nano CLI](./cli.md) で、スタンドアロンやマルチノードクラスターをスキャフォールドし、`nano dev` と `nano stats` でローカル実行する方法を学びましょう。
 - [設計パターン](./design_patterns.md) で、単一 goroutine スケジューリング、非同期 I/O、`LocalScheduler`、`KeyedQueue` を学びましょう。
 - [通信プロトコル](./communication_protocol.md) と [ルート圧縮](./route_compression.md) で、ワイヤフレーミングの仕組みを確認しましょう。
-- [分散クラスタリング](./clustering.md) で、Master・Gate・Backend ノードによる水平スケール手法を確認しましょう。
+- [分散クラスタリング](./clustering.md) で、Coordinator・Gate・Backend ノードによる水平スケール手法を確認しましょう。

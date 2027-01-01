@@ -35,6 +35,8 @@ Nano는 외부 의존성이 없는 텔레메트리 훅, Kubernetes에 즉시 투
 }
 ```
 
+[`nano stats`](./cli.md#실시간-토폴로지-진단-nano-stats)(`nano stats --watch 2s` 또는 `nano stats --json`)를 사용하면 `nano.yaml` 토폴로지의 모든 노드에서 `/healthz`, `/readyz`, `/stats`를 한 번에 폴링할 수 있습니다.
+
 ## 메트릭 연동 (`WithMetrics`)
 
 Nano에 서드파티 의존성을 추가하지 않고도 `nano.WithMetrics(&cluster.MetricsHooks{...})`를 연결하여 Prometheus, OpenTelemetry, StatsD 등으로 카운터와 지연 시간 히스토그램을 내보낼 수 있습니다.
@@ -66,7 +68,7 @@ Nano 프로세스가 `SIGINT`, `SIGQUIT`, `SIGTERM` 시그널을 수신하거나
 2. 컴포넌트의 `BeforeShutdown()` 및 `Shutdown()` 훅을 등록된 역순으로 실행합니다.
 3. 클러스터 하트비트 고루틴을 중지합니다.
 4. Gate/단독 노드에서 활성 클라이언트 세션을 정리하고, 세션이 방문한 모든 백엔드 노드에 `SessionClosed`를 전달한 뒤 클라이언트 연결을 닫습니다.
-5. Master(또는 외부 `cluster.Discovery`)에서 노드 등록을 해제합니다.
+5. Coordinator(또는 외부 `cluster.Discovery`)에서 노드 등록을 해제합니다.
 6. 아웃바운드 gRPC 연결 풀, 클라이언트 리스너, HTTP 상태 점검 서버를 닫고 `grpc.Server.GracefulStop()`을 호출합니다.
 
 ## Kubernetes 배포 예시
@@ -92,7 +94,7 @@ spec:
           image: ghcr.io/your-org/nano-game:latest
           args:
             - --role=gate
-            - --master=nano-master:34567
+            - --coordinator=nano-coordinator:34567
             - --client-addr=:24590
             - --health-addr=:18081
           ports:
@@ -128,7 +130,7 @@ make e2e-cluster-minimal
 make e2e-cluster-sharded
 make e2e-examples-cluster
 
-# 실시간 컨테이너 장애 주입(docker kill, master 재시작, gate SIGTERM) 및 48-클라이언트 스트레스/누수 검증
+# 실시간 컨테이너 장애 주입(docker kill, coordinator 재시작, gate SIGTERM) 및 48-클라이언트 스트레스/누수 검증
 make e2e-chaos
 make e2e-stress
 ```

@@ -35,6 +35,8 @@ Nano は、外部依存ゼロのテレメトリフック、Kubernetes 対応の�
 }
 ```
 
+[`nano stats`](./cli.md)（`nano stats --watch 2s` または `nano stats --json`）を使うと、`nano.yaml` トポロジー内のすべてのノードの `/healthz`・`/readyz`・`/stats` をまとめてポーリングできます。
+
 ## メトリクス連携（`WithMetrics`）
 
 `nano.WithMetrics(&cluster.MetricsHooks{...})` を設定すると、Nano 本体にサードパーティ依存を追加することなく、Prometheus、OpenTelemetry、StatsD などへカウンターやレイテンシヒストグラムをエクスポートできます。
@@ -66,7 +68,7 @@ Nano プロセスが `SIGINT`、`SIGQUIT`、`SIGTERM` を受信したとき（�
 2. 各コンポーネントの `BeforeShutdown()` および `Shutdown()` フックを登録の逆順で実行します。
 3. クラスターのハートビート goroutine を停止します。
 4. Gate／スタンドアロンノードでは、アクティブなクライアントセッションをドレインし、経由済みのすべての Backend ノードへ `SessionClosed` を配信したうえでクライアント接続を閉じます。
-5. Master（または外部の `cluster.Discovery`）から自ノードの登録を解除します。
+5. Coordinator（または外部の `cluster.Discovery`）から自ノードの登録を解除します。
 6. アウトバウンド gRPC 接続プール、クライアントリスナー、HTTP ヘルスサーバーをクローズし、`grpc.Server.GracefulStop()` を呼び出します。
 
 ## Kubernetes デプロイメント例
@@ -92,7 +94,7 @@ spec:
           image: ghcr.io/your-org/nano-game:latest
           args:
             - --role=gate
-            - --master=nano-master:34567
+            - --coordinator=nano-coordinator:34567
             - --client-addr=:24590
             - --health-addr=:18081
           ports:
@@ -128,7 +130,7 @@ make e2e-cluster-minimal
 make e2e-cluster-sharded
 make e2e-examples-cluster
 
-# 実コンテナ障害注入（docker kill、Master 再起動、Gate SIGTERM）および 48 クライアント負荷・リーク検証
+# 実コンテナ障害注入（docker kill、Coordinator 再起動、Gate SIGTERM）および 48 クライアント負荷・リーク検証
 make e2e-chaos
 make e2e-stress
 ```

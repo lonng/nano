@@ -32,7 +32,8 @@ Nano es ideal para videojuegos multijugador en tiempo real, juegos sociales, bac
 - **Arquitectura basada en componentes**: Agrupa manejadores en componentes reutilizables con hooks de ciclo de vida (`Init`, `AfterInit`, `BeforeShutdown`, `Shutdown`), middlewares envolventes (`WithMiddleware`), gestión unificada de errores (`WithErrorHandler`) y descubrimiento automático de rutas por reflexión.
 - **Planificación lógica secuencial**: De forma predeterminada, todos los manejadores y temporizadores se ejecutan secuencialmente en una única goroutine principal de lógica —eliminando la contención de bloqueos en la lógica del juego—, con enrutamiento opcional por componente mediante `scheduler.LocalScheduler` y `scheduler.KeyedQueue` para cargas concurrentes.
 - **Transportes flexibles y gobernanza**: Soporte nativo para TCP puro (sin cifrar y con TLS), WebSocket (WS/WSS), multiplexación TCP+WebSocket en un solo puerto (`WithHybridTransport`), transporte `cluster.Transport` intercambiable (para KCP/QUIC), límites de conexiones (`WithMaxConnections`), tiempos de espera de handshake y filtrado de IP.
-- **Clúster distribuido integrado**: Escala sin fricción desde un servidor independiente hasta un clúster distribuido (con nodo Master integrado o `cluster.Discovery` intercambiable, nodos Gate y nodos Backend), incluyendo enrutamiento persistente de sesiones, sincronización de sesión (`s.Sync`), RPC solicitud-respuesta en el ámbito de la sesión (`s.Call`), envíos masivos por lotes entre nodos Gate y expulsión iniciada por el servidor con `s.Kick`.
+- **Clúster distribuido integrado**: Escala sin fricción desde un servidor independiente hasta un clúster distribuido (con nodo Coordinator integrado o `cluster.Discovery` intercambiable, nodos Gate y nodos Backend), incluyendo enrutamiento persistente de sesiones, sincronización de sesión (`s.Sync`), RPC solicitud-respuesta en el ámbito de la sesión (`s.Call`), envíos masivos por lotes entre nodos Gate y expulsión iniciada por el servidor con `s.Kick`.
+- **CLI oficial sin dependencias externas (`nano`)**: Crea proyectos independientes o en clúster (`nano init`), genera componentes y nodos (`nano add`), ejecuta topologías locales multinodo con control de disponibilidad `/readyz` y recarga en caliente (`nano dev`), e inspecciona `/stats` en vivo (`nano stats`).
 - **Serialización, pipelines y observabilidad intercambiables**: Incluye serializadores para Protocol Buffers (predeterminado) y JSON, compresión de diccionario de rutas con control de versiones, grupos de sesiones para difusión multicast/broadcast agrupada, pipelines de entrada y salida, hooks de métricas (`WithMetrics`) y sondas `/healthz` / `/readyz` / `/stats` (`WithHealthAddr`).
 
 ## Visión general de la arquitectura
@@ -54,9 +55,21 @@ Dentro de un manejador, puedes responder al cliente con `s.Response(payload)`, e
 
 ## Instalación
 
+Instala la biblioteca de Go:
+
 ```bash
 go get github.com/nano-ecosystem/nano
 ```
+
+De forma opcional, instala la CLI oficial `nano` sin dependencias externas para inicializar proyectos, orquestar clústeres locales multinodo (`nano dev`) e inspeccionar `/stats` en vivo (`nano stats`):
+
+```bash
+go install github.com/nano-ecosystem/nano/cmd/nano@latest
+nano init --template cluster --module github.com/acme/mygame mygame
+cd mygame && go mod tidy && nano dev
+```
+
+Consulta la [guía de Nano CLI](./cli.md) para ver todos los comandos (`init`, `add`, `dev`, `stats`, `proto`, `template`, `doctor`).
 
 ## Inicio rápido
 
@@ -123,7 +136,7 @@ func main() {
 	)
 
 	nano.Listen(":3250",
-		nano.WithIsWebsocket(true),
+		nano.WithWebSocket(true),
 		nano.WithWSPath("/nano"),
 		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
 		nano.WithSerializer(json.NewSerializer()),
@@ -172,6 +185,7 @@ Consulta el [ejemplo de chat en clúster distribuido](../../examples/cluster) y 
 | `serialize` | Interfaz intercambiable `Serializer` con implementaciones `protobuf` y `json` |
 | `service` | Conteo de conexiones y generación distribuida de ID de sesión Snowflake |
 | `mock` | Doble de pruebas `NetworkEntity` en memoria para pruebas unitarias de manejadores |
+| `cmd/nano` | CLI oficial `nano` sin dependencias externas (`init`, `add`, `dev`, `stats`, `proto`, `template`, `doctor`) |
 
 ## Documentación
 
@@ -180,10 +194,11 @@ Explora el sitio de documentación interactiva en **[nanogg.dev](https://nanogg.
 | Guía | Tema |
 | --- | --- |
 | [Primeros pasos](./get_started.md) | Conceptos básicos, componentes, manejadores, sesiones, grupos y servidor de chat paso a paso |
+| [Nano CLI](./cli.md) | Generación de proyectos (`init`), generadores (`add`), orquestador local de clústeres (`dev`), `stats` y `doctor` |
 | [Patrones de diseño](./design_patterns.md) | Planificación en una sola goroutine, E/S asíncrona, `LocalScheduler`, `KeyedQueue`, middlewares y pipelines |
 | [Protocolo de comunicación](./communication_protocol.md) | Entramado de paquetes, negociación de handshake (`user`, `500`/`501`, `dictVersion`), heartbeats y `Kick` |
 | [Compresión de rutas](./route_compression.md) | Códigos de ruta de diccionario de 2 bytes y caché de reconexión `dictVersion` con SHA-256 |
-| [Clúster distribuido](./clustering.md) | Topología Master/Gate/Backend, `Session.Sync`, `Session.Call`, particionamiento personalizado, envío por lotes y `Discovery` |
+| [Clúster distribuido](./clustering.md) | Topología Coordinator/Gate/Backend, `Session.Sync`, `Session.Call`, particionamiento personalizado, envío por lotes y `Discovery` |
 | [Transportes y seguridad](./transports_and_security.md) | TCP, TCP TLS 1.2+ nativo, WS/WSS, híbrido TCP+WS, `Transport` personalizado, gobernanza y `SingleSession` |
 | [Observabilidad y operaciones](./observability_and_operations.md) | `MetricsHooks`, `/healthz`/`/readyz`/`/stats`, despliegue en Kubernetes, cierre ordenado y pruebas E2E |
 | [Referencia de configuración](./configuration_reference.md) | Referencia completa de cada `nano.Option`, `component.Option` y las APIs de `session` y `scheduler` |
@@ -204,7 +219,7 @@ Los plugins oficiales de terceros, integraciones externas (backends de `cluster.
 
 - [Sala de chat WebSocket](../../examples/demo/chat) — un servidor de chat completo en ~100 líneas de Go
 - [Demo Tadpole](../../examples/demo/tadpole) — demo multijugador en tiempo real para navegador
-- [Chat en clúster distribuido](../../examples/cluster) — servicios Master, Gate y Chat multinodo
+- [Chat en clúster distribuido](../../examples/cluster) — servicios Coordinator, Gate y Chat multinodo
 - [Enrutamiento remoto personalizado](../../examples/customerroute) — selección personalizada de fragmentos (shards) de backend
 - [Nano Mahjong Server](https://github.com/nano-ecosystem/nanoserver) — servidor completo de juego multijugador en producción
 

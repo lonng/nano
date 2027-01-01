@@ -22,6 +22,13 @@ Puedes encontrar una versión completa y ejecutable de este tutorial en [`exampl
 go get github.com/nano-ecosystem/nano
 ```
 
+Para crear en segundos la estructura inicial de un proyecto con `nano.yaml`, middleware, sondas de salud y pruebas unitarias, también puedes instalar la [CLI oficial `nano`](./cli.md):
+
+```bash
+go install github.com/nano-ecosystem/nano/cmd/nano@latest
+nano init --template standalone mygame
+```
+
 ## Conceptos básicos
 
 ### Componente
@@ -235,6 +242,7 @@ curl http://127.0.0.1:18080/stats
 
 ## Próximos pasos
 
+- Lee [Nano CLI](./cli.md) para crear proyectos independientes o clústeres multinodo y ejecutarlos localmente con `nano dev` y `nano stats`.
 - Lee [Patrones de diseño](./design_patterns.md) para dominar la planificación en una sola goroutine, la E/S asíncrona, `LocalScheduler` y `KeyedQueue`.
 - Lee [Protocolo de comunicación](./communication_protocol.md) y [Compresión de rutas](./route_compression.md) para comprender el formato binario de paquetes.
-- Lee [Clúster distribuido](./clustering.md) para escalar mediante nodos Master, Gate y Backend.
+- Lee [Clúster distribuido](./clustering.md) para escalar mediante nodos Coordinator, Gate y Backend.

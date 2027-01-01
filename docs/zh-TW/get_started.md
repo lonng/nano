@@ -22,6 +22,13 @@ order: 10
 go get github.com/nano-ecosystem/nano
 ```
 
+若想在數秒內建立包含 `nano.yaml`、中介軟體、健康探針與單元測試的專案骨架，也可以安裝官方的 [`nano` CLI](./cli.md)：
+
+```bash
+go install github.com/nano-ecosystem/nano/cmd/nano@latest
+nano init --template standalone mygame
+```
+
 ## 核心概念
 
 ### 元件
@@ -235,6 +242,7 @@ curl http://127.0.0.1:18080/stats
 
 ## 下一步
 
+- 閱讀 [Nano CLI](./cli.md)，學習快速建立單機或多節點叢集骨架，並以 `nano dev` 與 `nano stats` 在本機執行與診斷。
 - 閱讀[設計模式](./design_patterns.md)，深入了解單一 goroutine 排程、非同步 I/O、`LocalScheduler` 與 `KeyedQueue`。
 - 閱讀[通訊協定](./communication_protocol.md)與[路由壓縮](./route_compression.md)，掌握二進位網路封包格式。
-- 閱讀[分散式叢集](./clustering.md)，學習如何水平擴展至 Master、Gate 與 Backend 節點。
+- 閱讀[分散式叢集](./clustering.md)，學習如何水平擴展至 Coordinator、Gate 與 Backend 節點。

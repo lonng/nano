@@ -29,11 +29,11 @@ Pass these functional options to `nano.Listen(addr, opts...)`.
 | Option | Default | Description |
 | --- | --- | --- |
 | `WithClientAddr(addr string)` | `addr` in standalone mode | Client-facing TCP/WebSocket listen address on Gate or Standalone nodes. |
-| `WithIsWebsocket(enable bool)` | `false` | Enables WebSocket transport (`ws://` or `wss://`) instead of raw TCP. |
+| `WithWebSocket(enable bool)` | `false` | Enables WebSocket transport (`ws://` or `wss://`) instead of raw TCP. |
 | `WithHybridTransport(enable bool)` | `false` | Enables single-port raw TCP + WebSocket multiplexing. |
 | `WithWSPath(path string)` | `""` (`"/"`) | HTTP path registered for WebSocket upgrades (for example, `"/nano"`). |
 | `WithCheckOriginFunc(fn func(*http.Request) bool)` | Allow all | Origin validator for incoming WebSocket upgrade requests. |
-| `WithTLSConfig(cert, key string)` | Plaintext | Enables TLS 1.2+ for both native TCP TLS and WSS listeners. (`WithTSLConfig` is kept as a backward-compatible alias.) |
+| `WithTLSConfig(cert, key string)` | Plaintext | Enables TLS 1.2+ for both native TCP TLS and WSS listeners. |
 | `WithTransport(t cluster.Transport)` | `cluster.TCPTransport` | Plugs in a custom `net.Listener` transport (KCP, QUIC, Unix sockets). |
 
 ### Handshake, Governance & Performance
@@ -64,15 +64,15 @@ Pass these functional options to `nano.Listen(addr, opts...)`.
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `WithMaster()` | `false` | Configures the node as the built-in cluster Master. |
-| `WithAdvertiseAddr(addr string, retry ...time.Duration)` | `""` (retry `3s`) | Master service address that Gate and Backend nodes register with. |
+| `WithCoordinator()` | `false` | Configures the node as the built-in cluster Coordinator. |
+| `WithAdvertiseAddr(addr string, retry ...time.Duration)` | `""` (retry `3s`) | Coordinator service address that Gate and Backend nodes register with. |
 | `WithLabel(label string)` | `""` | Human-readable node label exposed in cluster metadata and `/stats`. |
-| `WithNodeId(id uint64)` | OS PID | Unique Snowflake node ID for multi-gate session ID generation. |
-| `WithCustomerRemoteServiceRoute(fn)` | Random selection | Deterministic custom backend selector for stateful sharding. |
+| `WithNodeID(id uint64)` | OS PID | Unique Snowflake node ID for multi-gate session ID generation. |
+| `WithRemoteServiceRoute(fn)` | Random selection | Deterministic custom backend selector for stateful sharding. |
 | `WithRPCTimeout(d time.Duration)` | `10s` | Context deadline for inter-node gRPC calls (`<= 0` disables timeout). |
-| `WithGrpcOptions(opts ...grpc.DialOption)` | Insecure credentials | Appends custom gRPC dial options (such as mTLS) for inter-node links. |
-| `WithUnregisterCallback(fn)` | `nil` | Invoked on the Master node when a peer unregisters or times out. |
-| `WithDiscovery(d cluster.Discovery)` | Built-in Master | Plugs in an external discovery backend (etcd, Consul, NATS, Kubernetes). |
+| `WithGRPCOptions(opts ...grpc.DialOption)` | Insecure credentials | Appends custom gRPC dial options (such as mTLS) for inter-node links. |
+| `WithUnregisterCallback(fn)` | `nil` | Invoked on the Coordinator node when a peer unregisters or times out. |
+| `WithDiscovery(d cluster.Discovery)` | Built-in Coordinator | Plugs in an external discovery backend (etcd, Consul, NATS, Kubernetes). |
 
 ## Component Options (`component.Option`)
 

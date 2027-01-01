@@ -1,0 +1,252 @@
+---
+title: Nano CLI
+description: "Inicializa proyectos Nano independientes o multinodo, genera componentes y nodos de clúster, orquesta topologías locales con recarga en caliente e inspecciona /stats en vivo con la CLI nano sin dependencias externas."
+group: start
+order: 15
+---
+
+# Nano CLI (`nano`)
+
+La herramienta oficial de línea de comandos **`nano`** se encuentra dentro de `github.com/nano-ecosystem/nano` (`cmd/nano`) con **cero dependencias externas**. Agiliza la creación inicial de proyectos, la generación de componentes y nodos de clúster, la compilación de archivos `.proto`, la ejecución local de topologías multinodo con recarga en caliente y la inspección en vivo de los endpoints `/healthz`, `/readyz` y `/stats`.
+
+## Instalación
+
+### Mediante `go install` (recomendado)
+
+Requiere Go 1.26 o superior:
+
+```bash
+go install github.com/nano-ecosystem/nano/cmd/nano@latest
+nano version
+```
+
+### Binarios precompilados
+
+Cada versión etiquetada (`v0.11.0` y posteriores) publica archivos precompilados y sumas SHA-256 (`checksums.txt`) para `darwin`, `linux` y `windows` (`amd64` y `arm64`) en [GitHub Releases](https://github.com/nano-ecosystem/nano/releases).
+
+### Desde el código fuente
+
+```bash
+git clone https://github.com/nano-ecosystem/nano.git
+cd nano
+make cli          # compila ./bin/nano
+make cli-install  # instala en $GOBIN / $GOPATH/bin
+```
+
+## Flujo de trabajo rápido
+
+```bash
+# 1. Verifica las herramientas locales de Go, protoc y Docker
+nano doctor
+
+# 2. Crea la estructura de un proyecto en clúster multinodo (Coordinator + Gate + Room)
+nano init --template cluster --module github.com/acme/mygame mygame
+cd mygame
+go mod tidy
+
+# 3. Genera un nuevo componente y añade otro nodo backend o gate
+nano add component inventory
+nano add node --role backend chat
+nano add node --role gate gate-2
+
+# 4. Ejecuta toda la topología local con control de disponibilidad y recarga en caliente
+nano dev
+
+# 5. En otra terminal, inspecciona en vivo el estado de salud, las sesiones y la profundidad de cola
+nano stats --watch 2s
+```
+
+> [!NOTE]
+> `nano` utiliza el analizador estándar `flag` de Go, por lo que debes pasar los flags **antes** de los argumentos posicionales (por ejemplo, `nano init --template cluster mygame` y `nano add node --role gate gate-2`).
+
+## Referencia de comandos
+
+| Comando | Propósito |
+| --- | --- |
+| `nano init [flags] <dir>` | Inicializa un nuevo proyecto Nano a partir de una plantilla integrada o personalizada |
+| `nano template list` / `export` | Lista las plantillas integradas o exporta una para personalizarla localmente |
+| `nano add component [flags] <Name>` | Genera un componente de Nano (`component.Base` + manejador + prueba unitaria) |
+| `nano add node [flags] <name>` | Añade un punto de entrada `coordinator`, `gate` o `backend` y actualiza `nano.yaml` |
+| `nano dev [flags]` | Compila y ejecuta localmente la topología de `nano.yaml` con espera `/readyz` y recarga en caliente |
+| `nano stats [flags] [addr...]` | Consulta `/healthz`, `/readyz` y `/stats` en todos los nodos de `nano.yaml` o en direcciones explícitas |
+| `nano proto [flags]` | Compila definiciones `.proto` mediante `protoc` (`protoc-gen-go` y opcionalmente `protoc-gen-go-grpc`) |
+| `nano doctor [--json]` | Comprueba la versión de Go, los complementos de `protoc`, Docker Compose y la validez de `nano.yaml` |
+| `nano version [--json]` | Muestra la versión de la CLI, el entorno de ejecución de Go, la plataforma, el commit y la fecha de compilación |
+
+---
+
+## Creación inicial de proyectos (`nano init` y `nano template`)
+
+Nano incluye tres plantillas integradas y verificadas en CI:
+
+| Plantilla | Modo | Qué incluye |
+| --- | --- | --- |
+| `standalone` (predeterminada) | `standalone` | Servidor híbrido TCP + WebSocket, middleware de registro, manejador unificado de errores, `/healthz`/`/readyz`/`/stats`, `nano.yaml`, `AGENTS.md` y pruebas unitarias basadas en `mock` |
+| `cluster` | `cluster` | Topología multinodo **Coordinator + Gate + Room** con `node_id` único para cada Gate, `Session.Sync`, `nano.yaml`, `Dockerfile`, `docker-compose.yml` y pruebas unitarias |
+| `ws-chat` | `standalone` | Servidor minimalista de chat por WebSocket con un cliente de depuración integrado para navegador |
+
+### Flags comunes
+
+```bash
+nano init --template standalone --module github.com/acme/chat ./chat
+nano init --template cluster --serializer protobuf ./rpg-cluster
+nano init --template ws-chat --no-ai ./quick-demo
+```
+
+- `--template <name>`: Plantilla integrada (`standalone`, `cluster`, `ws-chat`).
+- `--module <path>`: Ruta del módulo de Go escrita en `go.mod` y `nano.yaml` (por defecto usa el nombre del directorio).
+- `--serializer <json|protobuf>`: Serializador de carga útil predeterminado (`json` por defecto).
+- `--no-ai`: Omite la generación de un archivo `AGENTS.md` a nivel de proyecto.
+- `--template-dir <path>`: Renderiza desde un directorio de plantilla local personalizado en lugar de una plantilla integrada.
+- `--force`: Permite inicializar un proyecto dentro de un directorio no vacío.
+
+### Personalización de plantillas
+
+Exporta cualquier plantilla integrada para adaptarla a tu estudio o equipo:
+
+```bash
+nano template list
+nano template export cluster ./my-studio-template
+# Edita los archivos dentro de ./my-studio-template y luego crea proyectos a partir de ella:
+nano init --template-dir ./my-studio-template --module github.com/acme/arena ./arena
+```
+
+---
+
+## Manifiesto declarativo de topología (`nano.yaml`)
+
+Cada proyecto creado con `nano init` incluye un archivo `nano.yaml` que describe sus nodos ejecutables, dependencias, puertos e IDs Snowflake de los nodos Gate:
+
+```yaml
+name: mygame
+module: github.com/acme/mygame
+mode: cluster
+serializer: json
+
+nodes:
+  - name: coordinator
+    role: coordinator
+    cmd: ./cmd/coordinator
+    service_addr: 127.0.0.1:34560
+    health_addr: 127.0.0.1:28080
+  - name: room-1
+    role: backend
+    cmd: ./cmd/room
+    depends_on: [coordinator]
+    service_addr: 127.0.0.1:34562
+    health_addr: 127.0.0.1:28082
+  - name: gate-1
+    role: gate
+    cmd: ./cmd/gate
+    depends_on: [coordinator, room-1]
+    node_id: 1
+    service_addr: 127.0.0.1:34561
+    client_addr: 127.0.0.1:24590
+    health_addr: 127.0.0.1:28081
+```
+
+`nano` valida `nano.yaml` automáticamente antes de iniciar o modificar topologías:
+- Rechaza nombres de nodo duplicados, valores `node_id` de Gate duplicados y direcciones de escucha en conflicto (`service_addr`, `client_addr`, `health_addr`).
+- Detecta ciclos o referencias desconocidas en `depends_on`.
+- Calcula un orden topológico determinista de arranque (`coordinator` -> `backend` -> `gate`) y de cierre ordenado (`gate`/`standalone` -> `backend` -> `coordinator`).
+
+---
+
+## Generación de componentes, nodos y Protobufs
+
+### `nano add component`
+
+Genera un componente listo para registrar que incrusta `component.Base`, junto con una prueba unitaria basada en `mock.NewNetworkEntity`:
+
+```bash
+nano add component MatchMaker
+# Crea:
+#   internal/service/match_maker.go
+#   internal/service/match_maker_test.go
+```
+
+Flags opcionales: `--dir <path>` (`internal/service` por defecto), `--pkg <name>`, `--force`.
+
+### `nano add node`
+
+Genera `cmd/<name>/main.go` y añade el nodo a `nano.yaml` con puertos sin conflictos, las dependencias `depends_on` adecuadas y un `node_id` Snowflake incrementado automáticamente para los nodos Gate:
+
+```bash
+nano add node --role backend chat
+nano add node --role gate gate-2
+```
+
+Los roles válidos son `coordinator`, `gate` y `backend`.
+
+### `nano proto`
+
+Descubre archivos `.proto` dentro de `--dir` (`proto` por defecto) y los compila con `protoc`:
+
+```bash
+nano proto --dir proto --out . --grpc
+```
+
+Ejecuta primero `nano doctor` si `protoc`, `protoc-gen-go` o `protoc-gen-go-grpc` no están disponibles en tu `PATH`.
+
+---
+
+## Orquestación local multinodo (`nano dev`)
+
+`nano dev` compila y arranca todos los nodos definidos en `nano.yaml` en orden topológico:
+
+```bash
+nano dev
+```
+
+Lo que `nano dev` hace automáticamente:
+1. Compila el binario de cada nodo en `.nano/bin/<node-name>`.
+2. Inicia cada nodo en orden de `depends_on` e inyecta variables de entorno (`NANO_NODE_NAME`, `NANO_NODE_ROLE`, `NANO_LABEL`, `NANO_SERVICE_ADDR`, `NANO_CLIENT_ADDR`, `NANO_HEALTH_ADDR`, `NANO_COORDINATOR_ADDR`, `NANO_NODE_ID`, además de cualquier valor explícito definido bajo `env:` en `nano.yaml`).
+3. Consulta el endpoint `http://<health_addr>/readyz` de cada nodo hasta que devuelve HTTP `200` antes de arrancar los nodos dependientes.
+4. Multiplexa todos los flujos de stdout y stderr con prefijos `[node-name]` diferenciados por color (desactívalo con `--no-color` o `NO_COLOR=1`).
+5. Supervisa cambios en `.go`, `go.mod`, `go.sum` y `nano.yaml`, agrupa guardados rápidos (debounce), recompila y reinicia limpiamente la topología (manteniendo activo el observador si ocurre un error transitorio de compilación).
+6. Al pulsar `Ctrl+C` (`SIGINT`/`SIGTERM`), drena y detiene los nodos en orden de cierre ordenado (`gate` -> `backend` -> `coordinator`).
+
+Flags útiles:
+- `--no-watch`: Desactiva la vigilancia de archivos y la recarga en caliente.
+- `--only coordinator,gate-1`: Ejecuta únicamente un subconjunto de nodos de `nano.yaml`.
+- `--poll 500ms`: Ajusta el intervalo de sondeo del observador de archivos.
+- `--ready-timeout 30s`: Ajusta el tiempo máximo de espera de disponibilidad `/readyz` por nodo.
+- `--docker`: Delega la ejecución de la topología a `docker compose up --build`.
+
+---
+
+## Diagnóstico de topología en vivo (`nano stats`)
+
+Consulta `/healthz`, `/readyz` y `/stats` de forma concurrente en todos los nodos definidos en `nano.yaml` (o en direcciones explícitas):
+
+```bash
+# Descubre todos los endpoints health_addr a partir de nano.yaml
+nano stats
+
+# Consulta continuamente cada 2 segundos
+nano stats --watch 2s
+
+# Emite JSON estructurado (o NDJSON cuando se combina con --watch)
+nano stats --json
+nano stats --watch 2s --json
+
+# Consulta nodos remotos o ad-hoc sin un archivo nano.yaml
+nano stats 127.0.0.1:28080 127.0.0.1:28081 127.0.0.1:28082
+```
+
+Ejemplo de salida en formato tabla:
+
+```text
+NODE         ROLE         ADDR             STATUS  CONNS  SESSIONS  QUEUE  MEMBERS  SERVICES
+coordinator  coordinator  127.0.0.1:28080  ready   0      0         0      3        -
+room-1       backend      127.0.0.1:28082  ready   2      42        0      3        room
+gate-1       gate         127.0.0.1:28081  ready   42     42        0      3        gate
+```
+
+En modo de consulta única (sin `--watch`), `nano stats` termina con código de salida `0` únicamente cuando todos los nodos objetivo son accesibles, están saludables y listos, lo que facilita integrarlo en comprobaciones rápidas de despliegue y CI.
+
+## Próximos pasos
+
+- Lee [Primeros pasos](./get_started.md) para profundizar en componentes, manejadores, sesiones y grupos.
+- Lee [Clúster distribuido](./clustering.md) para configurar el particionamiento (sharding), `Session.Call`, `Session.Sync` y `cluster.Discovery` intercambiable.
+- Lee [Observabilidad y operaciones](./observability_and_operations.md) para sondas de Kubernetes y pruebas E2E en contenedores.
