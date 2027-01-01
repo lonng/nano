@@ -790,9 +790,15 @@ html.light .diagram--dark { display: none; }
 }
 .release-card__ver { margin: 0; font-size: 22px; font-weight: 700; font-family: var(--font-mono); color: var(--accent); }
 .release-card__date { font-size: 13px; color: var(--faint); font-family: var(--font-mono); }
-.release-card h3 { margin: 18px 0 8px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted-foreground); }
-.release-card ul { margin: 0; padding-left: 1.2rem; font-size: 14.5px; }
-.release-card li { margin-bottom: 6px; }
+.release-card__body { font-size: 14.5px; line-height: 1.65; }
+.release-card__body h3 { margin: 20px 0 10px; font-size: 13.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted-foreground); }
+.release-card__body h4 { margin: 14px 0 6px; font-size: 14px; font-weight: 650; }
+.release-card__body ul, .release-card__body ol { margin: 0 0 12px; padding-left: 1.3rem; }
+.release-card__body ul ul, .release-card__body ol ul, .release-card__body ul ol { margin: 6px 0 4px; }
+.release-card__body li { margin-bottom: 6px; }
+.release-card__body li > p { margin: 0 0 6px; }
+.release-card__body li > p:last-child { margin-bottom: 0; }
+.release-card__body > :last-child { margin-bottom: 0; }
 
 /* Responsive */
 @media (max-width: 1100px) {
