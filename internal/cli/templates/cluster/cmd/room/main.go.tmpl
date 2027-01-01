@@ -40,7 +40,7 @@ func main() {
 
 	log.Printf("Starting backend %s (service=%s, coordinator=%s)", *label, *serviceAddr, *coordinatorAddr)
 	nano.Listen(*serviceAddr,
-		nano.WithAdvertiseAddr(*coordinatorAddr),
+		nano.WithSeedAddr(*coordinatorAddr),
 		nano.WithComponents(comps),
 {{- if .IsJSON}}
 		nano.WithSerializer(json.NewSerializer()),

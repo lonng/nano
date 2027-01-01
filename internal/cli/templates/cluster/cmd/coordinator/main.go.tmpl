@@ -24,7 +24,7 @@ func main() {
 
 	log.Printf("Starting coordinator %s (service=%s, health=%s)", *label, *serviceAddr, *healthAddr)
 	nano.Listen(*serviceAddr,
-		nano.WithCoordinator(),
+		nano.WithSeed(),
 		nano.WithLabel(*label),
 		nano.WithHeartbeatInterval(5*time.Second),
 		nano.WithHealthAddr(*healthAddr),

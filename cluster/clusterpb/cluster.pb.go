@@ -331,7 +331,7 @@ func (*HeartbeatResponse) Descriptor() ([]byte, []int) {
 
 type RequestMessage struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	GateAddr      string                 `protobuf:"bytes,1,opt,name=gateAddr,proto3" json:"gateAddr,omitempty"`
+	EdgeAddr      string                 `protobuf:"bytes,1,opt,name=edgeAddr,proto3" json:"edgeAddr,omitempty"`
 	SessionId     int64                  `protobuf:"varint,2,opt,name=sessionId,proto3" json:"sessionId,omitempty"`
 	Id            uint64                 `protobuf:"varint,3,opt,name=id,proto3" json:"id,omitempty"`
 	Route         string                 `protobuf:"bytes,4,opt,name=route,proto3" json:"route,omitempty"`
@@ -372,9 +372,9 @@ func (*RequestMessage) Descriptor() ([]byte, []int) {
 	return file_cluster_proto_rawDescGZIP(), []int{7}
 }
 
-func (x *RequestMessage) GetGateAddr() string {
+func (x *RequestMessage) GetEdgeAddr() string {
 	if x != nil {
-		return x.GateAddr
+		return x.EdgeAddr
 	}
 	return ""
 }
@@ -423,7 +423,7 @@ func (x *RequestMessage) GetRemoteAddr() string {
 
 type NotifyMessage struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	GateAddr      string                 `protobuf:"bytes,1,opt,name=gateAddr,proto3" json:"gateAddr,omitempty"`
+	EdgeAddr      string                 `protobuf:"bytes,1,opt,name=edgeAddr,proto3" json:"edgeAddr,omitempty"`
 	SessionId     int64                  `protobuf:"varint,2,opt,name=sessionId,proto3" json:"sessionId,omitempty"`
 	Route         string                 `protobuf:"bytes,3,opt,name=route,proto3" json:"route,omitempty"`
 	Data          []byte                 `protobuf:"bytes,4,opt,name=data,proto3" json:"data,omitempty"`
@@ -463,9 +463,9 @@ func (*NotifyMessage) Descriptor() ([]byte, []int) {
 	return file_cluster_proto_rawDescGZIP(), []int{8}
 }
 
-func (x *NotifyMessage) GetGateAddr() string {
+func (x *NotifyMessage) GetEdgeAddr() string {
 	if x != nil {
-		return x.GateAddr
+		return x.EdgeAddr
 	}
 	return ""
 }
@@ -1274,7 +1274,7 @@ const file_cluster_proto_rawDesc = "" +
 	"memberInfo\"\x13\n" +
 	"\x11HeartbeatResponse\"\xb6\x01\n" +
 	"\x0eRequestMessage\x12\x1a\n" +
-	"\bgateAddr\x18\x01 \x01(\tR\bgateAddr\x12\x1c\n" +
+	"\bedgeAddr\x18\x01 \x01(\tR\bedgeAddr\x12\x1c\n" +
 	"\tsessionId\x18\x02 \x01(\x03R\tsessionId\x12\x0e\n" +
 	"\x02id\x18\x03 \x01(\x04R\x02id\x12\x14\n" +
 	"\x05route\x18\x04 \x01(\tR\x05route\x12\x12\n" +
@@ -1284,7 +1284,7 @@ const file_cluster_proto_rawDesc = "" +
 	"remoteAddr\x18\a \x01(\tR\n" +
 	"remoteAddr\"\xa5\x01\n" +
 	"\rNotifyMessage\x12\x1a\n" +
-	"\bgateAddr\x18\x01 \x01(\tR\bgateAddr\x12\x1c\n" +
+	"\bedgeAddr\x18\x01 \x01(\tR\bedgeAddr\x12\x1c\n" +
 	"\tsessionId\x18\x02 \x01(\x03R\tsessionId\x12\x14\n" +
 	"\x05route\x18\x03 \x01(\tR\x05route\x12\x12\n" +
 	"\x04data\x18\x04 \x01(\fR\x04data\x12\x10\n" +
@@ -1332,8 +1332,8 @@ const file_cluster_proto_rawDesc = "" +
 	"\tsessionId\x18\x01 \x01(\x03R\tsessionId\x12\x10\n" +
 	"\x03uid\x18\x02 \x01(\x03R\x03uid\x12\x14\n" +
 	"\x05state\x18\x03 \x01(\fR\x05state\"\x15\n" +
-	"\x13SyncSessionResponse2\xeb\x01\n" +
-	"\vCoordinator\x12E\n" +
+	"\x13SyncSessionResponse2\xe4\x01\n" +
+	"\x04Seed\x12E\n" +
 	"\bRegister\x12\x1a.clusterpb.RegisterRequest\x1a\x1b.clusterpb.RegisterResponse\"\x00\x12K\n" +
 	"\n" +
 	"Unregister\x12\x1c.clusterpb.UnregisterRequest\x1a\x1d.clusterpb.UnregisterResponse\"\x00\x12H\n" +
@@ -1399,9 +1399,9 @@ var file_cluster_proto_depIdxs = []int32{
 	0,  // 1: clusterpb.RegisterResponse.members:type_name -> clusterpb.MemberInfo
 	0,  // 2: clusterpb.HeartbeatRequest.memberInfo:type_name -> clusterpb.MemberInfo
 	0,  // 3: clusterpb.NewMemberRequest.memberInfo:type_name -> clusterpb.MemberInfo
-	1,  // 4: clusterpb.Coordinator.Register:input_type -> clusterpb.RegisterRequest
-	3,  // 5: clusterpb.Coordinator.Unregister:input_type -> clusterpb.UnregisterRequest
-	5,  // 6: clusterpb.Coordinator.Heartbeat:input_type -> clusterpb.HeartbeatRequest
+	1,  // 4: clusterpb.Seed.Register:input_type -> clusterpb.RegisterRequest
+	3,  // 5: clusterpb.Seed.Unregister:input_type -> clusterpb.UnregisterRequest
+	5,  // 6: clusterpb.Seed.Heartbeat:input_type -> clusterpb.HeartbeatRequest
 	7,  // 7: clusterpb.Member.HandleRequest:input_type -> clusterpb.RequestMessage
 	8,  // 8: clusterpb.Member.HandleNotify:input_type -> clusterpb.NotifyMessage
 	7,  // 9: clusterpb.Member.HandleCall:input_type -> clusterpb.RequestMessage
@@ -1413,9 +1413,9 @@ var file_cluster_proto_depIdxs = []int32{
 	19, // 15: clusterpb.Member.SessionClosed:input_type -> clusterpb.SessionClosedRequest
 	21, // 16: clusterpb.Member.CloseSession:input_type -> clusterpb.CloseSessionRequest
 	23, // 17: clusterpb.Member.SyncSession:input_type -> clusterpb.SyncSessionRequest
-	2,  // 18: clusterpb.Coordinator.Register:output_type -> clusterpb.RegisterResponse
-	4,  // 19: clusterpb.Coordinator.Unregister:output_type -> clusterpb.UnregisterResponse
-	6,  // 20: clusterpb.Coordinator.Heartbeat:output_type -> clusterpb.HeartbeatResponse
+	2,  // 18: clusterpb.Seed.Register:output_type -> clusterpb.RegisterResponse
+	4,  // 19: clusterpb.Seed.Unregister:output_type -> clusterpb.UnregisterResponse
+	6,  // 20: clusterpb.Seed.Heartbeat:output_type -> clusterpb.HeartbeatResponse
 	13, // 21: clusterpb.Member.HandleRequest:output_type -> clusterpb.MemberHandleResponse
 	13, // 22: clusterpb.Member.HandleNotify:output_type -> clusterpb.MemberHandleResponse
 	14, // 23: clusterpb.Member.HandleCall:output_type -> clusterpb.CallResponse

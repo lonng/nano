@@ -32,9 +32,9 @@ import (
 )
 
 // cluster manages membership state on a Nano node and implements the
-// clusterpb.CoordinatorServer gRPC service when the node is the cluster coordinator.
+// clusterpb.SeedServer gRPC service when the node acts as the cluster seed.
 type cluster struct {
-	clusterpb.UnimplementedCoordinatorServer
+	clusterpb.UnimplementedSeedServer
 	currentNode *Node
 	rpcClient   *rpcClient
 
@@ -50,7 +50,7 @@ func newCluster(currentNode *Node) *cluster {
 		currentNode: currentNode,
 		stopCh:      make(chan struct{}),
 	}
-	if currentNode.IsCoordinator {
+	if currentNode.IsSeed {
 		c.checkMemberHeartbeat()
 	}
 	return c
@@ -62,7 +62,7 @@ func (c *cluster) stop() {
 	})
 }
 
-// Register implements clusterpb.CoordinatorServer.
+// Register implements clusterpb.SeedServer.
 func (c *cluster) Register(_ context.Context, req *clusterpb.RegisterRequest) (*clusterpb.RegisterResponse, error) {
 	if req.MemberInfo == nil {
 		return nil, ErrInvalidRegisterReq
@@ -82,7 +82,7 @@ func (c *cluster) Register(_ context.Context, req *clusterpb.RegisterRequest) (*
 	snapshot := make([]*Member, len(c.members))
 	copy(snapshot, c.members)
 	c.members = append(c.members, &Member{
-		isCoordinator:   false,
+		isSeed:          false,
 		memberInfo:      req.MemberInfo,
 		lastHeartbeatAt: time.Now(),
 	})
@@ -94,7 +94,7 @@ func (c *cluster) Register(_ context.Context, req *clusterpb.RegisterRequest) (*
 	newMember := &clusterpb.NewMemberRequest{MemberInfo: req.MemberInfo}
 	for _, m := range snapshot {
 		resp.Members = append(resp.Members, m.memberInfo)
-		if m.isCoordinator {
+		if m.isSeed {
 			continue
 		}
 		pool, err := c.rpcClient.getConnPool(m.memberInfo.ServiceAddr)
@@ -116,7 +116,7 @@ func (c *cluster) Register(_ context.Context, req *clusterpb.RegisterRequest) (*
 	return resp, nil
 }
 
-// Unregister implements clusterpb.CoordinatorServer.
+// Unregister implements clusterpb.SeedServer.
 func (c *cluster) Unregister(_ context.Context, req *clusterpb.UnregisterRequest) (*clusterpb.UnregisterResponse, error) {
 	if req.ServiceAddr == "" {
 		return nil, ErrInvalidRegisterReq
@@ -171,7 +171,7 @@ func (c *cluster) Unregister(_ context.Context, req *clusterpb.UnregisterRequest
 	return &clusterpb.UnregisterResponse{}, nil
 }
 
-// Heartbeat implements clusterpb.CoordinatorServer.
+// Heartbeat implements clusterpb.SeedServer.
 func (c *cluster) Heartbeat(_ context.Context, req *clusterpb.HeartbeatRequest) (*clusterpb.HeartbeatResponse, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -184,9 +184,9 @@ func (c *cluster) Heartbeat(_ context.Context, req *clusterpb.HeartbeatRequest) 
 		}
 	}
 	if !isHit {
-		// Re-register a member that sends a heartbeat after the master restarted.
+		// Re-register a member that sends a heartbeat after the seed restarted.
 		m := &Member{
-			isCoordinator:   false,
+			isSeed:          false,
 			memberInfo:      req.GetMemberInfo(),
 			lastHeartbeatAt: time.Now(),
 		}
@@ -202,7 +202,7 @@ func (c *cluster) checkMemberHeartbeat() {
 		c.mu.RLock()
 		var expired []string
 		for _, m := range c.members {
-			if !m.isCoordinator && time.Since(m.lastHeartbeatAt) > 4*env.Heartbeat {
+			if !m.isSeed && time.Since(m.lastHeartbeatAt) > 4*env.Heartbeat {
 				expired = append(expired, m.MemberInfo().ServiceAddr)
 			}
 		}
@@ -226,7 +226,7 @@ func (c *cluster) checkMemberHeartbeat() {
 		for {
 			select {
 			case <-ticker.C:
-				if !c.currentNode.IsCoordinator {
+				if !c.currentNode.IsSeed {
 					return
 				}
 				check()

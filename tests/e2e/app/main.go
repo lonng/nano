@@ -654,14 +654,14 @@ func main() {
 			opts = append(opts, nano.WithClientAddr(cfg.clientAddr))
 		}
 	case "master":
-		opts = append(opts, nano.WithCoordinator())
+		opts = append(opts, nano.WithSeed())
 	case "gate":
 		opts = append(opts,
-			nano.WithAdvertiseAddr(cfg.master, 500*time.Millisecond),
+			nano.WithSeedAddr(cfg.master, 500*time.Millisecond),
 			nano.WithClientAddr(cfg.clientAddr),
 		)
 	case "room", "chat":
-		opts = append(opts, nano.WithAdvertiseAddr(cfg.master, 500*time.Millisecond))
+		opts = append(opts, nano.WithSeedAddr(cfg.master, 500*time.Millisecond))
 	}
 
 	log.Printf("Starting e2e-server role=%s label=%s listen=%s client=%s master=%s health=%s transport=%s",

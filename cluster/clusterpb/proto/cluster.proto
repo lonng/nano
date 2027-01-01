@@ -29,14 +29,14 @@ message HeartbeatRequest {
 message HeartbeatResponse {
 }
 
-service Coordinator {
+service Seed {
     rpc Register (RegisterRequest) returns (RegisterResponse) {}
     rpc Unregister (UnregisterRequest) returns (UnregisterResponse) {}
     rpc Heartbeat (HeartbeatRequest) returns (HeartbeatResponse) {}
 }
 
 message RequestMessage {
-    string gateAddr = 1;
+    string edgeAddr = 1;
     int64 sessionId = 2;
     uint64 id = 3;
     string route = 4;
@@ -46,7 +46,7 @@ message RequestMessage {
 }
 
 message NotifyMessage {
-    string gateAddr = 1;
+    string edgeAddr = 1;
     int64 sessionId = 2;
     string route = 3;
     bytes data = 4;

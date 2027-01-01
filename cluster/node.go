@@ -51,12 +51,20 @@ func rpcContext() (context.Context, context.CancelFunc) {
 	return context.Background(), func() {}
 }
 
+// Canonical node role identifiers under Nano's Unified Node Architecture.
+const (
+	RoleUnified = "unified"
+	RoleSeed    = "seed"
+	RoleEdge    = "edge"
+	RoleDomain  = "domain"
+)
+
 // Options holds the configuration parameters for a cluster Node.
 type Options struct {
 	Pipeline                pipeline.Pipeline
 	Middlewares             []pipeline.Middleware
-	IsCoordinator           bool
-	AdvertiseAddr           string
+	IsSeed                  bool
+	SeedAddr                string
 	RetryInterval           time.Duration
 	ClientAddr              string
 	Components              *component.Components
@@ -75,9 +83,10 @@ type Options struct {
 	Discovery               Discovery
 }
 
-// Node represents a single server instance in a Nano deployment (standalone or
-// clustered). It hosts local components, accepts optional client connections,
-// and forwards requests to remote cluster members over gRPC.
+// Node represents a single runtime instance under Nano's Unified Node
+// Architecture (Unified, Seed, Edge, or Domain). It hosts local components,
+// accepts optional client connections, and forwards requests to remote cluster
+// members over gRPC.
 type Node struct {
 	clusterpb.UnimplementedMemberServer
 	Options
@@ -174,15 +183,33 @@ func (n *Node) Startup() error {
 	return nil
 }
 
+// Role returns the node's canonical role under Nano's Unified Node Architecture:
+// "unified", "seed", "edge", or "domain".
+func (n *Node) Role() string {
+	if !n.IsSeed && n.SeedAddr == "" && n.Discovery == nil {
+		return RoleUnified
+	}
+	if n.IsSeed && n.Discovery == nil {
+		if n.ClientAddr != "" {
+			return RoleUnified
+		}
+		return RoleSeed
+	}
+	if n.ClientAddr != "" {
+		return RoleEdge
+	}
+	return RoleDomain
+}
+
 // Handler returns the node's LocalHandler.
 func (n *Node) Handler() *LocalHandler {
 	return n.handler
 }
 
 func (n *Node) initNode() error {
-	// Run in singleton mode when neither coordinator, advertise address, nor
+	// Run in unified mode without gRPC when neither seed, seed address, nor
 	// external discovery is configured.
-	if !n.IsCoordinator && n.AdvertiseAddr == "" && n.Discovery == nil {
+	if !n.IsSeed && n.SeedAddr == "" && n.Discovery == nil {
 		return nil
 	}
 
@@ -201,11 +228,11 @@ func (n *Node) initNode() error {
 		Services:    n.handler.LocalService(),
 	}
 
-	if n.IsCoordinator && n.Discovery == nil {
-		clusterpb.RegisterCoordinatorServer(n.server, n.cluster)
+	if n.IsSeed && n.Discovery == nil {
+		clusterpb.RegisterSeedServer(n.server, n.cluster)
 		member := &Member{
-			isCoordinator: true,
-			memberInfo:    selfInfo,
+			isSeed:     true,
+			memberInfo: selfInfo,
 		}
 		n.cluster.mu.Lock()
 		n.cluster.members = append(n.cluster.members, member)
@@ -255,12 +282,12 @@ func (n *Node) initNode() error {
 		return nil
 	}
 
-	if !n.IsCoordinator {
-		pool, err := n.rpcClient.getConnPool(n.AdvertiseAddr)
+	if !n.IsSeed {
+		pool, err := n.rpcClient.getConnPool(n.SeedAddr)
 		if err != nil {
 			return err
 		}
-		client := clusterpb.NewCoordinatorClient(pool.Get())
+		client := clusterpb.NewSeedClient(pool.Get())
 		request := &clusterpb.RegisterRequest{
 			MemberInfo: selfInfo,
 		}
@@ -273,7 +300,7 @@ func (n *Node) initNode() error {
 				n.cluster.initMembers(resp.Members)
 				break
 			}
-			log.Println("Failed to register node with master:", err, "retrying in", n.RetryInterval.String())
+			log.Println("Failed to register node with seed:", err, "retrying in", n.RetryInterval.String())
 			time.Sleep(n.RetryInterval)
 		}
 		n.once.Do(n.keepalive)
@@ -282,8 +309,8 @@ func (n *Node) initNode() error {
 }
 
 // Shutdown invokes component BeforeShutdown and Shutdown hooks in reverse
-// registration order, unregisters from the cluster master if applicable, and
-// stops internal goroutines, RPC pools, and the gRPC server.
+// registration order, unregisters from the cluster seed or discovery backend
+// if applicable, and stops internal goroutines, RPC pools, and the gRPC server.
 func (n *Node) Shutdown() {
 	n.ready.Store(false)
 
@@ -302,8 +329,8 @@ func (n *Node) Shutdown() {
 		n.cluster.stop()
 	}
 
-	// Gracefully close active client sessions and notify visited backends before
-	// unregistering and tearing down the outbound RPC pool.
+	// Gracefully close active client sessions and notify visited domain nodes
+	// before unregistering and tearing down the outbound RPC pool.
 	if n.ClientAddr != "" {
 		n.mu.Lock()
 		active := make([]*session.Session, 0, len(n.sessions))
@@ -344,12 +371,12 @@ func (n *Node) Shutdown() {
 		if err := n.Discovery.Close(); err != nil {
 			log.Println("Failed to close discovery:", err)
 		}
-	} else if !n.IsCoordinator && n.AdvertiseAddr != "" && n.rpcClient != nil {
-		pool, err := n.rpcClient.getConnPool(n.AdvertiseAddr)
+	} else if !n.IsSeed && n.SeedAddr != "" && n.rpcClient != nil {
+		pool, err := n.rpcClient.getConnPool(n.SeedAddr)
 		if err != nil {
-			log.Println("Failed to retrieve coordinator connection pool:", err)
+			log.Println("Failed to retrieve seed connection pool:", err)
 		} else {
-			client := clusterpb.NewCoordinatorClient(pool.Get())
+			client := clusterpb.NewSeedClient(pool.Get())
 			request := &clusterpb.UnregisterRequest{
 				ServiceAddr: n.ServiceAddr,
 			}
@@ -357,7 +384,7 @@ func (n *Node) Shutdown() {
 			_, err = client.Unregister(ctx, request)
 			cancel()
 			if err != nil {
-				log.Println("Failed to unregister node from coordinator:", err)
+				log.Println("Failed to unregister node from seed:", err)
 			}
 		}
 	}
@@ -586,21 +613,21 @@ func (n *Node) deleteSession(sid int64) {
 	n.mu.Unlock()
 }
 
-func (n *Node) findOrCreateSession(sid int64, gateAddr string, uid int64, clientAddr string) (*session.Session, error) {
+func (n *Node) findOrCreateSession(sid int64, edgeAddr string, uid int64, clientAddr string) (*session.Session, error) {
 	n.mu.RLock()
 	s, found := n.sessions[sid]
 	n.mu.RUnlock()
 	if !found {
-		conns, err := n.rpcClient.getConnPool(gateAddr)
+		conns, err := n.rpcClient.getConnPool(edgeAddr)
 		if err != nil {
 			return nil, err
 		}
 		ac := &acceptor{
 			sid:         sid,
-			gateClient:  clusterpb.NewMemberClient(conns.Get()),
+			edgeClient:  clusterpb.NewMemberClient(conns.Get()),
 			rpcHandler:  n.handler.remoteProcess,
 			callHandler: n.handler.callProcess,
-			gateAddr:    gateAddr,
+			edgeAddr:    edgeAddr,
 			remoteAddr:  clientAddr,
 		}
 		s = session.NewWithID(sid, ac)
@@ -625,7 +652,7 @@ func (n *Node) HandleRequest(_ context.Context, req *clusterpb.RequestMessage) (
 	if !found {
 		return nil, fmt.Errorf("cluster: service not found on current node: %s", req.Route)
 	}
-	s, err := n.findOrCreateSession(req.SessionId, req.GateAddr, req.Uid, req.RemoteAddr)
+	s, err := n.findOrCreateSession(req.SessionId, req.EdgeAddr, req.Uid, req.RemoteAddr)
 	if err != nil {
 		return nil, err
 	}
@@ -645,7 +672,7 @@ func (n *Node) HandleNotify(_ context.Context, req *clusterpb.NotifyMessage) (*c
 	if !found {
 		return nil, fmt.Errorf("cluster: service not found on current node: %s", req.Route)
 	}
-	s, err := n.findOrCreateSession(req.SessionId, req.GateAddr, req.Uid, req.RemoteAddr)
+	s, err := n.findOrCreateSession(req.SessionId, req.EdgeAddr, req.Uid, req.RemoteAddr)
 	if err != nil {
 		return nil, err
 	}
@@ -668,7 +695,7 @@ func (n *Node) HandleCall(ctx context.Context, req *clusterpb.RequestMessage) (*
 			Error: fmt.Sprintf("cluster: service not found on current node: %s", req.Route),
 		}, nil
 	}
-	s, err := n.findOrCreateSession(req.SessionId, req.GateAddr, req.Uid, req.RemoteAddr)
+	s, err := n.findOrCreateSession(req.SessionId, req.EdgeAddr, req.Uid, req.RemoteAddr)
 	if err != nil {
 		return nil, err
 	}
@@ -735,7 +762,7 @@ func (n *Node) HandlePush(_ context.Context, req *clusterpb.PushMessage) (*clust
 }
 
 // HandleBatchPush implements clusterpb.MemberServer by fanning out a single
-// pre-serialized payload to multiple local sessions on this gate node.
+// pre-serialized payload to multiple local sessions on this edge node.
 func (n *Node) HandleBatchPush(_ context.Context, req *clusterpb.BatchPushMessage) (*clusterpb.BatchPushResponse, error) {
 	resp := &clusterpb.BatchPushResponse{}
 	for _, sid := range req.SessionIds {
@@ -829,7 +856,7 @@ func (n *Node) CloseSession(_ context.Context, req *clusterpb.CloseSessionReques
 }
 
 // SyncSession implements clusterpb.MemberServer by updating the bound UID and
-// state of the target gate session.
+// state of the target edge session.
 func (n *Node) SyncSession(_ context.Context, req *clusterpb.SyncSessionRequest) (*clusterpb.SyncSessionResponse, error) {
 	s := n.findSession(req.SessionId)
 	if s == nil {
@@ -854,18 +881,18 @@ func (n *Node) keepalive() {
 	if n.keepaliveExit == nil {
 		n.keepaliveExit = make(chan struct{})
 	}
-	if n.AdvertiseAddr == "" || n.IsCoordinator {
+	if n.SeedAddr == "" || n.IsSeed {
 		return
 	}
 	heartbeat := func() {
-		pool, err := n.rpcClient.getConnPool(n.AdvertiseAddr)
+		pool, err := n.rpcClient.getConnPool(n.SeedAddr)
 		if err != nil {
-			log.Println("Failed to get coordinator RPC connection pool:", err)
+			log.Println("Failed to get seed RPC connection pool:", err)
 			return
 		}
-		coordCli := clusterpb.NewCoordinatorClient(pool.Get())
+		seedCli := clusterpb.NewSeedClient(pool.Get())
 		ctx, cancel := rpcContext()
-		_, err = coordCli.Heartbeat(ctx, &clusterpb.HeartbeatRequest{
+		_, err = seedCli.Heartbeat(ctx, &clusterpb.HeartbeatRequest{
 			MemberInfo: &clusterpb.MemberInfo{
 				Label:       n.Label,
 				ServiceAddr: n.ServiceAddr,

@@ -541,7 +541,7 @@ func main() {
 
 	log.Printf("Starting coordinator %s (service=%s, health=%s)", *label, *serviceAddr, *healthAddr)
 	nano.Listen(*serviceAddr,
-		nano.WithCoordinator(),
+		nano.WithSeed(),
 		nano.WithLabel(*label),
 		nano.WithHeartbeatInterval(5*time.Second),
 		nano.WithHealthAddr(*healthAddr),
@@ -595,7 +595,7 @@ func main() {
 	log.Printf("Starting gate %s (client=%s, service=%s, coordinator=%s, nodeID=%d)",
 		*label, *clientAddr, *serviceAddr, *coordinatorAddr, *nodeID)
 	nano.Listen(*serviceAddr,
-		nano.WithAdvertiseAddr(*coordinatorAddr),
+		nano.WithSeedAddr(*coordinatorAddr),
 		nano.WithClientAddr(*clientAddr),
 		nano.WithHybridTransport(true),
 		nano.WithWSPath("/nano"),
@@ -656,7 +656,7 @@ func main() {
 
 	log.Printf("Starting backend %s (service=%s, coordinator=%s)", *label, *serviceAddr, *coordinatorAddr)
 	nano.Listen(*serviceAddr,
-		nano.WithAdvertiseAddr(*coordinatorAddr),
+		nano.WithSeedAddr(*coordinatorAddr),
 		nano.WithComponents(comps),
 {{- if .IsJSON}}
 		nano.WithSerializer(json.NewSerializer()),

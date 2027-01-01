@@ -224,7 +224,7 @@ func runMaster(args *cli.Context) error {
 	session.Lifetime.OnClosed(master.OnSessionClosed)
 
 	opts := append(commonOptions(args.String("label"), args.String("health-addr")),
-		nano.WithCoordinator(),
+		nano.WithSeed(),
 		nano.WithComponents(master.Services),
 		nano.WithUnregisterCallback(func(m cluster.Member) {
 			log.Println("Member unregistered:", m.String())
@@ -251,7 +251,7 @@ func runGate(args *cli.Context) error {
 	}
 
 	opts := append(commonOptions(args.String("label"), args.String("health-addr")),
-		nano.WithAdvertiseAddr(masterAddr),
+		nano.WithSeedAddr(masterAddr),
 		nano.WithClientAddr(gateAddr),
 		nano.WithComponents(gate.Services),
 		nano.WithWSPath("/nano"),
@@ -293,7 +293,7 @@ func runChat(args *cli.Context) error {
 	session.Lifetime.OnClosed(chat.OnSessionClosed)
 
 	opts := append(commonOptions(args.String("label"), args.String("health-addr")),
-		nano.WithAdvertiseAddr(masterAddr),
+		nano.WithSeedAddr(masterAddr),
 		nano.WithComponents(chat.Services),
 	)
 	nano.Listen(listen, opts...)
