@@ -4,6 +4,47 @@ All notable changes to Nano are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.12.0] - 2027-01-01
+
+Final pre-1.0 architecture, concurrency, naming, GoDoc, testing, performance, and dependency hardening release ahead of `v1.0.0` GA (#241).
+
+### Added
+
+- **Pit-of-Success Concurrency Model & Location-Transparent Calls (#242, #250)**:
+  - Canonical 3-argument component handler signatures (`func (*Comp) M(ctx context.Context, s *session.Session, req *Req | []byte) (*Resp | []byte, error)` and `error`) with automatic response sending using an immutable message ID carried in `ctx`.
+  - Immutable request context helpers (`session.WithRequestContext`, `session.FromContext`, `session.MIDFromContext`, `session.RouteFromContext`), safe single-reply `s.Respond(ctx, v)` guarded by `session.ErrReplyAlreadySent` and `session.ErrNoRequestMID`, and session-scoped `s.Context()` auto-canceled on `Close()`, `Kick()`, and `Lifetime.Close()`.
+  - Component-bound 4-tier schedulers: restartable default `scheduler.Global()`, dedicated single-goroutine `scheduler.Lane` (`component.WithDedicatedScheduler()`), keyed serial lanes (`component.WithKeyedScheduler(fn)`, `component.WithUIDScheduler()`, `component.WithSessionScheduler()`), stateless `component.WithConcurrent()`, and `component.WithSchedulerResolver(fn)`.
+  - Generic 2-step async futures (`scheduler.Async[T](ctx, fn) *scheduler.Result[T]` with `.Await(ctx)`, same-lane `.Then(fn)`, and `scheduler.ThenMap[T, U]`) and lock-free keyed state containers (`scheduler.Actor[K, S]` with `NewActor`, same-lane re-entrant `scheduler.Do`, `Exec`, `Post`, `Delete`, `After`, `Every`, `Close`).
+  - Location-transparent `s.Call(ctx, route, req, &resp)`: local calls dispatch onto the target component's scheduler lane (running inline automatically on same-lane calls to prevent self-deadlock), while remote calls forward transparently over gRPC.
+  - Same-lane disconnect cleanup via `component.SessionCloser` (`OnSessionClosed(s *session.Session)`) and automatic dirty-session synchronization (`Session.SyncIfDirty()` / `MarkClean()`) after Domain handlers complete.
+- **Production GoDoc & Runnable Examples (#245, #251)**:
+  - Added dedicated `doc.go` guides for all 8 public packages (`nano`, `cluster`, `codec`, `component`, `nanotest`, `pipeline`, `scheduler`, `session`) and 10 compiled & executed `Example*` tests verified by `go test`.
+- **Fuzz Testing & Reproducible Benchmark Suite (#246, #252)**:
+  - Added native Go fuzz targets (`FuzzDecoderDecode` in `internal/framing`, `FuzzMessageDecode` in `internal/message`, `FuzzParseManifest` in `internal/cli`) and a reproducible `make bench` micro-benchmark suite across framing, message encoding, scheduler, cluster dispatch/calls, and `Group` broadcasting.
+
+### Changed
+
+- **v1.0 Package Layout & Effective Go Naming (Breaking) (#243, #244, #249, #254)**:
+  - Replaced `serialize/json` and `serialize/protobuf` with cohesive package `codec` (`codec.Protobuf()` default, `codec.JSON()`, `nano.WithCodec`).
+  - Renamed `mock/` → `nanotest/` (adding `nanotest.NewRequestContext`), `internal/codec/` → `internal/framing/`, `interface.go` → `nano.go`, `examples/customerroute/` → `examples/customroute/`; folded `service/` into `session/` (`session.Connections`, `session.ResetNodeID`); exported `nano.Logger`.
+  - Kept root `package nano` minimal (no redundant async/call wrappers); normalized options (`WithCodec`, `WithRegistry`, `WithComponent`, `WithDebug()`, `WithWebSocket()`, `WithHybridTransport()`, `WithCheckOrigin`, `WithTLS`, `WithOnMemberRemoved`, context-aware `WithErrorHandler`), session methods (`Notify`, `Has`, `Delete`, `ErrInvalidUID`), scheduler API (`Run`, `Post`, `Every`, `After`, `Repeat`, `ScheduleCondition`, `SetTimerPrecision`), component API (`Registry`, `Entry`), context-aware `pipeline.HandlerFunc(ctx, s, msg)`, and cluster names (`Handler`, `ErrSessionClosed`, `ErrSendBufferFull`).
+  - Removed `LastMID()`, `Response(v)`, and `ResponseMID(mid, v)` from `session.Session` public API in favor of return-value handlers and `s.Respond(ctx, v)`.
+- **Hot-Path Performance Optimizations (#247, #253)**:
+  - `Group.Broadcast` (100 sessions): **-62.7% latency**, **-98.6% memory** (`102 → 2 allocs/op`) via single payload boxing and pooled target slices.
+  - `framing.Decoder.Decode` (16-packet batch): **-28.4% latency**, **`21 → 2 allocs/op`** via inline 3-byte framing and chunked packet allocation.
+  - `scheduler.KeyedQueue.Submit` & `Actor.Exec`: **-11.6% / -28.7% latency**, **-76.7% / -66.0% memory** via pooled tasks/lanes, string-key lane fast path, and direct `Exec`.
+  - `cluster.Handler` dispatch & local `Call`: reduced per-request allocations and clock overhead on empty middleware/metrics fast paths.
+- **Lean Dependencies & Complete 6-Locale Documentation Sync (#248, #254)**:
+  - Migrated `examples/cluster`, `examples/customroute`, and `examples/demo/tadpole` from legacy `github.com/urfave/cli` to `github.com/spf13/cobra`, dropping `urfave/cli`, `go-md2man/v2`, and `russross/blackfriday/v2` from `go.mod` (6 minimal direct Go dependencies remain).
+  - Upgraded `astro` (`7.5.2 → 7.5.8`) in `website/`.
+  - Synced `README.md`, all 9 guides across all 6 locales (`en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `es`), `AGENTS.md`, `docs/dev/*`, all 6 Agent Skills, and `https://nanogg.dev`.
+  - Bumped `nano.Version` to `0.12.0` and updated homepage release badges across all 6 locales.
+
+### Fixed
+
+- Permanently fixed the intermittent `TestClientTCPTLSAndHandshakeRejection` CI flake by draining any buffered handshake result in `tests/e2e/client/client.go` before returning `ErrClosed` when the server closes the connection immediately after a handshake rejection (#246, #252).
+- Fixed `scheduler.Close()` to reset internal shutdown channels so `scheduler.Run()` can be restarted cleanly across test runs without dropping queued tasks (#242, #250).
+
 ## [v0.11.0] - 2027-01-01
 
 ### Added

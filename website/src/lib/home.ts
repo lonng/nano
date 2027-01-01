@@ -25,7 +25,7 @@ export interface HomeCopy {
 
 export const HOME_COPY: Record<Locale, HomeCopy> = {
   en: {
-    badge: 'v0.11.0 · Go 1.26 · MIT',
+    badge: 'v0.12.0 · Go 1.26 · MIT',
     slogan: 'Lightweight Go game server framework.',
     lead: 'Single-goroutine lock-free logic, compact binary wire framing, Hybrid TCP+WebSocket transports, and built-in gRPC clustering—tested across live container topologies.',
     startCta: 'Get Started',
@@ -84,7 +84,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
     closingLead: 'Follow the Getting Started guide to launch your first Hybrid TCP+WebSocket server in minutes.',
   },
   'zh-CN': {
-    badge: 'v0.11.0 · Go 1.26 · MIT',
+    badge: 'v0.12.0 · Go 1.26 · MIT',
     slogan: '轻量、高性能的 Go 游戏服务器框架。',
     lead: '单协程无锁逻辑调度、紧凑二进制协议帧、单端口 TCP+WebSocket 复用与内置 gRPC 集群，并由全套容器化混沌与压测 E2E 持续验证。',
     startCta: '快速开始',
@@ -143,7 +143,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
     closingLead: '跟随快速开始指南，几分钟内启动你的第一个 TCP + WebSocket 实时服务器。',
   },
   'zh-TW': {
-    badge: 'v0.11.0 · Go 1.26 · MIT',
+    badge: 'v0.12.0 · Go 1.26 · MIT',
     slogan: '輕量、高效能的 Go 遊戲伺服器框架。',
     lead: '單協程無鎖邏輯排程、精簡二進位封包框架、單埠 TCP+WebSocket 混合多工與內建 gRPC 叢集，並透過完整容器化混沌與壓測 E2E 持續驗證。',
     startCta: '快速上手',
@@ -202,7 +202,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
     closingLead: '依照快速上手指南，數分鐘內啟動你的第一個 TCP + WebSocket 即時伺服器。',
   },
   ja: {
-    badge: 'v0.11.0 · Go 1.26 · MIT',
+    badge: 'v0.12.0 · Go 1.26 · MIT',
     slogan: '軽量・高性能な Go 製ゲームサーバーフレームワーク。',
     lead: 'シングルゴルーチンのロックフリー設計、コンパクトなバイナリプロトコル、単一ポートの TCP+WebSocket ハイブリッド対応、組み込み gRPC クラスタリングをコンテナ E2E で継続検証。',
     startCta: 'はじめに',
@@ -261,7 +261,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
     closingLead: 'はじめにガイドに沿って、数分で最初の Hybrid TCP+WebSocket サーバーを起動できます。',
   },
   ko: {
-    badge: 'v0.11.0 · Go 1.26 · MIT',
+    badge: 'v0.12.0 · Go 1.26 · MIT',
     slogan: '경량 고성능 Go 게임 서버 프레임워크.',
     lead: '단일 고루틴 락프리 로직 스케줄링, 컴팩트 바이너리 프레이밍, 단일 포트 TCP+WebSocket 하이브리드, 내장 gRPC 클러스터링을 컨테이너 E2E로 지속 검증합니다.',
     startCta: '시작하기',
@@ -320,7 +320,7 @@ export const HOME_COPY: Record<Locale, HomeCopy> = {
     closingLead: '시작하기 가이드를 따라 몇 분 만에 첫 Hybrid TCP+WebSocket 서버를 실행할 수 있습니다.',
   },
   es: {
-    badge: 'v0.11.0 · Go 1.26 · MIT',
+    badge: 'v0.12.0 · Go 1.26 · MIT',
     slogan: 'Framework ligero en Go para servidores de juegos.',
     lead: 'Planificación sin bloqueos en una sola goroutine, protocolo binario compacto, multiplexación TCP+WebSocket en un puerto y clúster gRPC integrado, validado con suites E2E en contenedores.',
     startCta: 'Primeros pasos',
