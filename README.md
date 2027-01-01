@@ -32,8 +32,8 @@ Join the community on [Discord](https://discord.gg/eHEDrBH5PV) or [Reddit](https
 - **Component-based architecture**: Group handlers into reusable components with lifecycle hooks (`Init`, `AfterInit`, `BeforeShutdown`, `Shutdown`), around-style middlewares (`WithMiddleware`), unified error handling (`WithErrorHandler`), and automatic reflection-based route discovery.
 - **Sequential logic scheduling**: All handlers and timers execute sequentially on a single main logic goroutine by default—eliminating lock contention in game logic—with optional per-component `scheduler.LocalScheduler` routing and `scheduler.KeyedQueue` for concurrent workloads.
 - **Flexible transports & governance**: First-class support for raw TCP (plain & TLS), WebSocket (WS/WSS), single-port TCP+WebSocket multiplexing (`WithHybridTransport`), pluggable `cluster.Transport` (for KCP/QUIC), connection limits (`WithMaxConnections`), handshake timeouts, and IP filtering.
-- **Built-in clustering**: Scale seamlessly from a standalone server to a distributed cluster (built-in Coordinator or pluggable `cluster.Discovery`, Gate, and Backend nodes) with sticky session routing, session sync (`s.Sync`), session-scoped request-response RPC (`s.Call`), cross-gate batch push, and server-initiated `s.Kick`.
-- **Official zero-dependency CLI (`nano`)**: Scaffold standalone or clustered projects (`nano init`), generate components and nodes (`nano add`), run local multi-node topologies with `/readyz` gating and hot reload (`nano dev`), and inspect live `/stats` (`nano stats`).
+- **Unified Node Architecture & built-in clustering**: Run every role inside a single zero-RPC **Unified** process, or scale horizontally across **Seed** (or pluggable `cluster.Discovery`), **Edge**, and **Domain** nodes over gRPC—with sticky session routing, session sync (`s.Sync`), session-scoped request-response RPC (`s.Call`), cross-edge batch push, and server-initiated `s.Kick`.
+- **Official zero-dependency CLI (`nano`)**: Scaffold unified or clustered projects (`nano init`), generate components and nodes (`nano add`), run local multi-node topologies with `/readyz` gating and hot reload (`nano dev`), and inspect live `/stats` (`nano stats`).
 - **Pluggable serialization, pipelines & observability**: Ships with Protocol Buffers (default) and JSON serializers, versioned route dictionary compression, session groups for coalesced multicast/broadcast, inbound/outbound pipelines, metrics hooks (`WithMetrics`), and `/healthz` / `/readyz` / `/stats` probes (`WithHealthAddr`).
 
 ## Architecture Overview
@@ -42,7 +42,7 @@ Nano cleanly separates transport framing, message pipelines, single-goroutine co
 
 ![Nano Architecture](media/architecture.svg)
 
-A Nano server is composed of one or more [components](./docs/get_started.md#component). Each component exposes handler methods addressed by `<Component>.<Handler>` routes. When a client sends a request or notification, Nano decodes the packet, runs inbound pipeline hooks, unmarshals the payload into the handler's argument type, and dispatches the call to the local scheduler or forwards it over gRPC to a remote backend node:
+A Nano server is composed of one or more [components](./docs/get_started.md#component). Each component exposes handler methods addressed by `<Component>.<Handler>` routes. When a client sends a request or notification, Nano decodes the packet, runs inbound pipeline hooks, unmarshals the payload into the handler's argument type, and dispatches the call to the local scheduler or forwards it over gRPC to a remote domain node:
 
 - `*session.Session`: represents the connected client and stores per-connection state.
 - `*PayloadType` or `[]byte`: the deserialized request payload or raw wire bytes.
@@ -168,7 +168,7 @@ func (m *PlayerManager) Login(s *session.Session, req *LoginRequest) error {
 
 ### Distributed Clustering
 
-Nano supports multi-node clusters out of the box. Gate nodes terminate client TCP/WebSocket connections and transparently forward requests to backend service nodes over gRPC.
+Nano implements the **Unified Node Architecture** (`Unified`, `Seed`, `Edge`, `Domain`). Start with a single Unified process and scale horizontally by separating stateful **Edge** ingress nodes and **Domain** service nodes over gRPC without rewriting component handlers.
 
 See the [distributed chat cluster example](./examples/cluster) and the [custom remote routing example](./examples/customerroute) for complete runnable setups.
 
@@ -198,7 +198,7 @@ Browse the interactive documentation site at **[nanogg.dev](https://nanogg.dev)*
 | [Design Patterns](./docs/design_patterns.md) | Single-goroutine scheduling, async I/O, `LocalScheduler`, `KeyedQueue`, middlewares & pipelines |
 | [Communication Protocol](./docs/communication_protocol.md) | Packet framing, handshake negotiation (`user`, `500`/`501`, `dictVersion`), heartbeats & `Kick` |
 | [Route Compression](./docs/route_compression.md) | 2-byte dictionary route codes & SHA-256 `dictVersion` reconnect caching |
-| [Distributed Clustering](./docs/clustering.md) | Coordinator/Gate/Backend topology, `Session.Sync`, `Session.Call`, custom sharding, batch push & `Discovery` |
+| [Distributed Clustering](./docs/clustering.md) | Unified Node Architecture (`Unified`/`Seed`/`Edge`/`Domain`), `Session.Sync`, `Session.Call`, custom sharding, batch push & `Discovery` |
 | [Transports & Security](./docs/transports_and_security.md) | TCP, native TCP TLS 1.2+, WS/WSS, Hybrid TCP+WS, custom `Transport`, governance & `SingleSession` |
 | [Observability & Operations](./docs/observability_and_operations.md) | `MetricsHooks`, `/healthz`/`/readyz`/`/stats`, Kubernetes deployment, graceful shutdown & E2E testing |
 | [Configuration Reference](./docs/configuration_reference.md) | Complete reference for every `nano.Option`, `component.Option`, `session`, and `scheduler` API |
@@ -219,8 +219,8 @@ Official third-party plugins, integrations (`cluster.Discovery` backends for etc
 
 - [WebSocket Chat Room](./examples/demo/chat) — a complete chat server in ~100 lines of Go
 - [Tadpole Demo](./examples/demo/tadpole) — real-time multiplayer browser demo
-- [Distributed Cluster Chat](./examples/cluster) — multi-node Coordinator, Gate, and Chat services
-- [Custom Remote Service Routing](./examples/customerroute) — custom backend shard selection
+- [Distributed Cluster Chat](./examples/cluster) — multi-node Seed, Edge, and Chat domain services
+- [Custom Remote Service Routing](./examples/customerroute) — custom domain shard selection
 - [Nano Mahjong Server](https://github.com/nano-ecosystem/nanoserver) — full real-world multiplayer game server
 
 ## Development
@@ -235,10 +235,10 @@ go test -v -race -count=1 ./...
 
 ### End-to-End (E2E) Containerized Tests
 
-Nano ships a multi-topology containerized E2E suite under [`tests/e2e`](./tests/e2e/README.md) covering standalone TCP/TLS/Hybrid transports, multi-node sharded clusters, `examples/cluster`, container fault-injection chaos tests, and concurrency stress tests:
+Nano ships a multi-topology containerized E2E suite under [`tests/e2e`](./tests/e2e/README.md) covering unified TCP/TLS/Hybrid transports, multi-node sharded clusters, `examples/cluster`, container fault-injection chaos tests, and concurrency stress tests:
 
 ```bash
-make e2e-standalone-tcp-tls
+make e2e-unified-tcp-tls
 make e2e-cluster-sharded
 make e2e-chaos
 # or run all topologies sequentially:

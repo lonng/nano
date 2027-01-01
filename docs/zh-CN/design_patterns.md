@@ -90,14 +90,14 @@ Nano 提供两层互补的拦截机制：
 
 - `Group.Broadcast(route, v)` 仅对 `v` 序列化一次，再分发给分组内所有成员。
 - `Group.Multicast(route, v, filter)` 同样仅序列化一次，只推送给满足 `filter(s) == true` 的会话。
-- 在分布式集群中，`Group` 会按源 Gate 网关节点对后端会话自动分组，每个网关仅发送一次 `HandleBatchPush` RPC，而非逐一发送 `N` 次单推 RPC。
+- 在分布式集群中，`Group` 会按源 Edge 节点对 Domain 会话自动分组，每个 Edge 节点仅发送一次 `HandleBatchPush` RPC，而非逐一发送 `N` 次单推 RPC。
 - 务必在 `session.Lifetime.OnClosed` 回调中调用 `group.Leave(s)`，及时清理断开的会话引用。
 
 ## 7. 分布式会话归属与跨节点调用
 
 在多节点集群架构下：
 
-- 当后端节点调用 `s.Bind(uid)` 或修改需要持久同步回源 Gate 网关的会话键值数据时，务必调用 `s.Sync()` 完成同步。
+- 当 Domain 节点调用 `s.Bind(uid)` 或修改需要持久同步回源 Edge 节点的会话键值数据时，务必调用 `s.Sync()` 完成同步。
 - 需要获取强类型返回值或感知远端业务错误时，使用会话级同步 RPC：`s.Call(ctx, "Service.Method", req, &resp)`。
 - 无需返回值的单向通知，使用 `s.RPC("Service.Method", payload)`（路由与传输层错误会直接返回给调用方）。
 - 关于自定义分片、故障转移及可插拔服务发现，请参阅[分布式集群](./clustering.md)。

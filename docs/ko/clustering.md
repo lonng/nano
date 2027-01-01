@@ -1,69 +1,77 @@
 ---
 title: "분산 클러스터링"
-description: "gRPC 라우팅, Session.Call, Session.Sync, 사용자 정의 샤딩 및 확장 가능한 서비스 디스커버리를 통해 Coordinator, Gate, Backend 노드로 Nano를 수평 확장합니다."
+description: "gRPC 라우팅, Session.Call, Session.Sync, 사용자 정의 샤딩 및 확장 가능한 Discovery를 갖춘 Unified Node Architecture로 Unified, Seed, Edge, Domain 노드로 Nano를 확장합니다."
 group: production
 order: 10
 ---
 
-# 분산 클러스터링
+# 분산 클러스터링 및 Unified Node Architecture
 
-Nano는 컴포넌트 핸들러를 다시 작성하지 않고도 단일 단독 서버에서 멀티 노드 분산 클러스터로 손쉽게 확장할 수 있습니다. 클라이언트 연결은 **Gate** 노드에서 종단되며, 게임플레이 및 도메인 서비스는 gRPC로 연결된 수평 확장 가능한 **Backend** 노드에서 실행됩니다.
+Nano는 **Unified Node Architecture**를 구현합니다. 모든 프로세스가 동일한 `cluster.Node` 런타임을 실행하며, 비즈니스 로직은 표준 `component.Component` 타입으로 한 번만 작성합니다. 처음에는 모든 역할을 단일 **Unified** 프로세스 안에서 RPC 오버헤드 없이 실행하고, 필요할 때 핸들러를 단 한 줄도 수정하지 않고 gRPC 기반의 **Seed**, **Edge**, **Domain** 노드로 수평 분리할 수 있습니다.
 
-![Nano 아키텍처](../../media/architecture.svg)
+![Nano Unified Node Architecture](../../media/architecture.svg)
 
 ## 노드 역할
 
 | 역할 | 설정 | 책임 |
 | --- | --- | --- |
-| **Coordinator** | `nano.WithCoordinator()` | 클러스터 멤버십을 유지하고 `NewMember` / `DelMember` 업데이트를 브로드캐스트하며, 피어 하트비트를 모니터링(`4 * Heartbeat` 초과 시 제거)하고 Coordinator 재시작 후 피어를 자동으로 재등록합니다. |
-| **Gate** | `nano.WithAdvertiseAddr(coordinator)` + `nano.WithClientAddr(addr)` | TCP, TLS, WebSocket 또는 하이브리드 클라이언트 연결을 종단하고, 핸드셰이크/하트비트를 처리하며, Snowflake 세션 ID를 할당하고 원격 라우트를 gRPC로 백엔드 노드에 포워딩합니다. |
-| **Backend** | `nano.WithAdvertiseAddr(coordinator)` (`ClientAddr` 미설정) | 상태 저장 또는 무상태 도메인 컴포넌트(`Room`, `Match`, `Inventory`, `Chat`)를 호스팅하고, 원본 Gate 노드를 통해 클라이언트에게 투명하게 응답 및 푸시를 전송합니다. |
+| **Unified** | `nano.Listen(addr, nano.WithComponents(...))` (탄력적 수평 확장을 위해 `nano.WithSeed()` + `nano.WithClientAddr(...)` 추가 가능) | 단일 프로세스 안에서 클라이언트 인그레스와 모든 도메인 컴포넌트를 실행합니다. 기본 모드에서는 gRPC 서버를 시작하지 않으며 직렬화 오버헤드 없이 로컬에서 직접 디스패치합니다. |
+| **Seed** | `nano.WithSeed()` | 내장 클러스터 컨트롤 플레인: 클러스터 멤버십을 유지하고 `NewMember` / `DelMember` 업데이트를 브로드캐스트하며, 피어 하트비트를 모니터링(`4 * Heartbeat` 초과 시 제거)하고 Seed 재시작 후 피어를 자가 복구합니다. 비즈니스 트래픽을 전혀 처리하지 않으며 `nano.WithDiscovery`로 완전히 대체할 수 있습니다. |
+| **Edge** | `nano.WithSeedAddr(seed)` (또는 `nano.WithDiscovery`) + `nano.WithClientAddr(addr)` | TCP, TLS, WebSocket, WSS, 하이브리드 또는 사용자 정의 `cluster.Transport` 클라이언트 연결을 종단하는 상태 저장 전송 인그레스입니다. 핸드셰이크/하트비트를 처리하고, Snowflake 세션 ID를 할당하며, 원격 라우트를 gRPC로 포워딩하고 `HandleBatchPush` 브로드캐스트를 팬아웃합니다. |
+| **Domain** | `nano.WithSeedAddr(seed)` (또는 `nano.WithDiscovery`) + `nano.WithComponents(...)` (`ClientAddr` 미설정) | 상태 저장 또는 무상태 도메인 컴포넌트(`Room`, `Match`, `Inventory`, `Chat`)를 호스팅하며 원본 Edge 노드를 통해 클라이언트에게 투명하게 응답, 푸시 및 협업하는 내부 클러스터 노드입니다. |
 
 > [!IMPORTANT]
-> 여러 Gate 노드를 운영하는 경우 클러스터 전역에서 고유한 세션 ID를 보장하기 위해 각 Gate마다 `nano.WithNodeID(id)`로 고유한 Snowflake 노드 ID를 할당해야 합니다.
+> 여러 Edge 노드를 운영하는 경우 클러스터 전역에서 고유한 세션 ID를 보장하기 위해 각 Edge마다 `nano.WithNodeID(id)`로 고유한 Snowflake 노드 ID를 할당해야 합니다.
+
+## 지원되는 배포 토폴로지
+
+1. **Unified (단일 프로세스 풀스택)**: 하나의 프로세스가 gRPC 오버헤드 없이 클라이언트 연결과 모든 도메인 컴포넌트를 처리합니다. 로컬 개발, 인디 게임, 프로세스 단위 샤딩 렐름(realm-per-process) 배포에 적합합니다.
+2. **Elastic Unified (단일 프로세스 시작, 스케일 아웃 준비)**: 하나의 프로세스에 `nano.WithSeed()` + `nano.WithClientAddr(addr)` + `nano.WithComponents(...)`를 조합합니다. 초기에는 단일 바이너리로 실행하다가 트래픽이 증가하면 해당 프로세스의 `ServiceAddr`를 가리키는 추가 `Edge` 또는 `Domain` 노드를 연결하여 확장할 수 있습니다.
+3. **Seed Cluster (외부 의존성 없는 3계층 클러스터)**: 전용 `Seed` 컨트롤 플레인 + 수평 확장되는 `Edge` 인그레스 + 수평 샤딩되는 `Domain` 노드가 gRPC 메시로 직접 통신합니다.
+4. **Discovery Mesh (클라우드 네이티브 / Seed 없는 클러스터)**: 내장 `Seed`를 완전히 제외하고 모든 `Edge` 및 `Domain` 노드에 `nano.WithDiscovery(d)`(etcd, Consul, NATS 또는 Kubernetes Endpoints)를 구성합니다.
 
 ## 최소 클러스터 구성
 
 > [!TIP]
-> [`nano init --template cluster`](./cli.md)를 사용하면 `nano.yaml`과 Docker Compose가 포함된 완전한 Coordinator + Gate + Room 클러스터를 스캐폴딩하고 `nano dev`로 모든 노드를 로컬에서 실행할 수 있습니다.
+> [`nano init --template cluster`](./cli.md)를 사용하면 `nano.yaml`과 Docker Compose가 포함된 완전한 Seed + Edge + Room 클러스터를 스캐폴딩하고 `nano dev`로 모든 노드를 로컬에서 실행할 수 있습니다.
 
 ```go
-// 1. Coordinator 노드
-nano.Listen("coordinator:34567",
-	nano.WithCoordinator(),
-	nano.WithLabel("coordinator"),
-	nano.WithHealthAddr(":18080"),
+// 1. Seed 노드
+nano.Listen("seed:24560",
+	nano.WithSeed(),
+	nano.WithLabel("seed"),
+	nano.WithHealthAddr(":28080"),
 )
 
-// 2. Backend 노드 ("room" 컴포넌트 호스팅)
-nano.Listen("room-1:34580",
-	nano.WithAdvertiseAddr("coordinator:34567", 500*time.Millisecond),
+// 2. Domain 노드 ("room" 컴포넌트 호스팅)
+nano.Listen("room-1:24562",
+	nano.WithSeedAddr("seed:24560", 500*time.Millisecond),
 	nano.WithLabel("room-1"),
 	nano.WithComponents(roomComponents),
-	nano.WithHealthAddr(":18082"),
+	nano.WithHealthAddr(":28082"),
 )
 
-// 3. Gate 노드 (:24590에서 클라이언트 연결 종단)
-nano.Listen("gate-1:34570",
-	nano.WithAdvertiseAddr("coordinator:34567", 500*time.Millisecond),
+// 3. Edge 노드 (:24590에서 클라이언트 연결 종단)
+nano.Listen("edge-1:24561",
+	nano.WithSeedAddr("seed:24560", 500*time.Millisecond),
 	nano.WithClientAddr(":24590"),
 	nano.WithHybridTransport(true),
-	nano.WithNodeID(11),
-	nano.WithLabel("gate-1"),
-	nano.WithComponents(gateComponents),
-	nano.WithHealthAddr(":18081"),
+	nano.WithNodeID(1),
+	nano.WithLabel("edge-1"),
+	nano.WithComponents(edgeComponents),
+	nano.WithHealthAddr(":28081"),
 )
 ```
 
 ## 실제 세션 미러링 및 `Session.Sync()`
 
-Gate 노드가 클라이언트 요청 또는 알림을 Backend 노드로 포워딩하면, Nano는 백엔드의 `*session.Session`에 클라이언트의 실제 식별 정보를 미러링합니다.
+Edge 노드가 클라이언트 요청 또는 알림을 Domain 노드로 포워딩하면, Nano는 Domain의 `*session.Session`에 클라이언트의 실제 식별 정보를 미러링합니다.
 
-- `s.ID()`는 Gate의 Snowflake 세션 ID와 일치합니다.
+- `s.ID()`는 Edge 노드의 Snowflake 세션 ID와 일치합니다.
 - `s.UID()`는 바인딩된 사용자 ID를 반영합니다.
 - `s.RemoteAddr()`은 (`0.0.0.0:0`이 아닌) 실제 클라이언트 네트워크 주소를 반환합니다.
 
-Backend 노드에서 UID를 바인딩(`s.Bind(uid)`)하거나 원본 Gate 노드에 유지되어야 하는 세션 키-값 상태(`s.Set("tier", "vip")`)를 수정한 경우 반드시 **`s.Sync()`**를 호출해야 합니다.
+Domain 노드에서 UID를 바인딩(`s.Bind(uid)`)하거나 원본 Edge 노드에 유지되어야 하는 세션 키-값 상태(`s.Set("tier", "vip")`)를 수정한 경우 반드시 **`s.Sync()`**를 호출해야 합니다.
 
 ```go
 func (r *Room) Join(s *session.Session, req *JoinReq) error {
@@ -84,7 +92,7 @@ Nano의 모든 노드 간 호출은 `*session.Session`에 고정되어 사용자
 
 ### 동기식 요청-응답 (`s.Call`)
 
-다른 서비스(Gate → Backend 또는 Backend → Backend)로부터 타입이 지정된 응답이나 구조화된 원격 오류가 필요한 경우 `s.Call(ctx, route, req, &resp)`를 사용합니다.
+다른 서비스(Edge → Domain 또는 Domain → Domain)로부터 타입이 지정된 응답이나 구조화된 원격 오류가 필요한 경우 `s.Call(ctx, route, req, &resp)`를 사용합니다.
 
 ```go
 var resp ComputeResp
@@ -108,7 +116,7 @@ if err := s.RPC("audit.RecordLogin", &LoginEvent{UID: s.UID()}); err != nil {
 
 ## 고정 라우팅(Sticky Routing)과 사용자 정의 샤딩
 
-세션이 특정 서비스 이름의 백엔드 인스턴스와 한 번 통신하면 Nano는 해당 바인딩을 `s.Router()`에 기록하여 이후 요청도 동일한 상태 저장 인스턴스로 고정(sticky) 라우팅합니다.
+세션이 특정 서비스 이름의 Domain 인스턴스와 한 번 통신하면 Nano는 해당 바인딩을 `s.Router()`에 기록하여 이후 요청도 동일한 상태 저장 인스턴스로 고정(sticky) 라우팅합니다.
 
 결정론적 샤딩(예: `s.UID()` 또는 매치 ID를 해싱하여 여러 `room` 샤드로 분배)을 구현하려면 `nano.WithRemoteServiceRoute`를 등록하십시오.
 
@@ -135,23 +143,23 @@ nano.WithRemoteServiceRoute(func(
 
 활성 세션을 다른 샤드로 이전해야 하는 경우(예: 방 이동)에는 `s.Router().Delete("room")`으로 기존 고정 라우팅 항목을 삭제하십시오.
 
-## Gate 간 일괄 팬아웃
+## Edge 간 일괄 팬아웃
 
-백엔드 컴포넌트가 `group.Broadcast(route, v)` 또는 `group.Multicast(route, v, filter)`를 호출하면 다음 순서로 동작합니다.
+Domain 컴포넌트가 `group.Broadcast(route, v)` 또는 `group.Multicast(route, v, filter)`를 호출하면 다음 순서로 동작합니다.
 
 1. Nano가 `v`를 한 번만 직렬화합니다.
-2. 세션들을 각자의 원본 `gateAddr` 기준으로 그룹화합니다(`session.BatchPusher`).
-3. 플레이어당 하나씩 RPC를 보내는 대신 **Gate 노드당 하나의 `HandleBatchPush` gRPC 호출**을 전송하여 대규모 방이나 월드 브로드캐스트 시 노드 간 트래픽을 대폭 절감합니다.
+2. 세션들을 각자의 원본 `edgeAddr` 기준으로 그룹화합니다(`session.BatchPusher`).
+3. 플레이어당 하나씩 RPC를 보내는 대신 **Edge 노드당 하나의 `HandleBatchPush` gRPC 호출**을 전송하여 대규모 방이나 월드 브로드캐스트 시 노드 간 트래픽을 대폭 절감합니다.
 
 ## 장애 복구 및 우아한 정리
 
-- **백엔드 장애 조치(Failover)**: 백엔드가 `4 * Heartbeat` 동안 하트비트를 보내지 않으면 Coordinator가 해당 노드를 제거하고 모든 피어에 `DelMember`를 브로드캐스트합니다. 모든 Gate는 `s.Router()`에서 장애 노드를 가리키는 만료된 고정 바인딩을 자동으로 무효화하여 활성 클라이언트 세션이 정상 백엔드로 투명하게 재라우팅되도록 합니다.
-- **Coordinator 재시작 자가 복구**: 기존 Gate 및 Backend 피어들은 주기적 하트비트를 계속 전송하며, Coordinator가 재시작되면 활성 클라이언트 연결을 끊지 않고 자동으로 재등록합니다.
-- **연쇄 `SessionClosed` 전파**: 클라이언트 연결이 끊어지거나 Gate가 `SIGTERM`을 수신해 `Node.Shutdown()`을 실행하면, Nano는 해당 세션이 실제로 방문했던 백엔드 노드에 대해서만 `SessionClosed`를 전달합니다. 백엔드 노드 역시 `s.Router()`에 기록된 하위 피어들로 `SessionClosed`를 연쇄 전파하여 다중 홉 호출 체인 전반에서 세션 누수가 전혀 발생하지 않도록 보장합니다.
+- **Domain 장애 조치(Failover)**: Domain 노드가 `4 * Heartbeat` 동안 하트비트를 보내지 않으면 Seed 노드가 해당 노드를 제거하고 모든 피어에 `DelMember`를 브로드캐스트합니다. 모든 Edge는 `s.Router()`에서 장애 노드를 가리키는 만료된 고정 바인딩을 자동으로 무효화하여 활성 클라이언트 세션이 정상 Domain 노드로 투명하게 재라우팅되도록 합니다.
+- **Seed 재시작 자가 복구**: 기존 Edge 및 Domain 피어들은 주기적 하트비트를 계속 전송하며, Seed 노드가 재시작되면 활성 클라이언트 연결을 끊지 않고 자동으로 재등록합니다.
+- **연쇄 `SessionClosed` 전파**: 클라이언트 연결이 끊어지거나 Edge가 `SIGTERM`을 수신해 `Node.Shutdown()`을 실행하면, Nano는 해당 세션이 실제로 방문했던 Domain 노드에 대해서만 `SessionClosed`를 전달합니다. Domain 노드 역시 `s.Router()`에 기록된 하위 피어들로 `SessionClosed`를 연쇄 전파하여 다중 홉 호출 체인 전반에서 세션 누수가 전혀 발생하지 않도록 보장합니다.
 
 ## 확장 가능한 서비스 디스커버리 (`cluster.Discovery`)
 
-Nano의 내장 Coordinator 노드 대신 etcd, Consul, NATS, Kubernetes Endpoints 같은 외부 레지스트리를 사용하려면 `cluster.Discovery`를 구현하고 `nano.WithDiscovery(d)`로 전달하십시오.
+Nano의 내장 Seed 노드 대신 etcd, Consul, NATS, Kubernetes Endpoints 같은 외부 레지스트리를 사용하려면 `cluster.Discovery`를 구현하고 `nano.WithDiscovery(d)`로 전달하십시오.
 
 ```go
 type Discovery interface {

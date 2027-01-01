@@ -26,7 +26,7 @@ go get github.com/nano-ecosystem/nano
 
 ```bash
 go install github.com/nano-ecosystem/nano/cmd/nano@latest
-nano init --template standalone mygame
+nano init --template unified mygame
 ```
 
 ## 핵심 개념
@@ -85,7 +85,7 @@ Nano는 기본적으로 Protocol Buffers(`serialize/protobuf`)를 사용합니�
 
 ### 그룹
 
-`*nano.Group`은 `Broadcast` 및 조건부 `Multicast`를 통해 효율적인 팬아웃(fan-out)을 수행할 수 있도록 이름이 지정된 세션 집합을 관리합니다. 호출당 페이로드를 한 번만 직렬화하여 일치하는 모든 세션에 푸시합니다. 클러스터 모드에서는 동일한 Gate 노드에 속한 세션으로 향하는 푸시를 자동으로 단일 일괄 RPC(`HandleBatchPush`)로 병합합니다.
+`*nano.Group`은 `Broadcast` 및 조건부 `Multicast`를 통해 효율적인 팬아웃(fan-out)을 수행할 수 있도록 이름이 지정된 세션 집합을 관리합니다. 호출당 페이로드를 한 번만 직렬화하여 일치하는 모든 세션에 푸시합니다. 클러스터 모드에서는 동일한 Edge 노드에 속한 세션으로 향하는 푸시를 자동으로 단일 일괄 RPC(`HandleBatchPush`)로 병합합니다.
 
 ### 메시지 유형
 
@@ -242,7 +242,7 @@ curl http://127.0.0.1:18080/stats
 
 ## 다음 단계
 
-- [Nano CLI](./cli.md)에서 단독 또는 멀티 노드 클러스터를 스캐폴딩하고 `nano dev` 및 `nano stats`로 로컬에서 실행하는 방법을 확인하십시오.
+- [Nano CLI](./cli.md)에서 Unified 또는 멀티 노드 클러스터를 스캐폴딩하고 `nano dev` 및 `nano stats`로 로컬에서 실행하는 방법을 확인하십시오.
 - [설계 패턴](./design_patterns.md)에서 단일 고루틴 스케줄링, 비동기 I/O, `LocalScheduler`, `KeyedQueue`를 살펴보십시오.
 - [통신 프로토콜](./communication_protocol.md)과 [라우트 압축](./route_compression.md)에서 와이어 프레이밍 구조를 이해하십시오.
-- [분산 클러스터링](./clustering.md)에서 Coordinator, Gate, Backend 노드로 수평 확장하는 방법을 확인하십시오.
+- [분산 클러스터링](./clustering.md)에서 Unified, Seed, Edge, Domain 노드로 수평 확장하는 방법을 확인하십시오.

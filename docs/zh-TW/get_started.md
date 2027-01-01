@@ -26,7 +26,7 @@ go get github.com/nano-ecosystem/nano
 
 ```bash
 go install github.com/nano-ecosystem/nano/cmd/nano@latest
-nano init --template standalone mygame
+nano init --template unified mygame
 ```
 
 ## 核心概念
@@ -85,7 +85,7 @@ Nano 預設使用 Protocol Buffers（`serialize/protobuf`）。若要改用 JSON
 
 ### 群組
 
-`*nano.Group` 維護一組具名 Session 集合，透過 `Broadcast` 與帶篩選條件的 `Multicast` 實現高效扇出推播。每次呼叫只會將酬載序列化一次，再推播給所有符合條件的 Session。在叢集模式下，指向同一個 Gate 節點的推播會自動合併為單次批次 RPC（`HandleBatchPush`）。
+`*nano.Group` 維護一組具名 Session 集合，透過 `Broadcast` 與帶篩選條件的 `Multicast` 實現高效扇出推播。每次呼叫只會將酬載序列化一次，再推播給所有符合條件的 Session。在叢集模式下，指向同一個 Edge 節點的推播會自動合併為單次批次 RPC（`HandleBatchPush`）。
 
 ### 訊息型別
 
@@ -242,7 +242,7 @@ curl http://127.0.0.1:18080/stats
 
 ## 下一步
 
-- 閱讀 [Nano CLI](./cli.md)，學習快速建立單機或多節點叢集骨架，並以 `nano dev` 與 `nano stats` 在本機執行與診斷。
+- 閱讀 [Nano CLI](./cli.md)，學習快速建立 Unified 或多節點叢集骨架，並以 `nano dev` 與 `nano stats` 在本機執行與診斷。
 - 閱讀[設計模式](./design_patterns.md)，深入了解單一 goroutine 排程、非同步 I/O、`LocalScheduler` 與 `KeyedQueue`。
 - 閱讀[通訊協定](./communication_protocol.md)與[路由壓縮](./route_compression.md)，掌握二進位網路封包格式。
-- 閱讀[分散式叢集](./clustering.md)，學習如何水平擴展至 Coordinator、Gate 與 Backend 節點。
+- 閱讀[分散式叢集](./clustering.md)，學習如何水平擴展至 `Unified`、`Seed`、`Edge` 與 `Domain` 節點。

@@ -70,7 +70,7 @@ To isolate a component (for example, each game table/room) onto its own goroutin
 
 ## 5. Session Groups (`nano.Group`)
 
-`nano.Group` is concurrency-safe and serializes payloads **once** per `Broadcast` / `Multicast` (and coalesces cross-gate pushes into a single `HandleBatchPush` RPC per gate in clusters):
+`nano.Group` is concurrency-safe and serializes payloads **once** per `Broadcast` / `Multicast` (and coalesces cross-edge pushes grouped by `edgeAddr` into a single `HandleBatchPush` RPC per Edge node in clusters):
 
 ```go
 g := nano.NewGroup("table-42")

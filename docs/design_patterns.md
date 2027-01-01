@@ -90,14 +90,14 @@ Use `nano.Group` whenever broadcasting or multicasting to multiple sessions:
 
 - `Group.Broadcast(route, v)` serializes `v` once and delivers it to all members.
 - `Group.Multicast(route, v, filter)` serializes `v` once and delivers only to sessions where `filter(s)` returns `true`.
-- In distributed clusters, `Group` groups backend sessions by originating gate node and sends one `HandleBatchPush` RPC per gate instead of `N` individual push RPCs.
+- In distributed clusters, `Group` groups Domain sessions by originating Edge node and sends one `HandleBatchPush` RPC per Edge instead of `N` individual push RPCs.
 - Always call `group.Leave(s)` inside `session.Lifetime.OnClosed` to prevent stale references.
 
 ## 7. Distributed Session Ownership and Cluster Calls
 
 In multi-node clusters:
 
-- Call `s.Sync()` on a backend node after calling `s.Bind(uid)` or updating session KV keys that must persist back to the originating gate node.
+- Call `s.Sync()` on a Domain node after calling `s.Bind(uid)` or updating session KV keys that must persist back to the originating Edge node.
 - Use `s.Call(ctx, "Service.Method", req, &resp)` for synchronous session-scoped RPCs with typed responses and remote error propagation.
 - Use `s.RPC("Service.Method", payload)` for fire-and-forget session-scoped notifications (routing and transport errors are returned to the caller).
 - See [Distributed Clustering](./clustering.md) for sharding, failover, and pluggable service discovery.

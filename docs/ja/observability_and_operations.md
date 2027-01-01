@@ -23,13 +23,14 @@ Nano は、外部依存ゼロのテレメトリフック、Kubernetes 対応の�
 
 ```json
 {
-  "serviceAddr": "gate-1:34571",
-  "label": "gate-1",
+  "serviceAddr": "edge-1:24561",
+  "label": "edge-1",
+  "role": "edge",
   "ready": true,
   "connections": 1420,
   "activeSessions": 1420,
   "schedulerQueueDepth": 0,
-  "localServices": ["gate"],
+  "localServices": ["edge"],
   "remoteServices": ["chat", "room"],
   "clusterMembers": 5
 }
@@ -67,8 +68,8 @@ Nano プロセスが `SIGINT`、`SIGQUIT`、`SIGTERM` を受信したとき（�
 1. `ready = false` に設定し、`/readyz` が即座に `503 Service Unavailable` を返すようにして、ロードバランサーからの新規トラフィック流入を止めます。
 2. 各コンポーネントの `BeforeShutdown()` および `Shutdown()` フックを登録の逆順で実行します。
 3. クラスターのハートビート goroutine を停止します。
-4. Gate／スタンドアロンノードでは、アクティブなクライアントセッションをドレインし、経由済みのすべての Backend ノードへ `SessionClosed` を配信したうえでクライアント接続を閉じます。
-5. Coordinator（または外部の `cluster.Discovery`）から自ノードの登録を解除します。
+4. Edge／Unified ノードでは、アクティブなクライアントセッションをドレインし、経由済みのすべての Domain ノードへ `SessionClosed` を配信したうえでクライアント接続を閉じます。
+5. Seed ノード（または外部の `cluster.Discovery`）から自ノードの登録を解除します。
 6. アウトバウンド gRPC 接続プール、クライアントリスナー、HTTP ヘルスサーバーをクローズし、`grpc.Server.GracefulStop()` を呼び出します。
 
 ## Kubernetes デプロイメント例
@@ -77,31 +78,31 @@ Nano プロセスが `SIGINT`、`SIGQUIT`、`SIGTERM` を受信したとき（�
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: nano-gate
+  name: nano-edge
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: nano-gate
+      app: nano-edge
   template:
     metadata:
       labels:
-        app: nano-gate
+        app: nano-edge
     spec:
       terminationGracePeriodSeconds: 30
       containers:
-        - name: gate
+        - name: edge
           image: ghcr.io/your-org/nano-game:latest
           args:
-            - --role=gate
-            - --coordinator=nano-coordinator:34567
+            - --role=edge
+            - --seed=nano-seed:24560
             - --client-addr=:24590
-            - --health-addr=:18081
+            - --health-addr=:28081
           ports:
             - name: client
               containerPort: 24590
             - name: health
-              containerPort: 18081
+              containerPort: 28081
           livenessProbe:
             httpGet:
               path: /healthz
@@ -121,16 +122,16 @@ spec:
 Nano には、5 つの Docker Compose トポロジーと 4 つの並列 GitHub Actions ワークフローを備えた完全なコンテナ化エンドツーエンドテストフレームワーク（[`tests/e2e`](../../tests/e2e/README.md)）が同梱されています。
 
 ```bash
-# スタンドアロン TCP、TLS 1.2+、IPFilter、MaxConnections、HandshakeTimeout、SingleSession、Hybrid TCP+WS
-make e2e-standalone-tcp-tls
-make e2e-standalone-hybrid
+# Unified TCP、TLS 1.2+、IPFilter、MaxConnections、HandshakeTimeout、SingleSession、Hybrid TCP+WS
+make e2e-unified-tcp-tls
+make e2e-unified-hybrid
 
-# マルチノードクラスタールーティング、Session.Sync、Session.Call、クロスゲート一括プッシュ、KeyedQueue
+# マルチノードクラスタールーティング、Session.Sync、Session.Call、クロスエッジ一括プッシュ、KeyedQueue
 make e2e-cluster-minimal
 make e2e-cluster-sharded
 make e2e-examples-cluster
 
-# 実コンテナ障害注入（docker kill、Coordinator 再起動、Gate SIGTERM）および 48 クライアント負荷・リーク検証
+# 実コンテナ障害注入（docker kill、Seed 再起動、Edge SIGTERM）および 48 クライアント負荷・リーク検証
 make e2e-chaos
 make e2e-stress
 ```

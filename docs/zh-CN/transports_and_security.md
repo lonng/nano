@@ -65,7 +65,7 @@ nano.Listen(":3250",
 
 ## 连接治理与防滥用保护
 
-面向公网暴露的 Gate 与单机节点建议开启 Nano 内置的传输层防护机制：
+面向公网暴露的 Edge 与 Unified 节点建议开启 Nano 内置的传输层防护机制：
 
 ```go
 nano.Listen(":3250",
@@ -118,5 +118,5 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 ## 单会话顶号限制与服务端主动踢出
 
 - **重复登录自动顶号**：启用 `nano.WithSingleSession("duplicate login")` 后，当同一 UID 再次在该节点完成绑定时，旧会话会自动收到协议级 `packet.Kick` 通知帧（`{"reason":"duplicate login"}`）并断开。
-- **手动踢出**：既可以对单个会话调用 `s.Kick("maintenance")`，也可以在 Gate/单机节点上使用 `node.SessionsByUID(uid)` 与 `node.KickByUID(uid, "account suspended")` 按用户维度精准踢出。
+- **手动踢出**：既可以对单个会话调用 `s.Kick("maintenance")`，也可以在 Edge/Unified 节点上使用 `node.SessionsByUID(uid)` 与 `node.KickByUID(uid, "account suspended")` 按用户维度精准踢出。
 - **集群内网 gRPC 加密**：默认情况下，节点间 gRPC 面向可信私有 VPC 或 Docker 内网采用明文通信。在零信任网络环境中，可通过 `nano.WithGRPCOptions(grpc.WithTransportCredentials(creds))` 启用 mTLS 双向认证。

@@ -12,11 +12,11 @@ Resolve `references/` paths relative to this skill directory:
 
 When working inside a `nano-ecosystem/nano` checkout, also consult `AGENTS.md`, `CONTRIBUTING.md`, and the relevant page under `docs/dev/`.
 
-## 1. Scope & Architecture Gate
+## 1. Scope & Architecture Check
 
 Before writing code, verify the change belongs in **`nano-ecosystem/nano` Core** rather than **`nano-ecosystem`**:
 
-- **Belongs in `nano-ecosystem/nano` Core**: Wire protocol, transports (TCP/TLS/WS/Hybrid/`cluster.Transport` interface), scheduler, session/group lifecycle, component reflection, built-in Coordinator + gRPC clustering, `cluster.Discovery`/`cluster.Metrics` interfaces, protobuf/JSON serializers, zero-dependency `nano` CLI (`cmd/nano`, `internal/cli`), examples, E2E tests, docs, website, and Agent Skills.
+- **Belongs in `nano-ecosystem/nano` Core**: Wire protocol, transports (TCP/TLS/WS/Hybrid/`cluster.Transport` interface), scheduler, session/group lifecycle, component reflection, Unified Node Architecture (`Unified`, `Seed`, `Edge`, `Domain`) + gRPC clustering (`clusterpb` `service Seed`, `edgeAddr`), `cluster.Discovery`/`cluster.Metrics` interfaces, protobuf/JSON serializers, zero-dependency `nano` CLI (`cmd/nano`, `internal/cli`), examples, E2E tests, docs, website, and Agent Skills.
 - **Belongs in [`github.com/nano-ecosystem`](https://github.com/nano-ecosystem)**: External-dependency plugins (etcd, Consul, NATS, Kubernetes discovery; KCP/QUIC transports; Prometheus/OpenTelemetry exporters; Redis/database adapters; client SDKs). Do **not** add heavy external SDK dependencies to `nano-ecosystem/nano`'s `go.mod`.
 - **One concern per PR**: Keep PRs small, focused, and independently reviewable. Do not mix unrelated refactors or formatting churn with a bug fix or feature.
 
@@ -73,10 +73,10 @@ Use **Conventional Commits** with an imperative, single-line subject (`<= 70` ch
 Allowed types: `feat`, `fix`, `refactor`, `docs`, `test`, `perf`, `build`, `ci`, `chore`.
 
 Examples:
-- `fix(cluster): drain mirrored backend sessions on gate disconnect`
+- `fix(cluster): drain mirrored domain sessions on edge disconnect`
 - `feat(session): add synchronous request-response Session.Call RPC`
 - `docs(clustering): document custom cluster.Discovery interface`
-- `test(e2e): add backend kill failover chaos test`
+- `test(e2e): add domain kill failover chaos test`
 
 Rules:
 - Match the PR title to the same Conventional Commits format (PRs are merged via **Squash and Merge**).
@@ -113,7 +113,7 @@ Explain the bug, root cause, or feature gap in 2–4 sentences.
 ## 7. CI & Merge Hygiene
 
 1. Push the branch and open the PR with `gh pr create`.
-2. Watch all 12 parallel GitHub Actions checks (`Go` incl. `CLI Scaffold & Cross-Compile E2E`, `Website`, `E2E Standalone`, `E2E Cluster`, `E2E Resilience`) until every check is green:
+2. Watch all 12 parallel GitHub Actions checks (`Go` incl. `CLI Scaffold & Cross-Compile E2E`, `Website`, `E2E Unified`, `E2E Cluster`, `E2E Resilience`) until every check is green:
 
    ```bash
    gh pr checks <pr-number> --watch

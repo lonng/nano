@@ -26,7 +26,7 @@ go get github.com/nano-ecosystem/nano
 
 ```bash
 go install github.com/nano-ecosystem/nano/cmd/nano@latest
-nano init --template standalone mygame
+nano init --template unified mygame
 ```
 
 ## 核心概念
@@ -85,7 +85,7 @@ Nano 默认采用 Protocol Buffers（`serialize/protobuf`）进行序列化；�
 
 ### 分组
 
-`*nano.Group` 用于维护一组具名会话集合，提供高效的广播（`Broadcast`）和条件组播（`Multicast`）扇出能力。每次调用仅序列化一次消息载荷，并分发至所有匹配的会话。在分布式集群模式下，发往同一 Gate 网关节点的推送会自动合并为单次批量 RPC（`HandleBatchPush`）。
+`*nano.Group` 用于维护一组具名会话集合，提供高效的广播（`Broadcast`）和条件组播（`Multicast`）扇出能力。每次调用仅序列化一次消息载荷，并分发至所有匹配的会话。在分布式集群模式下，发往同一 Edge 节点的推送会自动合并为单次批量 RPC（`HandleBatchPush`）。
 
 ### 消息类型
 
@@ -242,7 +242,7 @@ curl http://127.0.0.1:18080/stats
 
 ## 下一步
 
-- 阅读[Nano CLI](./cli.md)，了解如何快速初始化单机或多节点集群并通过 `nano dev`、`nano stats` 在本地运行调试。
+- 阅读[Nano CLI](./cli.md)，了解如何快速初始化 Unified 或多节点集群并通过 `nano dev`、`nano stats` 在本地运行调试。
 - 阅读[设计模式](./design_patterns.md)，深入理解单协程调度、异步 I/O、`LocalScheduler` 与 `KeyedQueue`。
 - 阅读[通信协议](./communication_protocol.md)与[路由压缩](./route_compression.md)，掌握底层二进制报文结构。
-- 阅读[分布式集群](./clustering.md)，了解如何水平扩展至 Coordinator、Gate 与 Backend 多节点架构。
+- 阅读[分布式集群](./clustering.md)，了解如何水平扩展至 `Unified`、`Seed`、`Edge` 与 `Domain` 节点架构。

@@ -32,8 +32,8 @@ Nano 非常适合实时多人在线游戏、社交游戏、手游后端以及各
 - **组件化架构**：将业务处理函数组织为可复用的组件，提供完整的生命周期钩子（`Init`、`AfterInit`、`BeforeShutdown`、`Shutdown`）、环绕式中间件（`WithMiddleware`）、统一错误处理（`WithErrorHandler`）以及基于反射的自动路由注册。
 - **单协程顺序调度**：默认在单一主逻辑协程中顺序执行所有处理器与定时器，天然消除游戏业务逻辑中的锁竞争；同时提供按组件绑定的 `scheduler.LocalScheduler` 和 `scheduler.KeyedQueue`，满足高并发场景的横向扩展需求。
 - **灵活的传输层与连接治理**：原生支持裸 TCP（明文与 TLS）、WebSocket（WS/WSS）、单端口 TCP+WebSocket 混合复用（`WithHybridTransport`）以及可插拔 `cluster.Transport`（如 KCP/QUIC），并内置最大连接数限制（`WithMaxConnections`）、握手超时控制与 IP 过滤。
-- **内置分布式集群**：从单机服务器无缝平滑扩展至分布式集群（支持内置 Coordinator 或自定义 `cluster.Discovery`、Gate 网关与 Backend 后端节点），提供粘性会话路由、会话状态同步（`s.Sync`）、会话级请求-响应 RPC（`s.Call`）、跨网关批量推送及服务端主动踢人（`s.Kick`）。
-- **官方零依赖 CLI（`nano`）**：快速初始化单机或集群项目（`nano init`）、生成组件与集群节点（`nano add`）、在本地通过 `/readyz` 就绪门控与热重载运行多节点拓扑（`nano dev`），以及实时查看 `/stats` 状态（`nano stats`）。
+- **Unified Node 架构与内置分布式集群**：既可在单个零 RPC 开销的 **Unified** 进程内运行全部角色，也可通过 gRPC 水平扩展至 **Seed**（或可插拔 `cluster.Discovery`）、**Edge** 与 **Domain** 节点，提供粘性会话路由、会话状态同步（`s.Sync`）、会话级请求-响应 RPC（`s.Call`）、跨 Edge 批量推送及服务端主动踢人（`s.Kick`）。
+- **官方零依赖 CLI（`nano`）**：快速初始化 Unified 或集群项目（`nano init`）、生成组件与集群节点（`nano add`）、在本地通过 `/readyz` 就绪门控与热重载运行多节点拓扑（`nano dev`），以及实时查看 `/stats` 状态（`nano stats`）。
 - **可插拔序列化、管道与可观测性**：内置 Protocol Buffers（默认）与 JSON 序列化器、带版本缓存的路由字典压缩、支持合并广播/组播的会话分组、上下行消息管道、指标采集钩子（`WithMetrics`）以及 `/healthz` / `/readyz` / `/stats` 探针端点（`WithHealthAddr`）。
 
 ## 架构概览
@@ -42,7 +42,7 @@ Nano 将传输层分帧、消息拦截管道、单协程组件执行引擎与可
 
 ![Nano 架构图](../../media/architecture.svg)
 
-一个 Nano 服务器由一个或多个[组件](./get_started.md#组件)构成，每个组件通过 `<Component>.<Handler>` 路由对外暴露处理方法。当客户端发送请求（Request）或通知（Notify）时，Nano 会解码数据包、执行上行管道钩子、将载荷反序列化为处理器参数类型，并分发至本地调度器执行，或通过 gRPC 转发至远端后端节点：
+一个 Nano 服务器由一个或多个[组件](./get_started.md#组件)构成，每个组件通过 `<Component>.<Handler>` 路由对外暴露处理方法。当客户端发送请求（Request）或通知（Notify）时，Nano 会解码数据包、执行上行管道钩子、将载荷反序列化为处理器参数类型，并分发至本地调度器执行，或通过 gRPC 转发至远端 Domain 节点：
 
 - `*session.Session`：代表已连接的客户端会话，维护连接级状态数据。
 - `*PayloadType` 或 `[]byte`：反序列化后的请求结构体，或原始二进制字节切片。
@@ -168,7 +168,7 @@ func (m *PlayerManager) Login(s *session.Session, req *LoginRequest) error {
 
 ### 分布式集群
 
-Nano 原生支持多节点集群部署。Gate 网关节点负责承载客户端 TCP/WebSocket 长连接，并将业务请求通过 gRPC 透明路由至后端服务节点。
+Nano 采用 **Unified Node 架构**（`Unified`、`Seed`、`Edge`、`Domain`）。你可以从单个 Unified 进程起步，随后无需重写组件处理器，即可将有状态的 **Edge** 接入节点与 **Domain** 业务服务节点拆分为基于 gRPC 通信的水平扩展集群。
 
 完整可运行的集群代码请参考[分布式聊天室集群示例](../../examples/cluster)与[自定义远端服务路由示例](../../examples/customerroute)。
 
@@ -198,7 +198,7 @@ Nano 原生支持多节点集群部署。Gate 网关节点负责承载客户端 
 | [设计模式](./design_patterns.md) | 单协程调度、异步 I/O、`LocalScheduler`、`KeyedQueue`、中间件与管道 |
 | [通信协议](./communication_protocol.md) | 报文分帧、握手协商（`user`、`500`/`501`、`dictVersion`）、心跳与 `Kick` |
 | [路由压缩](./route_compression.md) | 2 字节路由字典编码与基于 SHA-256 `dictVersion` 的重连缓存 |
-| [分布式集群](./clustering.md) | Coordinator/Gate/Backend 拓扑、`Session.Sync`、`Session.Call`、自定义分片、批量推送与 `Discovery` |
+| [分布式集群](./clustering.md) | Unified Node 架构（`Unified`/`Seed`/`Edge`/`Domain`）、`Session.Sync`、`Session.Call`、自定义分片、批量推送与 `Discovery` |
 | [传输层与安全](./transports_and_security.md) | TCP、原生 TCP TLS 1.2+、WS/WSS、单端口混合传输、自定义 `Transport`、连接治理与 `SingleSession` |
 | [可观测性与运维](./observability_and_operations.md) | `MetricsHooks`、`/healthz`/`/readyz`/`/stats`、Kubernetes 部署、优雅退出与 E2E 测试 |
 | [配置参考](./configuration_reference.md) | 完整的 `nano.Option`、`component.Option`、`session` 与 `scheduler` API 参考 |
@@ -219,9 +219,9 @@ Nano 原生支持多节点集群部署。Gate 网关节点负责承载客户端 
 
 - [WebSocket 聊天室](../../examples/demo/chat) — 约 100 行 Go 代码实现的完整聊天服务器
 - [小蝌蚪实时互动 Demo](../../examples/demo/tadpole) — 实时多人浏览器互动示例
-- [分布式集群聊天室](../../examples/cluster) — 多节点 Coordinator、Gate 与 Chat 服务协作示例
-- [自定义远端服务路由](../../examples/customerroute) — 自定义后端分片路由选择示例
-- [Nano 麻将服务器](https://github.com/nano-ecosystem/nanoserver) — 真实生产级多人棋牌游戏后端
+- [分布式集群聊天室](../../examples/cluster) — 多节点 Seed、Edge 与 Chat Domain 服务协作示例
+- [自定义远端服务路由](../../examples/customerroute) — 自定义 Domain 分片路由选择示例
+- [Nano 麻将服务器](https://github.com/nano-ecosystem/nanoserver) — 真实生产级多人游戏服务器
 
 ## 开发指南
 
@@ -235,10 +235,10 @@ go test -v -race -count=1 ./...
 
 ### 容器化端到端（E2E）测试
 
-Nano 在 [`tests/e2e`](../../tests/e2e/README.md) 中提供了一套多拓扑容器化 E2E 测试套件，覆盖单机 TCP/TLS/Hybrid 传输、多节点分片集群、`examples/cluster`、容器故障注入混沌测试以及高并发压测：
+Nano 在 [`tests/e2e`](../../tests/e2e/README.md) 中提供了一套多拓扑容器化 E2E 测试套件，覆盖 Unified 节点 TCP/TLS/Hybrid 传输、多节点分片集群、`examples/cluster`、容器故障注入混沌测试以及高并发压测：
 
 ```bash
-make e2e-standalone-tcp-tls
+make e2e-unified-tcp-tls
 make e2e-cluster-sharded
 make e2e-chaos
 # 或依次运行全部拓扑：

@@ -28,7 +28,7 @@ Pass these functional options to `nano.Listen(addr, opts...)`.
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `WithClientAddr(addr string)` | `addr` in standalone mode | Client-facing TCP/WebSocket listen address on Gate or Standalone nodes. |
+| `WithClientAddr(addr string)` | `addr` in unified mode | Client-facing TCP/WebSocket listen address on Unified or Edge nodes. |
 | `WithWebSocket(enable bool)` | `false` | Enables WebSocket transport (`ws://` or `wss://`) instead of raw TCP. |
 | `WithHybridTransport(enable bool)` | `false` | Enables single-port raw TCP + WebSocket multiplexing. |
 | `WithWSPath(path string)` | `""` (`"/"`) | HTTP path registered for WebSocket upgrades (for example, `"/nano"`). |
@@ -64,15 +64,15 @@ Pass these functional options to `nano.Listen(addr, opts...)`.
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `WithCoordinator()` | `false` | Configures the node as the built-in cluster Coordinator. |
-| `WithAdvertiseAddr(addr string, retry ...time.Duration)` | `""` (retry `3s`) | Coordinator service address that Gate and Backend nodes register with. |
+| `WithSeed()` | `false` | Enables the built-in Seed control plane for member registration, heartbeats, and topology broadcasts. |
+| `WithSeedAddr(addr string, retry ...time.Duration)` | `""` (retry `3s`) | Seed node address that Edge and Domain nodes register with. |
 | `WithLabel(label string)` | `""` | Human-readable node label exposed in cluster metadata and `/stats`. |
-| `WithNodeID(id uint64)` | OS PID | Unique Snowflake node ID for multi-gate session ID generation. |
-| `WithRemoteServiceRoute(fn)` | Random selection | Deterministic custom backend selector for stateful sharding. |
+| `WithNodeID(id uint64)` | OS PID | Unique Snowflake node ID for multi-edge session ID generation. |
+| `WithRemoteServiceRoute(fn)` | Random selection | Deterministic custom Domain selector for stateful sharding. |
 | `WithRPCTimeout(d time.Duration)` | `10s` | Context deadline for inter-node gRPC calls (`<= 0` disables timeout). |
 | `WithGRPCOptions(opts ...grpc.DialOption)` | Insecure credentials | Appends custom gRPC dial options (such as mTLS) for inter-node links. |
-| `WithUnregisterCallback(fn)` | `nil` | Invoked on the Coordinator node when a peer unregisters or times out. |
-| `WithDiscovery(d cluster.Discovery)` | Built-in Coordinator | Plugs in an external discovery backend (etcd, Consul, NATS, Kubernetes). |
+| `WithUnregisterCallback(fn)` | `nil` | Invoked on the Seed node when a peer unregisters or times out. |
+| `WithDiscovery(d cluster.Discovery)` | Built-in Seed | Plugs in an external discovery backend (etcd, Consul, NATS, Kubernetes). |
 
 ## Component Options (`component.Option`)
 
@@ -96,11 +96,11 @@ Pass these options to `components.Register(comp, opts...)`:
 | `Push(route string, v any) error` | Pushes a server-initiated event to the client. |
 | `Call(ctx, route, req, resp) error` | Invokes a synchronous session-scoped RPC on a local or remote service with typed response decoding. |
 | `RPC(route string, v any) error` | Sends a fire-and-forget session-scoped notification to a remote service, returning routing/transport errors. |
-| `Sync() error` | Synchronizes bound UID and session KV state from a backend node back to the originating gate node. |
+| `Sync() error` | Synchronizes bound UID and session KV state from a Domain node back to the originating Edge node. |
 | `Kick(reason string) error` | Sends a protocol-level `packet.Kick` notification and closes the client connection. |
 | `Close()` | Closes the session without sending a `Kick` frame. |
-| `RemoteAddr() net.Addr` | Returns the client's authentic remote address (preserved on backend nodes). |
-| `Router() *session.Router` | Exposes sticky service-to-backend bindings (`Bind`, `Find`, `Delete`, `DeleteAddress`, `Addresses`). |
+| `RemoteAddr() net.Addr` | Returns the client's authentic remote address (preserved on Domain nodes). |
+| `Router() *session.Router` | Exposes sticky service-to-domain bindings (`Bind`, `Find`, `Delete`, `DeleteAddress`, `Addresses`). |
 | `Set` / `Remove` / `Clear` / `State` / `Restore` | Thread-safe typed KV storage (`Int`, `Int64`, `String`, `Bool`, `Float64`, `Value`, etc.). |
 
 ### `scheduler`

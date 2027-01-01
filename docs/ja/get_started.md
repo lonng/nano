@@ -26,7 +26,7 @@ go get github.com/nano-ecosystem/nano
 
 ```bash
 go install github.com/nano-ecosystem/nano/cmd/nano@latest
-nano init --template standalone mygame
+nano init --template unified mygame
 ```
 
 ## コア概念
@@ -85,7 +85,7 @@ Nano はデフォルトで Protocol Buffers（`serialize/protobuf`）を使用�
 
 ### グループ
 
-`*nano.Group` は名前付きのセッション集合を管理し、`Broadcast` や条件付き `Multicast` による効率的なファンアウトを実現します。ペイロードは 1 回の呼び出しにつき 1 度だけシリアライズされ、条件に一致するすべてのセッションへ配信されます。クラスター構成では、同一 Gate ノードに属するセッションへのプッシュが自動的に 1 回のバッチ RPC（`HandleBatchPush`）に集約されます。
+`*nano.Group` は名前付きのセッション集合を管理し、`Broadcast` や条件付き `Multicast` による効率的なファンアウトを実現します。ペイロードは 1 回の呼び出しにつき 1 度だけシリアライズされ、条件に一致するすべてのセッションへ配信されます。クラスター構成では、同一 Edge ノードに属するセッションへのプッシュが自動的に 1 回のバッチ RPC（`HandleBatchPush`）に集約されます。
 
 ### メッセージ種別
 
@@ -242,7 +242,7 @@ curl http://127.0.0.1:18080/stats
 
 ## 次のステップ
 
-- [Nano CLI](./cli.md) で、スタンドアロンやマルチノードクラスターをスキャフォールドし、`nano dev` と `nano stats` でローカル実行する方法を学びましょう。
+- [Nano CLI](./cli.md) で、Unified やマルチノードクラスターをスキャフォールドし、`nano dev` と `nano stats` でローカル実行する方法を学びましょう。
 - [設計パターン](./design_patterns.md) で、単一 goroutine スケジューリング、非同期 I/O、`LocalScheduler`、`KeyedQueue` を学びましょう。
 - [通信プロトコル](./communication_protocol.md) と [ルート圧縮](./route_compression.md) で、ワイヤフレーミングの仕組みを確認しましょう。
-- [分散クラスタリング](./clustering.md) で、Coordinator・Gate・Backend ノードによる水平スケール手法を確認しましょう。
+- [分散クラスタリング](./clustering.md) で、Unified・Seed・Edge・Domain ノードによる水平スケール手法を確認しましょう。

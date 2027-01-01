@@ -65,7 +65,7 @@ Third-party transport adapters (such as KCP or QUIC) are maintained outside the 
 
 ## Connection Governance & Abuse Protection
 
-Public-facing Gate and Standalone nodes should enable Nano's built-in transport guards:
+Public-facing Edge and Unified nodes should enable Nano's built-in transport guards:
 
 ```go
 nano.Listen(":3250",
@@ -118,5 +118,5 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 ## Single-Session Enforcement & Server-Initiated Kick
 
 - **Automatic duplicate-login eviction**: Enable `nano.WithSingleSession("duplicate login")` so binding a UID that is already online on the node automatically kicks older sessions with a protocol-level `packet.Kick` frame (`{"reason":"duplicate login"}`).
-- **Manual eviction**: Call `s.Kick("maintenance")` on a specific session, or use `node.SessionsByUID(uid)` and `node.KickByUID(uid, "account suspended")` on a Gate/Standalone node.
+- **Manual eviction**: Call `s.Kick("maintenance")` on a specific session, or use `node.SessionsByUID(uid)` and `node.KickByUID(uid, "account suspended")` on an Edge/Unified node.
 - **Inter-node gRPC TLS**: By default, inter-node gRPC uses insecure credentials for trusted private VPCs/Docker networks. In zero-trust environments, pass mTLS credentials via `nano.WithGRPCOptions(grpc.WithTransportCredentials(creds))`.

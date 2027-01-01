@@ -133,7 +133,7 @@ Nano 实现了一套紧凑的双层二进制通信协议，兼容现有 Pomelo �
 ```
 
 - 当 `reason` 为空时，包体长度为 `0`。
-- 在分布式集群模式下，从后端节点调用 `s.Kick(reason)` 会向源 Gate 网关节点转发带有 `Kick: true` 和 `Reason` 的 `CloseSession` RPC，由网关将 `Kick` 帧下发给客户端。
+- 在分布式集群模式下，从 Domain 节点调用 `s.Kick(reason)` 会向源 Edge 节点转发带有 `Kick: true` 和 `Reason` 的 `CloseSession` RPC，由 Edge 节点将 `Kick` 帧下发给客户端。
 
 ## Message 消息层
 

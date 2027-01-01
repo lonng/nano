@@ -23,13 +23,14 @@ Nano는 외부 의존성이 없는 텔레메트리 훅, Kubernetes에 즉시 투
 
 ```json
 {
-  "serviceAddr": "gate-1:34571",
-  "label": "gate-1",
+  "serviceAddr": "edge-1:24561",
+  "label": "edge-1",
+  "role": "edge",
   "ready": true,
   "connections": 1420,
   "activeSessions": 1420,
   "schedulerQueueDepth": 0,
-  "localServices": ["gate"],
+  "localServices": ["edge"],
   "remoteServices": ["chat", "room"],
   "clusterMembers": 5
 }
@@ -67,8 +68,8 @@ Nano 프로세스가 `SIGINT`, `SIGQUIT`, `SIGTERM` 시그널을 수신하거나
 1. `ready = false`로 설정하여 `/readyz`가 즉시 `503 Service Unavailable`을 반환하게 하고 로드 밸런서가 신규 트래픽 유입을 중단하도록 합니다.
 2. 컴포넌트의 `BeforeShutdown()` 및 `Shutdown()` 훅을 등록된 역순으로 실행합니다.
 3. 클러스터 하트비트 고루틴을 중지합니다.
-4. Gate/단독 노드에서 활성 클라이언트 세션을 정리하고, 세션이 방문한 모든 백엔드 노드에 `SessionClosed`를 전달한 뒤 클라이언트 연결을 닫습니다.
-5. Coordinator(또는 외부 `cluster.Discovery`)에서 노드 등록을 해제합니다.
+4. Edge/Unified 노드에서 활성 클라이언트 세션을 정리하고, 세션이 방문한 모든 Domain 노드에 `SessionClosed`를 전달한 뒤 클라이언트 연결을 닫습니다.
+5. Seed 노드(또는 외부 `cluster.Discovery`)에서 노드 등록을 해제합니다.
 6. 아웃바운드 gRPC 연결 풀, 클라이언트 리스너, HTTP 상태 점검 서버를 닫고 `grpc.Server.GracefulStop()`을 호출합니다.
 
 ## Kubernetes 배포 예시
@@ -77,31 +78,31 @@ Nano 프로세스가 `SIGINT`, `SIGQUIT`, `SIGTERM` 시그널을 수신하거나
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: nano-gate
+  name: nano-edge
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: nano-gate
+      app: nano-edge
   template:
     metadata:
       labels:
-        app: nano-gate
+        app: nano-edge
     spec:
       terminationGracePeriodSeconds: 30
       containers:
-        - name: gate
+        - name: edge
           image: ghcr.io/your-org/nano-game:latest
           args:
-            - --role=gate
-            - --coordinator=nano-coordinator:34567
+            - --role=edge
+            - --seed=nano-seed:24560
             - --client-addr=:24590
-            - --health-addr=:18081
+            - --health-addr=:28081
           ports:
             - name: client
               containerPort: 24590
             - name: health
-              containerPort: 18081
+              containerPort: 28081
           livenessProbe:
             httpGet:
               path: /healthz
@@ -121,16 +122,16 @@ spec:
 Nano는 [`tests/e2e`](../../tests/e2e/README.md) 아래에 5개의 Docker Compose 토폴로지와 4개의 병렬 GitHub Actions 워크플로로 구성된 완전한 컨테이너 기반 E2E 테스트 프레임워크를 제공합니다.
 
 ```bash
-# 단독 TCP, TLS 1.2+, IPFilter, MaxConnections, HandshakeTimeout, SingleSession, 하이브리드 TCP+WS
-make e2e-standalone-tcp-tls
-make e2e-standalone-hybrid
+# Unified TCP, TLS 1.2+, IPFilter, MaxConnections, HandshakeTimeout, SingleSession, 하이브리드 TCP+WS
+make e2e-unified-tcp-tls
+make e2e-unified-hybrid
 
-# 멀티 노드 클러스터 라우팅, Session.Sync, Session.Call, Gate 간 일괄 푸시, KeyedQueue
+# 멀티 노드 클러스터 라우팅, Session.Sync, Session.Call, Edge 간 일괄 푸시, KeyedQueue
 make e2e-cluster-minimal
 make e2e-cluster-sharded
 make e2e-examples-cluster
 
-# 실시간 컨테이너 장애 주입(docker kill, coordinator 재시작, gate SIGTERM) 및 48-클라이언트 스트레스/누수 검증
+# 실시간 컨테이너 장애 주입(docker kill, seed 재시작, edge SIGTERM) 및 48-클라이언트 스트레스/누수 검증
 make e2e-chaos
 make e2e-stress
 ```

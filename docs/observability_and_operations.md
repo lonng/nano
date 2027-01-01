@@ -23,13 +23,14 @@ Sample `/stats` payload:
 
 ```json
 {
-  "serviceAddr": "gate-1:34571",
-  "label": "gate-1",
+  "serviceAddr": "edge-1:24561",
+  "label": "edge-1",
+  "role": "edge",
   "ready": true,
   "connections": 1420,
   "activeSessions": 1420,
   "schedulerQueueDepth": 0,
-  "localServices": ["gate"],
+  "localServices": ["edge"],
   "remoteServices": ["chat", "room"],
   "clusterMembers": 5
 }
@@ -67,8 +68,8 @@ When a Nano process receives `SIGINT`, `SIGQUIT`, or `SIGTERM` (or when `nano.Sh
 1. Sets `ready = false` so `/readyz` immediately returns `503 Service Unavailable` and load balancers stop routing new traffic.
 2. Runs component `BeforeShutdown()` and `Shutdown()` hooks in reverse registration order.
 3. Stops cluster heartbeat goroutines.
-4. On Gate/Standalone nodes, drains active client sessions, delivers `SessionClosed` to all visited backend nodes, and closes client connections.
-5. Unregisters the node from the Coordinator (or external `cluster.Discovery`).
+4. On Edge/Unified nodes, drains active client sessions, delivers `SessionClosed` to all visited Domain nodes, and closes client connections.
+5. Unregisters the node from the Seed node (or external `cluster.Discovery`).
 6. Closes outbound gRPC connection pools, client listeners, HTTP health server, and calls `grpc.Server.GracefulStop()`.
 
 ## Kubernetes Deployment Example
@@ -77,31 +78,31 @@ When a Nano process receives `SIGINT`, `SIGQUIT`, or `SIGTERM` (or when `nano.Sh
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: nano-gate
+  name: nano-edge
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: nano-gate
+      app: nano-edge
   template:
     metadata:
       labels:
-        app: nano-gate
+        app: nano-edge
     spec:
       terminationGracePeriodSeconds: 30
       containers:
-        - name: gate
+        - name: edge
           image: ghcr.io/your-org/nano-game:latest
           args:
-            - --role=gate
-            - --coordinator=nano-coordinator:34567
+            - --role=edge
+            - --seed=nano-seed:24560
             - --client-addr=:24590
-            - --health-addr=:18081
+            - --health-addr=:28081
           ports:
             - name: client
               containerPort: 24590
             - name: health
-              containerPort: 18081
+              containerPort: 28081
           livenessProbe:
             httpGet:
               path: /healthz
@@ -121,16 +122,16 @@ spec:
 Nano ships a complete containerized end-to-end test framework under [`tests/e2e`](../tests/e2e/README.md) with 5 Docker Compose topologies and 4 parallel GitHub Actions workflows:
 
 ```bash
-# Standalone TCP, TLS 1.2+, IPFilter, MaxConnections, HandshakeTimeout, SingleSession, Hybrid TCP+WS
-make e2e-standalone-tcp-tls
-make e2e-standalone-hybrid
+# Unified TCP, TLS 1.2+, IPFilter, MaxConnections, HandshakeTimeout, SingleSession, Hybrid TCP+WS
+make e2e-unified-tcp-tls
+make e2e-unified-hybrid
 
-# Multi-node cluster routing, Session.Sync, Session.Call, cross-gate batch push, KeyedQueue
+# Multi-node cluster routing, Session.Sync, Session.Call, cross-edge batch push, KeyedQueue
 make e2e-cluster-minimal
 make e2e-cluster-sharded
 make e2e-examples-cluster
 
-# Live container fault injection (docker kill, coordinator restart, gate SIGTERM) & 48-client stress/leak checks
+# Live container fault injection (docker kill, seed restart, edge SIGTERM) & 48-client stress/leak checks
 make e2e-chaos
 make e2e-stress
 ```

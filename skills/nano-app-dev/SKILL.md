@@ -1,11 +1,11 @@
 ---
 name: nano-app-dev
-description: 'Build, configure, and unit-test real-time game servers, chat services, and stateful TCP/WebSocket backends using github.com/nano-ecosystem/nano in Go. Use when creating or modifying Nano components, handlers, sessions, groups, async I/O flows, middlewares, transports, route compression, or handler unit tests.'
+description: 'Build, configure, and unit-test real-time game servers, chat services, and stateful TCP/WebSocket servers using github.com/nano-ecosystem/nano in Go. Use when creating or modifying Nano components, handlers, sessions, groups, async I/O flows, middlewares, transports, route compression, or handler unit tests.'
 ---
 
 # Developing Applications with Nano (`github.com/nano-ecosystem/nano`)
 
-Nano is a Go networking framework built around **components**, a **single-goroutine logic scheduler**, a **compact binary wire protocol**, and **optional gRPC clustering**.
+Nano is a Go networking framework built around **components**, a **single-goroutine logic scheduler**, a **compact binary wire protocol**, and a **Unified Node Architecture** (`Unified`, `Seed`, `Edge`, `Domain`) with built-in gRPC clustering.
 
 Resolve `references/` paths relative to this skill directory, not the target project directory:
 
@@ -26,10 +26,11 @@ When starting a brand-new Nano application or adding components/nodes to an exis
 
 ```bash
 go install github.com/nano-ecosystem/nano/cmd/nano@latest
-nano init --template standalone --module github.com/acme/mygame mygame
+nano init --template unified --module github.com/acme/mygame mygame   # templates: unified | cluster | ws-chat
 nano add component inventory
-nano dev
-nano stats --watch 2s
+nano add node --role domain chat                                      # roles: seed | edge | domain
+nano dev                                                              # injects NANO_SEED_ADDR; stops edge/unified -> domain -> seed
+nano stats --watch 2s                                                 # includes live role column from /stats
 ```
 
 ## Non-Negotiable Rules
@@ -155,4 +156,4 @@ go test -race -count=1 ./...
 go build ./...
 ```
 
-For distributed multi-node architectures (Coordinator, Gate, Backend, `Session.Call`, sharding, `cluster.Discovery`), load the `nano-cluster-architect` skill.
+For distributed multi-node architectures (Unified Node Architecture: `Unified`, `Seed`, `Edge`, `Domain`, `Session.Sync`, `Session.Call`, sharding, `cluster.Discovery`), load the `nano-cluster-architect` skill.

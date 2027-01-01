@@ -22,7 +22,7 @@ Exact error messages, stack traces, `-race` report, or `/stats` leak numbers.
 - Nano version / commit: `v0.9.0` (or `git rev-parse --short HEAD`)
 - Go version: `go1.26.0`
 - OS / Arch: `linux/amd64` or `darwin/arm64`
-- Topology: standalone | cluster (master + gates + backends)
+- Topology: unified | cluster (seed + edges + domains)
 ```
 
 ## 2. Feature Request (`--label enhancement`)
@@ -67,7 +67,7 @@ High-level objective and scope of Milestone `vX.Y.Z`.
 - [ ] #<sub1> — <Sub-issue 1 title>
 - [ ] #<sub2> — <Sub-issue 2 title>
 
-## Release Gate
+## Release Checklist
 - [ ] All sub-issues completed and merged via CI-green PRs
 - [ ] Documentation and website verified
 - [ ] Maintainer sign-off before tagging `vX.Y.Z`

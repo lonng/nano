@@ -57,7 +57,7 @@ func main() {
 	)
 }`;
 
-const clusterSnippet = `// Backend service handler: bind UID, sync state back to Gate,
+const clusterSnippet = `// Domain service handler: bind UID, sync state back to Edge,
 // and invoke another service with typed Session.Call.
 func (r *Room) Join(s *session.Session, req *JoinReq) error {
 	if err := s.Bind(req.UID); err != nil {

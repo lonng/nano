@@ -65,7 +65,7 @@ KCP や QUIC などのサードパーティ製トランスポートアダプタ�
 
 ## 接続ガバナンスと不正利用対策
 
-インターネットに公開される Gate ノードおよびスタンドアロンノードでは、Nano 組み込みのトランスポート保護機能を有効にしておくことを推奨します。
+インターネットに公開される Edge ノードおよび Unified ノードでは、Nano 組み込みのトランスポート保護機能を有効にしておくことを推奨します。
 
 ```go
 nano.Listen(":3250",
@@ -118,5 +118,5 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 ## シングルセッション強制とサーバー主導の Kick
 
 - **重複ログインの自動追い出し**: `nano.WithSingleSession("duplicate login")` を有効にすると、そのノード上で既にオンラインの UID が新たにバインドされた際、古いセッションに対してプロトコルレベルの `packet.Kick` フレーム（`{"reason":"duplicate login"}`）を送信して自動的に切断します。
-- **手動での追い出し**: 特定のセッションに対して `s.Kick("maintenance")` を呼び出すか、Gate／スタンドアロンノード上で `node.SessionsByUID(uid)` や `node.KickByUID(uid, "account suspended")` を使用します。
+- **手動での追い出し**: 特定のセッションに対して `s.Kick("maintenance")` を呼び出すか、Edge／Unified ノード上で `node.SessionsByUID(uid)` や `node.KickByUID(uid, "account suspended")` を使用します。
 - **ノード間 gRPC の TLS**: デフォルトでは、信頼されたプライベート VPC や Docker ネットワークを想定してノード間 gRPC は平文クレデンシャルを使用します。ゼロトラスト環境では、`nano.WithGRPCOptions(grpc.WithTransportCredentials(creds))` で mTLS クレデンシャルを渡してください。

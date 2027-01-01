@@ -26,7 +26,7 @@ To scaffold a project with `nano.yaml`, middleware, health probes, and unit test
 
 ```bash
 go install github.com/nano-ecosystem/nano/cmd/nano@latest
-nano init --template standalone mygame
+nano init --template unified mygame
 ```
 
 ## Core Concepts
@@ -85,7 +85,7 @@ A `*session.Session` represents an active client connection. It provides:
 
 ### Group
 
-A `*nano.Group` tracks a named set of sessions for efficient fan-out via `Broadcast` and filtered `Multicast`. Payloads are serialized once per call and pushed across all matching sessions. In clustered mode, pushes targeting sessions on the same gate node are coalesced automatically into a single batch RPC (`HandleBatchPush`).
+A `*nano.Group` tracks a named set of sessions for efficient fan-out via `Broadcast` and filtered `Multicast`. Payloads are serialized once per call and pushed across all matching sessions. In clustered mode, pushes targeting sessions on the same Edge node are coalesced automatically into a single batch RPC (`HandleBatchPush`).
 
 ### Message Types
 
@@ -242,7 +242,7 @@ curl http://127.0.0.1:18080/stats
 
 ## Next Steps
 
-- Read [Nano CLI](./cli.md) to scaffold standalone or multi-node clusters and run them locally with `nano dev` and `nano stats`.
+- Read [Nano CLI](./cli.md) to scaffold unified or multi-node clusters and run them locally with `nano dev` and `nano stats`.
 - Read [Design Patterns](./design_patterns.md) to learn single-goroutine scheduling, async I/O, `LocalScheduler`, and `KeyedQueue`.
 - Read [Communication Protocol](./communication_protocol.md) and [Route Compression](./route_compression.md) to understand wire framing.
-- Read [Distributed Clustering](./clustering.md) to scale across Coordinator, Gate, and Backend nodes.
+- Read [Distributed Clustering](./clustering.md) to scale across Unified, Seed, Edge, and Domain nodes.

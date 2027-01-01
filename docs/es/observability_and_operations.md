@@ -23,13 +23,14 @@ Ejemplo de respuesta de `/stats`:
 
 ```json
 {
-  "serviceAddr": "gate-1:34571",
-  "label": "gate-1",
+  "serviceAddr": "edge-1:24561",
+  "label": "edge-1",
+  "role": "edge",
   "ready": true,
   "connections": 1420,
   "activeSessions": 1420,
   "schedulerQueueDepth": 0,
-  "localServices": ["gate"],
+  "localServices": ["edge"],
   "remoteServices": ["chat", "room"],
   "clusterMembers": 5
 }
@@ -67,8 +68,8 @@ Cuando un proceso Nano recibe `SIGINT`, `SIGQUIT` o `SIGTERM` (o cuando se llama
 1. Establece `ready = false` para que `/readyz` devuelva inmediatamente `503 Service Unavailable` y los balanceadores de carga dejen de enviar tráfico nuevo.
 2. Ejecuta los hooks `BeforeShutdown()` y `Shutdown()` de los componentes en orden inverso al de registro.
 3. Detiene las goroutines de heartbeat del clúster.
-4. En los nodos Gate y Standalone, drena las sesiones activas de clientes, entrega `SessionClosed` a todos los nodos Backend visitados y cierra las conexiones de cliente.
-5. Da de baja el nodo en el Coordinator (o en el backend externo `cluster.Discovery`).
+4. En los nodos Edge y Unified, drena las sesiones activas de clientes, entrega `SessionClosed` a todos los nodos Domain visitados y cierra las conexiones de cliente.
+5. Da de baja el nodo en el nodo Seed (o en el proveedor externo `cluster.Discovery`).
 6. Cierra los pools de conexiones gRPC salientes, los listeners de clientes, el servidor HTTP de sondas de salud y llama a `grpc.Server.GracefulStop()`.
 
 ## Ejemplo de despliegue en Kubernetes
@@ -77,31 +78,31 @@ Cuando un proceso Nano recibe `SIGINT`, `SIGQUIT` o `SIGTERM` (o cuando se llama
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: nano-gate
+  name: nano-edge
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: nano-gate
+      app: nano-edge
   template:
     metadata:
       labels:
-        app: nano-gate
+        app: nano-edge
     spec:
       terminationGracePeriodSeconds: 30
       containers:
-        - name: gate
+        - name: edge
           image: ghcr.io/your-org/nano-game:latest
           args:
-            - --role=gate
-            - --coordinator=nano-coordinator:34567
+            - --role=edge
+            - --seed=nano-seed:24560
             - --client-addr=:24590
-            - --health-addr=:18081
+            - --health-addr=:28081
           ports:
             - name: client
               containerPort: 24590
             - name: health
-              containerPort: 18081
+              containerPort: 28081
           livenessProbe:
             httpGet:
               path: /healthz
@@ -121,16 +122,16 @@ spec:
 Nano incluye un completo framework de pruebas de extremo a extremo contenerizadas en [`tests/e2e`](../../tests/e2e/README.md) con 5 topologías de Docker Compose y 4 flujos de trabajo paralelos en GitHub Actions:
 
 ```bash
-# Standalone TCP, TLS 1.2+, IPFilter, MaxConnections, HandshakeTimeout, SingleSession, híbrido TCP+WS
-make e2e-standalone-tcp-tls
-make e2e-standalone-hybrid
+# Unified TCP, TLS 1.2+, IPFilter, MaxConnections, HandshakeTimeout, SingleSession, híbrido TCP+WS
+make e2e-unified-tcp-tls
+make e2e-unified-hybrid
 
-# Enrutamiento en clúster multinodo, Session.Sync, Session.Call, envío por lotes entre Gates, KeyedQueue
+# Enrutamiento en clúster multinodo, Session.Sync, Session.Call, envío por lotes entre nodos Edge, KeyedQueue
 make e2e-cluster-minimal
 make e2e-cluster-sharded
 make e2e-examples-cluster
 
-# Inyección de fallos en contenedores en vivo (docker kill, reinicio de Coordinator, SIGTERM a Gate) y pruebas de estrés/fugas con 48 clientes
+# Inyección de fallos en contenedores en vivo (docker kill, reinicio de Seed, SIGTERM a Edge) y pruebas de estrés/fugas con 48 clientes
 make e2e-chaos
 make e2e-stress
 ```

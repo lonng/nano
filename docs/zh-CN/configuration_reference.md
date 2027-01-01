@@ -28,7 +28,7 @@ order: 10
 
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
-| `WithClientAddr(addr string)` | 单机模式下为 `addr` | Gate 或单机节点面向客户端的 TCP/WebSocket 监听地址。 |
+| `WithClientAddr(addr string)` | Unified 模式下为 `addr` | Unified 或 Edge 节点面向客户端的 TCP/WebSocket 监听地址。 |
 | `WithWebSocket(enable bool)` | `false` | 启用 WebSocket（`ws://` 或 `wss://`）传输替代裸 TCP。 |
 | `WithHybridTransport(enable bool)` | `false` | 启用单端口裸 TCP + WebSocket 混合协议复用。 |
 | `WithWSPath(path string)` | `""`（`"/"`） | WebSocket HTTP 升级挂载路径（例如 `"/nano"`）。 |
@@ -64,15 +64,15 @@ order: 10
 
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
-| `WithCoordinator()` | `false` | 将当前节点配置为内置集群 Coordinator 节点。 |
-| `WithAdvertiseAddr(addr string, retry ...time.Duration)` | `""`（重试间隔 `3s`） | Gate 与 Backend 节点注册连接的 Coordinator 服务地址。 |
+| `WithSeed()` | `false` | 启用内置 Seed 控制面，负责集群成员注册、心跳保活与拓扑广播。 |
+| `WithSeedAddr(addr string, retry ...time.Duration)` | `""`（重试间隔 `3s`） | Edge 与 Domain 节点注册连接的 Seed 节点地址。 |
 | `WithLabel(label string)` | `""` | 可读的节点标签，展示于集群元数据与 `/stats` 快照中。 |
-| `WithNodeID(id uint64)` | 进程 PID | 多 Gate 集群中用于 Snowflake 会话 ID 生成的唯一节点 ID。 |
-| `WithRemoteServiceRoute(fn)` | 随机选择 | 自定义确定性远端服务路由函数，用于有状态分片。 |
+| `WithNodeID(id uint64)` | 进程 PID | 多 Edge 集群中用于 Snowflake 会话 ID 生成的唯一节点 ID。 |
+| `WithRemoteServiceRoute(fn)` | 随机选择 | 自定义确定性 Domain 节点路由函数，用于有状态分片。 |
 | `WithRPCTimeout(d time.Duration)` | `10s` | 跨节点 gRPC 调用的上下文超时时间（`<= 0` 表示不设超时）。 |
 | `WithGRPCOptions(opts ...grpc.DialOption)` | 明文凭据 | 追加跨节点 gRPC 拨号选项（如配置 mTLS 证书）。 |
-| `WithUnregisterCallback(fn)` | `nil` | 当集群成员主动注销或心跳超时下线时，在 Coordinator 节点触发的回调。 |
-| `WithDiscovery(d cluster.Discovery)` | 内置 Coordinator | 注入外部服务发现实现（etcd、Consul、NATS、Kubernetes 等）。 |
+| `WithUnregisterCallback(fn)` | `nil` | 当集群成员主动注销或心跳超时下线时，在 Seed 节点触发的回调。 |
+| `WithDiscovery(d cluster.Discovery)` | 内置 Seed | 注入外部服务发现实现（etcd、Consul、NATS、Kubernetes 等）。 |
 
 ## 组件注册选项（`component.Option`）
 
@@ -96,11 +96,11 @@ order: 10
 | `Push(route string, v any) error` | 向客户端推送服务端主动事件。 |
 | `Call(ctx, route, req, resp) error` | 向本地或远端服务发起会话级同步 RPC，并自动解码强类型响应。 |
 | `RPC(route string, v any) error` | 向远端服务发送会话级单向通知，直接返回路由与传输错误。 |
-| `Sync() error` | 将后端节点上修改的绑定 UID 与会话 KV 状态同步回源 Gate 节点。 |
+| `Sync() error` | 将 Domain 节点上修改的绑定 UID 与会话 KV 状态同步回源 Edge 节点。 |
 | `Kick(reason string) error` | 发送协议级 `packet.Kick` 通知并关闭客户端连接。 |
 | `Close()` | 直接关闭会话，不发送 `Kick` 帧。 |
-| `RemoteAddr() net.Addr` | 返回客户端真实远端地址（在后端节点同样完整保留）。 |
-| `Router() *session.Router` | 访问服务到后端节点的粘性路由表（`Bind`、`Find`、`Delete`、`DeleteAddress`、`Addresses`）。 |
+| `RemoteAddr() net.Addr` | 返回客户端真实远端地址（在 Domain 节点同样完整保留）。 |
+| `Router() *session.Router` | 访问服务到 Domain 节点的粘性路由表（`Bind`、`Find`、`Delete`、`DeleteAddress`、`Addresses`）。 |
 | `Set` / `Remove` / `Clear` / `State` / `Restore` | 并发安全的类型化会话 KV 存取方法（`Int`、`Int64`、`String`、`Bool`、`Float64`、`Value` 等）。 |
 
 ### `scheduler`

@@ -133,7 +133,7 @@ Nano は、既存の Pomelo 系クライアントと互換性のあるコンパ�
 ```
 
 - `reason` が空の場合、パケットボディは `length = 0` になります。
-- クラスターモードでは、バックエンドノードから `s.Kick(reason)` を呼び出すと `Kick: true` および `Reason` を設定した `CloseSession` RPC が接続元の Gate ノードへ転送され、Gate ノードがクライアントへ `Kick` フレームを送信します。
+- クラスターモードでは、Domain ノードから `s.Kick(reason)` を呼び出すと `Kick: true` および `Reason` を設定した `CloseSession` RPC が接続元の Edge ノードへ転送され、Edge ノードがクライアントへ `Kick` フレームを送信します。
 
 ## メッセージ層
 

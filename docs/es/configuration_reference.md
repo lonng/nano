@@ -28,7 +28,7 @@ Pasa estas opciones funcionales a `nano.Listen(addr, opts...)`.
 
 | Opción | Valor predeterminado | Descripción |
 | --- | --- | --- |
-| `WithClientAddr(addr string)` | `addr` en modo standalone | Dirección de escucha TCP/WebSocket orientada a clientes en nodos Gate o Standalone. |
+| `WithClientAddr(addr string)` | `addr` en modo Unified | Dirección de escucha TCP/WebSocket orientada a clientes en nodos Unified o Edge. |
 | `WithWebSocket(enable bool)` | `false` | Habilita el transporte WebSocket (`ws://` o `wss://`) en lugar de TCP puro. |
 | `WithHybridTransport(enable bool)` | `false` | Habilita la multiplexación TCP puro + WebSocket en un solo puerto. |
 | `WithWSPath(path string)` | `""` (`"/"`) | Ruta HTTP registrada para actualizaciones WebSocket (por ejemplo, `"/nano"`). |
@@ -64,15 +64,15 @@ Pasa estas opciones funcionales a `nano.Listen(addr, opts...)`.
 
 | Opción | Valor predeterminado | Descripción |
 | --- | --- | --- |
-| `WithCoordinator()` | `false` | Configura el nodo como el Coordinator integrado del clúster. |
-| `WithAdvertiseAddr(addr string, retry ...time.Duration)` | `""` (reintento `3s`) | Dirección del servicio Coordinator en la que se registran los nodos Gate y Backend. |
+| `WithSeed()` | `false` | Habilita el plano de control Seed integrado para el registro de miembros, heartbeats y difusiones de topología. |
+| `WithSeedAddr(addr string, retry ...time.Duration)` | `""` (reintento `3s`) | Dirección del nodo Seed en la que se registran los nodos Edge y Domain. |
 | `WithLabel(label string)` | `""` | Etiqueta legible del nodo expuesta en los metadatos del clúster y en `/stats`. |
-| `WithNodeID(id uint64)` | PID del SO | ID de nodo Snowflake único para la generación de IDs de sesión en múltiples nodos Gate. |
-| `WithRemoteServiceRoute(fn)` | Selección aleatoria | Selector determinista personalizado de nodos Backend para particionamiento con estado. |
+| `WithNodeID(id uint64)` | PID del SO | ID de nodo Snowflake único para la generación de IDs de sesión en múltiples nodos Edge. |
+| `WithRemoteServiceRoute(fn)` | Selección aleatoria | Selector determinista personalizado de nodos Domain para particionamiento con estado. |
 | `WithRPCTimeout(d time.Duration)` | `10s` | Tiempo límite de contexto para llamadas gRPC entre nodos (`<= 0` desactiva el timeout). |
 | `WithGRPCOptions(opts ...grpc.DialOption)` | Credenciales sin cifrar | Añade opciones de conexión gRPC personalizadas (como mTLS) para enlaces entre nodos. |
-| `WithUnregisterCallback(fn)` | `nil` | Se invoca en el nodo Coordinator cuando un par se da de baja o excede el tiempo de espera. |
-| `WithDiscovery(d cluster.Discovery)` | Coordinator integrado | Conecta un backend externo de descubrimiento de servicios (etcd, Consul, NATS, Kubernetes). |
+| `WithUnregisterCallback(fn)` | `nil` | Se invoca en el nodo Seed cuando un par se da de baja o excede el tiempo de espera. |
+| `WithDiscovery(d cluster.Discovery)` | Seed integrado | Conecta un proveedor externo de descubrimiento de servicios (etcd, Consul, NATS, Kubernetes). |
 
 ## Opciones de componente (`component.Option`)
 
@@ -96,11 +96,11 @@ Pasa estas opciones a `components.Register(comp, opts...)`:
 | `Push(route string, v any) error` | Envía al cliente un evento iniciado por el servidor. |
 | `Call(ctx, route, req, resp) error` | Invoca una RPC síncrona en el ámbito de la sesión sobre un servicio local o remoto con decodificación de respuesta tipada. |
 | `RPC(route string, v any) error` | Envía una notificación de disparo y olvido en el ámbito de la sesión a un servicio remoto, devolviendo errores de enrutamiento o transporte. |
-| `Sync() error` | Sincroniza el UID vinculado y el estado clave-valor de la sesión desde un nodo Backend de vuelta al nodo Gate de origen. |
+| `Sync() error` | Sincroniza el UID vinculado y el estado clave-valor de la sesión desde un nodo Domain de vuelta al nodo Edge de origen. |
 | `Kick(reason string) error` | Envía una notificación `packet.Kick` a nivel de protocolo y cierra la conexión del cliente. |
 | `Close()` | Cierra la sesión sin enviar una trama `Kick`. |
-| `RemoteAddr() net.Addr` | Devuelve la dirección remota auténtica del cliente (preservada también en los nodos Backend). |
-| `Router() *session.Router` | Expone las asociaciones persistentes de servicio a backend (`Bind`, `Find`, `Delete`, `DeleteAddress`, `Addresses`). |
+| `RemoteAddr() net.Addr` | Devuelve la dirección remota auténtica del cliente (preservada también en los nodos Domain). |
+| `Router() *session.Router` | Expone las asociaciones persistentes de servicio a nodo Domain (`Bind`, `Find`, `Delete`, `DeleteAddress`, `Addresses`). |
 | `Set` / `Remove` / `Clear` / `State` / `Restore` | Almacenamiento clave-valor tipado y seguro para concurrencia (`Int`, `Int64`, `String`, `Bool`, `Float64`, `Value`, etc.). |
 
 ### `scheduler`

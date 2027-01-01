@@ -2,17 +2,17 @@
 
 ## 1. Deterministic Sharding (`WithRemoteServiceRoute`)
 
-Route requests for a sharded service (`room`) deterministically across backend replicas using session state or UID:
+Route requests for a sharded service (`room`) deterministically across Domain replicas using session state or UID:
 
 ```go
-routeFn := func(service string, s *session.Session, members []*cluster.Member) *cluster.Member {
+routeFn := func(service string, s *session.Session, members []*clusterpb.MemberInfo) *clusterpb.MemberInfo {
 	if len(members) == 0 {
 		return nil
 	}
-	// Sort members by ServiceAddr for stable hashing across all gates.
+	// Sort members by ServiceAddr for stable hashing across all Edge nodes.
 	sorted := slices.Clone(members)
-	slices.SortFunc(sorted, func(a, b *cluster.Member) int {
-		return strings.Compare(a.MemberInfo().ServiceAddr, b.MemberInfo().ServiceAddr)
+	slices.SortFunc(sorted, func(a, b *clusterpb.MemberInfo) int {
+		return strings.Compare(a.ServiceAddr, b.ServiceAddr)
 	})
 	key := s.UID()
 	if key == 0 {
@@ -26,7 +26,7 @@ routeFn := func(service string, s *session.Session, members []*cluster.Member) *
 }
 
 nano.Listen(serviceAddr,
-	nano.WithAdvertiseAddr(coordinatorAddr),
+	nano.WithSeedAddr(seedAddr),
 	nano.WithClientAddr(clientAddr),
 	nano.WithRemoteServiceRoute(routeFn),
 )
@@ -34,7 +34,7 @@ nano.Listen(serviceAddr,
 
 ## 2. Pluggable Service Discovery (`cluster.Discovery`)
 
-Replace Nano's built-in Coordinator node with etcd, Consul, NATS, or Kubernetes by implementing `cluster.Discovery` (`cluster/discovery.go`) and passing `nano.WithDiscovery(d)`:
+Replace Nano's built-in Seed node (`clusterpb` `service Seed`) with etcd, Consul, NATS, or Kubernetes by implementing `cluster.Discovery` (`cluster/discovery.go`) and passing `nano.WithDiscovery(d)`:
 
 ```go
 type Discovery interface {
@@ -88,8 +88,8 @@ readinessProbe:
 
 - `/healthz` returns `200 {"status":"ok"}` while the process is alive.
 - `/readyz` returns `503 {"status":"not_ready"}` until cluster registration succeeds, then `200 {"status":"ready"}`, and flips back to `503` during graceful shutdown.
-- `/stats` returns `StatsSnapshot` (`serviceAddr`, `label`, `ready`, `connections`, `activeSessions`, `schedulerQueueDepth`, `localServices`, `remoteServices`, `clusterMembers`).
+- `/stats` returns `StatsSnapshot` (`serviceAddr`, `label`, `role`, `ready`, `connections`, `activeSessions`, `schedulerQueueDepth`, `localServices`, `remoteServices`, `clusterMembers`). `nano stats` displays the live `role` column directly from this payload.
 
-## 4. Graceful Shutdown Order
+## 4. Graceful Shutdown Order (`edge`/`unified` -> `domain` -> `seed`)
 
-Send `SIGTERM` to Gate nodes first so `/readyz` flips to `503`, active client sessions drain, and `SessionClosed` notifications propagate to Backends before Backends receive `SIGTERM`.
+Send `SIGTERM` to Edge (and Unified) nodes first so `/readyz` flips to `503`, active client sessions drain, and `SessionClosed` notifications propagate to Domain nodes before Domain nodes receive `SIGTERM`, stopping the Seed node last (`edge`/`unified` -> `domain` -> `seed`, matching `nano dev`).

@@ -90,14 +90,14 @@ Utiliza `nano.Group` siempre que necesites enviar difusión (broadcast) o multid
 
 - `Group.Broadcast(route, v)` serializa `v` una sola vez y lo entrega a todos los miembros.
 - `Group.Multicast(route, v, filter)` serializa `v` una sola vez y solo lo entrega a las sesiones para las que `filter(s)` devuelve `true`.
-- En clústeres distribuidos, `Group` agrupa las sesiones de backend por nodo Gate de origen y envía una sola llamada RPC `HandleBatchPush` por cada Gate en lugar de `N` llamadas individuales.
+- En clústeres distribuidos, `Group` agrupa las sesiones de nodos Domain por nodo Edge de origen y envía una sola llamada RPC `HandleBatchPush` por cada nodo Edge en lugar de `N` llamadas individuales.
 - Llama siempre a `group.Leave(s)` dentro de `session.Lifetime.OnClosed` para evitar referencias obsoletas.
 
 ## 7. Propiedad distribuida de sesiones y llamadas de clúster
 
 En clústeres multinodo:
 
-- Llama a `s.Sync()` en un nodo Backend después de ejecutar `s.Bind(uid)` o actualizar claves KV de sesión que deban persistirse en el nodo Gate de origen.
+- Llama a `s.Sync()` en un nodo Domain después de ejecutar `s.Bind(uid)` o actualizar claves KV de sesión que deban persistirse en el nodo Edge de origen.
 - Usa `s.Call(ctx, "Service.Method", req, &resp)` para llamadas RPC síncronas en el ámbito de la sesión con respuestas tipadas y propagación de errores remotos.
 - Usa `s.RPC("Service.Method", payload)` para notificaciones de disparo y olvido en el ámbito de la sesión (los errores de enrutamiento y transporte se devuelven al invocador).
 - Consulta [Clúster distribuido](./clustering.md) para ver particionamiento (sharding), conmutación por error y descubrimiento de servicios intercambiable.
