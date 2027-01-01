@@ -93,8 +93,7 @@ func Do[K comparable, S any, R any](
 		return res, nil
 	}
 
-	lane := a.queue.Lane(key)
-	if LaneIDFromContext(ctx) == lane.LaneID() {
+	if callerLane := LaneIDFromContext(ctx); callerLane != "" && callerLane == a.queue.Lane(key).LaneID() {
 		return fn(a.getOrCreate(key))
 	}
 
@@ -111,12 +110,21 @@ func Do[K comparable, S any, R any](
 // Exec executes fn with key's entity state S on key's serial lane and waits
 // for completion or ctx cancellation. Same-lane calls run inline.
 func (a *Actor[K, S]) Exec(ctx context.Context, key K, fn func(state S) error) error {
-	_, err := Do(ctx, a, key, func(state S) (struct{}, error) {
-		if fn == nil {
-			return struct{}{}, nil
-		}
-		return struct{}{}, fn(state)
-	})
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if fn == nil {
+		return nil
+	}
+	if callerLane := LaneIDFromContext(ctx); callerLane != "" && callerLane == a.queue.Lane(key).LaneID() {
+		return fn(a.getOrCreate(key))
+	}
+	var err error
+	if submitErr := a.queue.Submit(ctx, key, func() {
+		err = fn(a.getOrCreate(key))
+	}); submitErr != nil {
+		return submitErr
+	}
 	return err
 }
 

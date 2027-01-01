@@ -33,6 +33,12 @@ import (
 // ErrNilAsyncFunc is returned when Async is invoked with a nil function.
 var ErrNilAsyncFunc = errors.New("scheduler: nil async function")
 
+var closedDoneCh = func() chan struct{} {
+	ch := make(chan struct{})
+	close(ch)
+	return ch
+}()
+
 // Result represents the eventual typed outcome (T, error) of an asynchronous
 // operation.
 //
@@ -60,17 +66,15 @@ func ReadyResult[T any](ctx context.Context, val T, err error) *Result[T] {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	r := &Result[T]{
+	return &Result[T]{
 		ctx:       ctx,
 		sched:     FromContext(ctx),
 		onError:   asyncErrorHandlerFromContext(ctx),
-		done:      make(chan struct{}),
+		done:      closedDoneCh,
 		completed: true,
 		val:       val,
 		err:       err,
 	}
-	close(r.done)
-	return r
 }
 
 // Async executes fn in a background goroutine without stalling the caller's
