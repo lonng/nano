@@ -1,0 +1,225 @@
+---
+import { Code } from 'astro:components';
+import '../styles/home.css';
+import { HOME_COPY } from '../lib/home';
+import { BASE, REPO_URL, SITE_TITLE, SITE_URL, UI, localeDocHref, type Locale } from '../lib/site';
+
+export interface Props {
+  locale?: Locale;
+}
+
+const { locale = 'en' } = Astro.props;
+const copy = HOME_COPY[locale];
+const ui = UI[locale];
+const startHref = localeDocHref(locale, 'get_started');
+
+const standaloneSnippet = `package main
+
+import (
+	"net/http"
+	"strings"
+
+	"github.com/lonng/nano"
+	"github.com/lonng/nano/component"
+	"github.com/lonng/nano/serialize/json"
+	"github.com/lonng/nano/session"
+)
+
+type Room struct {
+	component.Base
+	group *nano.Group
+}
+
+func (r *Room) Join(s *session.Session, _ []byte) error {
+	_ = s.Bind(s.ID())
+	_ = r.group.Add(s)
+	return s.Response(map[string]any{"members": r.group.Count()})
+}
+
+func (r *Room) Message(_ *session.Session, msg *UserMessage) error {
+	return r.group.Broadcast("onMessage", msg)
+}
+
+func main() {
+	comps := &component.Components{}
+	comps.Register(&Room{group: nano.NewGroup("room")},
+		component.WithName("room"),
+		component.WithNameFunc(strings.ToLower),
+	)
+
+	nano.Listen(":3250",
+		nano.WithHybridTransport(true), // TCP + WebSocket on one port
+		nano.WithWSPath("/nano"),
+		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
+		nano.WithSerializer(json.NewSerializer()),
+		nano.WithHealthAddr(":18080"),
+		nano.WithComponents(comps),
+	)
+}`;
+
+const clusterSnippet = `// Backend service handler: bind UID, sync state back to Gate,
+// and invoke another service with typed Session.Call.
+func (r *Room) Join(s *session.Session, req *JoinReq) error {
+	if err := s.Bind(req.UID); err != nil {
+		return err
+	}
+	s.Set("room", req.Room)
+	if err := s.Sync(); err != nil {
+		return err
+	}
+
+	var profile ProfileResp
+	if err := s.Call(context.Background(), "profile.Load", &ProfileReq{UID: s.UID()}, &profile); err != nil {
+		return err
+	}
+	return r.group.Broadcast("onJoined", &JoinedPush{UID: s.UID(), Name: profile.Name})
+}`;
+
+const jsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'SoftwareSourceCode',
+  name: SITE_TITLE,
+  url: SITE_URL,
+  codeRepository: REPO_URL,
+  programmingLanguage: 'Go',
+  license: 'https://opensource.org/licenses/MIT',
+  description: copy.lead,
+});
+---
+
+<script type="application/ld+json" set:html={jsonLd} />
+
+<main class="home" id="main">
+  <section class="h-hero">
+    <div class="h-in">
+      <div class="h-badge">
+        <span class="h-badge__dot" aria-hidden="true"></span>
+        <span>{copy.badge}</span>
+      </div>
+      <h1 class="h-title"><span>Nano</span> — {copy.slogan}</h1>
+      <p class="h-lead">{copy.lead}</p>
+      <div class="h-actions">
+        <a class="btn btn--primary" href={startHref}>{copy.startCta} →</a>
+        <a class="btn btn--secondary" href={REPO_URL} target="_blank" rel="noopener noreferrer">{copy.githubCta}</a>
+        <div class="install-pill">
+          <code>go get github.com/lonng/nano</code>
+          <button type="button" id="copy-install" data-copy={ui.copy} data-copied={ui.copied}>{ui.copy}</button>
+        </div>
+      </div>
+
+      <div class="h-stats">
+        {copy.stats.map((s) => (
+          <div class="h-stat">
+            <p class="h-stat__val">{s.value}</p>
+            <p class="h-stat__lbl">{s.label}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="h-band h-band--tinted">
+    <div class="h-in">
+      <div class="h-sec-head">
+        <h2>{copy.archTitle}</h2>
+        <p>{copy.archLead}</p>
+      </div>
+      <figure class="diagram-scroll" style="margin:0;">
+        <img class="diagram diagram--light" src={`${BASE}diagrams/architecture.svg`} alt="Nano Architecture" />
+        <img class="diagram diagram--dark" src={`${BASE}diagrams/architecture-dark.svg`} alt="Nano Architecture" />
+      </figure>
+    </div>
+  </section>
+
+  <section class="h-band">
+    <div class="h-in">
+      <div class="h-sec-head">
+        <h2>{copy.featuresTitle}</h2>
+        <p>{copy.featuresLead}</p>
+      </div>
+      <div class="h-grid">
+        {copy.features.map((f) => (
+          <a class="h-card" href={localeDocHref(locale, f.hrefSlug)}>
+            <span class="h-card__tag">{f.tag}</span>
+            <h3>{f.title}</h3>
+            <p>{f.body}</p>
+          </a>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="h-band h-band--tinted">
+    <div class="h-in">
+      <div class="h-sec-head">
+        <h2>{copy.codeTitle}</h2>
+        <p>{copy.codeLead}</p>
+      </div>
+
+      <div class="h-tabs" role="tablist">
+        <button class="h-tab" type="button" role="tab" aria-selected="true" data-tab="standalone">{copy.tabStandalone}</button>
+        <button class="h-tab" type="button" role="tab" aria-selected="false" data-tab="cluster">{copy.tabCluster}</button>
+      </div>
+
+      <div class="h-panel code-block" data-panel="standalone">
+        <Code code={standaloneSnippet} lang="go" themes={{ light: 'github-light', dark: 'github-dark-dimmed' }} defaultColor={false} />
+      </div>
+      <div class="h-panel code-block" data-panel="cluster" hidden>
+        <Code code={clusterSnippet} lang="go" themes={{ light: 'github-light', dark: 'github-dark-dimmed' }} defaultColor={false} />
+      </div>
+    </div>
+  </section>
+
+  <section class="h-band">
+    <div class="h-in">
+      <div class="h-sec-head">
+        <h2>{copy.e2eTitle}</h2>
+        <p>{copy.e2eLead}</p>
+      </div>
+      <div class="h-e2e">
+        {copy.e2eItems.map((item) => (
+          <div class="h-e2e__item">
+            <div class="h-e2e__name">{item.name}</div>
+            <p>{item.desc}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="h-closing">
+    <div class="h-in">
+      <h2>{copy.closingTitle}</h2>
+      <p>{copy.closingLead}</p>
+      <div class="h-actions">
+        <a class="btn btn--primary" href={startHref}>{copy.startCta} →</a>
+        <a class="btn btn--secondary" href={localeDocHref(locale, 'clustering')}>{ui.groups.production}</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  const copyBtn = document.getElementById('copy-install');
+  copyBtn?.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText('go get github.com/lonng/nano');
+      copyBtn.textContent = copyBtn.dataset.copied || 'Copied';
+      setTimeout(() => {
+        copyBtn.textContent = copyBtn.dataset.copy || 'Copy';
+      }, 1500);
+    } catch {}
+  });
+
+  const tabs = document.querySelectorAll<HTMLButtonElement>('.h-tab');
+  const panels = document.querySelectorAll<HTMLElement>('.h-panel');
+  tabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const target = tab.dataset.tab;
+      tabs.forEach((t) => t.setAttribute('aria-selected', String(t === tab)));
+      panels.forEach((p) => {
+        p.hidden = p.dataset.panel !== target;
+      });
+    });
+  });
+</script>

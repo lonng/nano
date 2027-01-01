@@ -1,0 +1,70 @@
+---
+import '@fontsource-variable/figtree/wght.css';
+import '@fontsource-variable/geist-mono/wght.css';
+import '../styles/global.css';
+import { BASE, LOCALES, SITE_DESCRIPTION, SITE_TITLE, SITE_URL, UI, type Locale } from '../lib/site';
+
+export interface Props {
+  title?: string;
+  description?: string;
+  locale?: Locale;
+  alternates?: Record<string, string>;
+}
+
+const { title, description = SITE_DESCRIPTION, locale = 'en', alternates } = Astro.props;
+const locMeta = LOCALES.find((l) => l.code === locale) ?? LOCALES[0];
+const ui = UI[locale];
+const pageTitle = !title || title === SITE_TITLE ? `${SITE_TITLE} — Go Game Server Framework` : `${title} · ${SITE_TITLE}`;
+const canonical = new URL(Astro.url.pathname.replace(/\/+$/, '') || '/', SITE_URL).href;
+const abs = (route: string) => new URL(`${BASE.replace(/\/$/, '')}${route}`, SITE_URL).href;
+---
+
+<!doctype html>
+<html lang={locMeta.htmlLang} class="dark" data-theme-pref="system">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="theme-color" content="#0a0c0c" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <script is:inline>
+      (function () {
+        var stored = null;
+        try { stored = localStorage.getItem('theme'); } catch (e) {}
+        var pref = stored === 'light' || stored === 'dark' ? stored : 'system';
+        var media = window.matchMedia('(prefers-color-scheme: dark)');
+        var root = document.documentElement;
+        var apply = function () {
+          var p = root.dataset.themePref;
+          var dark = p === 'dark' || (p === 'system' && media.matches);
+          root.classList.toggle('dark', dark);
+          root.classList.toggle('light', !dark);
+        };
+        root.dataset.themePref = pref;
+        apply();
+        media.addEventListener('change', apply);
+        window.__applyTheme = apply;
+      })();
+    </script>
+    <link rel="icon" type="image/svg+xml" href={`${BASE}favicon.svg`} />
+    <link rel="canonical" href={canonical} />
+    {Object.entries(alternates ?? {}).map(([code, route]) => (
+      <link rel="alternate" hreflang={code} href={abs(route)} />
+    ))}
+    {alternates?.en && <link rel="alternate" hreflang="x-default" href={abs(alternates.en)} />}
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content={locMeta.ogLocale} />
+    <meta property="og:site_name" content={SITE_TITLE} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta name="twitter:card" content="summary" />
+    <link rel="alternate" type="text/plain" title="llms.txt" href={`${BASE}llms.txt`} />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">{ui.skipToContent}</a>
+    <slot />
+  </body>
+</html>

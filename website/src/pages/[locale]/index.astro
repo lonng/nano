@@ -1,0 +1,21 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Nav from '../../components/Nav.astro';
+import Home from '../../components/Home.astro';
+import SiteFooter from '../../components/SiteFooter.astro';
+import { getHomeAlternates } from '../../lib/docs';
+import { HOME_COPY } from '../../lib/home';
+import { NON_DEFAULT_LOCALES, type Locale } from '../../lib/site';
+
+export function getStaticPaths() {
+  return NON_DEFAULT_LOCALES.map((locale) => ({ params: { locale } }));
+}
+
+const locale = Astro.params.locale as Locale;
+---
+
+<BaseLayout description={HOME_COPY[locale].lead} locale={locale} alternates={getHomeAlternates()}>
+  <Nav locale={locale} active="home" />
+  <Home locale={locale} />
+  <SiteFooter locale={locale} />
+</BaseLayout>

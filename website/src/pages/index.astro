@@ -1,0 +1,14 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import Nav from '../components/Nav.astro';
+import Home from '../components/Home.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import { getHomeAlternates } from '../lib/docs';
+import { HOME_COPY } from '../lib/home';
+---
+
+<BaseLayout description={HOME_COPY.en.lead} locale="en" alternates={getHomeAlternates()}>
+  <Nav locale="en" active="home" />
+  <Home locale="en" />
+  <SiteFooter locale="en" />
+</BaseLayout>

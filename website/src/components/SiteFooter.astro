@@ -1,0 +1,68 @@
+---
+import Logo from './Logo.astro';
+import {
+  BASE,
+  DISCORD_URL,
+  PKG_URL,
+  REDDIT_URL,
+  REPO_URL,
+  UI,
+  localeDocHref,
+  localeHome,
+  localeReleasesHref,
+  type Locale,
+} from '../lib/site';
+
+export interface Props {
+  locale?: Locale;
+}
+
+const { locale = 'en' } = Astro.props;
+const ui = UI[locale];
+---
+
+<footer class="site-footer">
+  <div class="site-footer__inner">
+    <div class="site-footer__brand">
+      <a href={localeHome(locale)} class="site-nav__brand">
+        <Logo size={26} />
+        <span>Nano</span>
+      </a>
+      <p class="site-footer__tagline">{ui.footerTagline}</p>
+    </div>
+
+    <div class="site-footer__col">
+      <h3>{ui.footerDocs}</h3>
+      <ul>
+        <li><a href={localeDocHref(locale, 'get_started')}>{ui.groups.start}</a></li>
+        <li><a href={localeDocHref(locale, 'communication_protocol')}>{ui.groups.protocol}</a></li>
+        <li><a href={localeDocHref(locale, 'clustering')}>{ui.groups.production}</a></li>
+        <li><a href={localeDocHref(locale, 'configuration_reference')}>{ui.groups.reference}</a></li>
+      </ul>
+    </div>
+
+    <div class="site-footer__col">
+      <h3>{ui.footerResources}</h3>
+      <ul>
+        <li><a href={localeReleasesHref(locale)}>{ui.releases}</a></li>
+        <li><a href={PKG_URL} target="_blank" rel="noopener noreferrer">pkg.go.dev</a></li>
+        <li><a href={`${BASE}llms.txt`}>llms.txt</a></li>
+        <li><a href={`${BASE}llms-full.txt`}>llms-full.txt</a></li>
+      </ul>
+    </div>
+
+    <div class="site-footer__col">
+      <h3>{ui.footerCommunity}</h3>
+      <ul>
+        <li><a href={REPO_URL} target="_blank" rel="noopener noreferrer">GitHub</a></li>
+        <li><a href={DISCORD_URL} target="_blank" rel="noopener noreferrer">Discord</a></li>
+        <li><a href={REDDIT_URL} target="_blank" rel="noopener noreferrer">Reddit</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="site-footer__bottom">
+    <span>MIT License · Nano Authors</span>
+    <span>nano.lonng.org</span>
+  </div>
+</footer>

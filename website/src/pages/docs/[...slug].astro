@@ -1,0 +1,24 @@
+---
+import { render } from 'astro:content';
+import DocsLayout from '../../layouts/DocsLayout.astro';
+import { getDocs, type DocPage } from '../../lib/docs';
+
+export async function getStaticPaths() {
+  const docs = await getDocs('en');
+  return docs.map((page) => ({
+    params: { slug: page.slug },
+    props: { page },
+  }));
+}
+
+interface Props {
+  page: DocPage;
+}
+
+const { page } = Astro.props;
+const { Content, headings } = await render(page.entry);
+---
+
+<DocsLayout page={page} headings={headings}>
+  <Content />
+</DocsLayout>

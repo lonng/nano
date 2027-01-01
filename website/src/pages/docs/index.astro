@@ -1,0 +1,14 @@
+---
+import { localeDocHref } from '../../lib/site';
+const target = localeDocHref('en', 'get_started');
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="refresh" content={`0;url=${target}`} />
+    <link rel="canonical" href={target} />
+    <title>Redirecting…</title>
+  </head>
+  <body><a href={target}>Getting Started</a></body>
+</html>
