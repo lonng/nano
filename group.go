@@ -26,10 +26,10 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/lonng/nano/internal/env"
-	"github.com/lonng/nano/internal/log"
-	"github.com/lonng/nano/internal/message"
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano/internal/env"
+	"github.com/nano-ecosystem/nano/internal/log"
+	"github.com/nano-ecosystem/nano/internal/message"
+	"github.com/nano-ecosystem/nano/session"
 )
 
 const (

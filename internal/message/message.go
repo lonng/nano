@@ -28,7 +28,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/lonng/nano/internal/log"
+	"github.com/nano-ecosystem/nano/internal/log"
 )
 
 // Type identifies one of the four Nano message types: Request, Notify,
@@ -118,7 +118,7 @@ func invalidType(t Type) bool {
 //	| push     |----011-|<route>             |
 //	------------------------------------------
 //
-// See https://github.com/lonng/nano/blob/main/docs/communication_protocol.md.
+// See https://github.com/nano-ecosystem/nano/blob/main/docs/communication_protocol.md.
 func Encode(m *Message) ([]byte, error) {
 	if invalidType(m.Type) {
 		return nil, ErrWrongMessageType
@@ -163,7 +163,7 @@ func Encode(m *Message) ([]byte, error) {
 }
 
 // Decode unmarshals a binary wire message into a Message.
-// See https://github.com/lonng/nano/blob/main/docs/communication_protocol.md.
+// See https://github.com/nano-ecosystem/nano/blob/main/docs/communication_protocol.md.
 func Decode(data []byte) (*Message, error) {
 	if len(data) < msgHeadLength {
 		return nil, ErrInvalidMessage

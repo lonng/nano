@@ -1,6 +1,6 @@
 # Contributor Workflow, CI & Releases
 
-This guide describes how work flows from an issue or topic branch to a merged pull request and release in `github.com/lonng/nano`.
+This guide describes how work flows from an issue or topic branch to a merged pull request and release in `github.com/nano-ecosystem/nano`.
 
 ## Branching & Worktree Discipline
 

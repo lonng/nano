@@ -29,8 +29,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lonng/nano/cluster"
-	"github.com/lonng/nano/tests/e2e/client"
+	"github.com/nano-ecosystem/nano/cluster"
+	"github.com/nano-ecosystem/nano/tests/e2e/client"
 )
 
 func TestExamplesClusterSmoke(t *testing.T) {

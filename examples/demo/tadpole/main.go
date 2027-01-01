@@ -5,10 +5,10 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/lonng/nano"
-	"github.com/lonng/nano/component"
-	"github.com/lonng/nano/examples/demo/tadpole/logic"
-	"github.com/lonng/nano/serialize/json"
+	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/component"
+	"github.com/nano-ecosystem/nano/examples/demo/tadpole/logic"
+	"github.com/nano-ecosystem/nano/serialize/json"
 	"github.com/urfave/cli"
 )
 

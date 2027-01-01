@@ -29,10 +29,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lonng/nano/cluster/clusterpb"
-	"github.com/lonng/nano/internal/codec"
-	"github.com/lonng/nano/internal/packet"
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano/cluster/clusterpb"
+	"github.com/nano-ecosystem/nano/internal/codec"
+	"github.com/nano-ecosystem/nano/internal/packet"
+	"github.com/nano-ecosystem/nano/session"
 	"google.golang.org/grpc"
 )
 

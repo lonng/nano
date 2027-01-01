@@ -26,8 +26,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/lonng/nano/mock"
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano/mock"
+	"github.com/nano-ecosystem/nano/session"
 )
 
 func TestGroupAddAndLeave(t *testing.T) {

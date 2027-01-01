@@ -8,12 +8,12 @@
 
 **English** | [简体中文](./docs/zh-CN/README.md) | [繁體中文](./docs/zh-TW/README.md) | [日本語](./docs/ja/README.md) | [한국어](./docs/ko/README.md) | [Español](./docs/es/README.md)
 
-[ci-badge]: https://github.com/lonng/nano/actions/workflows/go.yml/badge.svg?branch=main
-[ci-url]: https://github.com/lonng/nano/actions/workflows/go.yml
-[pkg-badge]: https://pkg.go.dev/badge/github.com/lonng/nano.svg
-[pkg-url]: https://pkg.go.dev/github.com/lonng/nano
-[report-badge]: https://goreportcard.com/badge/github.com/lonng/nano
-[report-url]: https://goreportcard.com/report/github.com/lonng/nano
+[ci-badge]: https://github.com/nano-ecosystem/nano/actions/workflows/go.yml/badge.svg?branch=main
+[ci-url]: https://github.com/nano-ecosystem/nano/actions/workflows/go.yml
+[pkg-badge]: https://pkg.go.dev/badge/github.com/nano-ecosystem/nano.svg
+[pkg-url]: https://pkg.go.dev/github.com/nano-ecosystem/nano
+[report-badge]: https://goreportcard.com/badge/github.com/nano-ecosystem/nano
+[report-url]: https://goreportcard.com/report/github.com/nano-ecosystem/nano
 [site-badge]: https://img.shields.io/badge/docs-nanogg.dev-0d9488.svg
 [site-url]: https://nanogg.dev
 [license-badge]: https://img.shields.io/badge/license-MIT-blue.svg
@@ -55,7 +55,7 @@ Inside a handler, reply to the caller with `s.Response(payload)`, push server-in
 ## Installation
 
 ```bash
-go get github.com/lonng/nano
+go get github.com/nano-ecosystem/nano
 ```
 
 ## Quick Start
@@ -67,10 +67,10 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/lonng/nano"
-	"github.com/lonng/nano/component"
-	"github.com/lonng/nano/serialize/json"
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/component"
+	"github.com/nano-ecosystem/nano/serialize/json"
+	"github.com/nano-ecosystem/nano/session"
 )
 
 type (
@@ -187,7 +187,7 @@ Browse the interactive documentation site at **[nanogg.dev](https://nanogg.dev)*
 | [Transports & Security](./docs/transports_and_security.md) | TCP, native TCP TLS 1.2+, WS/WSS, Hybrid TCP+WS, custom `Transport`, governance & `SingleSession` |
 | [Observability & Operations](./docs/observability_and_operations.md) | `MetricsHooks`, `/healthz`/`/readyz`/`/stats`, Kubernetes deployment, graceful shutdown & E2E testing |
 | [Configuration Reference](./docs/configuration_reference.md) | Complete reference for every `nano.Option`, `component.Option`, `session`, and `scheduler` API |
-| [API Reference (pkg.go.dev)](https://pkg.go.dev/github.com/lonng/nano) | Generated Go package documentation |
+| [API Reference (pkg.go.dev)](https://pkg.go.dev/github.com/nano-ecosystem/nano) | Generated Go package documentation |
 
 ## Client SDKs & Examples
 
@@ -198,7 +198,7 @@ Browse the interactive documentation site at **[nanogg.dev](https://nanogg.dev)*
 
 ### Ecosystem & Third-Party Plugins
 
-Official third-party plugins, integrations (`cluster.Discovery` backends for etcd/Consul/NATS/Kubernetes, custom `cluster.Transport` adapters such as KCP/QUIC, `cluster.Metrics` exporters for Prometheus/OpenTelemetry, custom serializers), and client SDKs are maintained in the **[Nano Ecosystem](https://github.com/nano-ecosystem)** organization so `github.com/lonng/nano` stays lightweight and minimal in dependencies.
+Official third-party plugins, integrations (`cluster.Discovery` backends for etcd/Consul/NATS/Kubernetes, custom `cluster.Transport` adapters such as KCP/QUIC, `cluster.Metrics` exporters for Prometheus/OpenTelemetry, custom serializers), and client SDKs are maintained in the **[Nano Ecosystem](https://github.com/nano-ecosystem)** organization so `github.com/nano-ecosystem/nano` stays lightweight and minimal in dependencies.
 
 ### Examples
 
@@ -206,7 +206,7 @@ Official third-party plugins, integrations (`cluster.Discovery` backends for etc
 - [Tadpole Demo](./examples/demo/tadpole) — real-time multiplayer browser demo
 - [Distributed Cluster Chat](./examples/cluster) — multi-node Master, Gate, and Chat services
 - [Custom Remote Service Routing](./examples/customerroute) — custom backend shard selection
-- [Nano Mahjong Server](https://github.com/lonng/nanoserver) — full real-world multiplayer game server
+- [Nano Mahjong Server](https://github.com/nano-ecosystem/nanoserver) — full real-world multiplayer game server
 
 ## Development
 
@@ -265,7 +265,7 @@ go test -v -tags benchmark ./benchmark/io
 Nano is designed to be AI-friendly for both application developers and repository contributors:
 
 - **Repository instructions**: [AGENTS.md](./AGENTS.md) (imported by [CLAUDE.md](./CLAUDE.md) and mirrored in [.github/copilot-instructions.md](./.github/copilot-instructions.md))
-- **Agent Skills (`skills/`)**: Browse the [skills catalog](./skills/README.md) or install directly with `npx skills add lonng/nano` (covers building Nano apps & clusters as well as opening compliant PRs, Issues, E2E tests, and 6-language docs)
+- **Agent Skills (`skills/`)**: Browse the [skills catalog](./skills/README.md) or install directly with `npx skills add nano-ecosystem/nano` (covers building Nano apps & clusters as well as opening compliant PRs, Issues, E2E tests, and 6-language docs)
 - **Machine-readable web endpoints**: [nanogg.dev/llms.txt](https://nanogg.dev/llms.txt), [nanogg.dev/agents.md](https://nanogg.dev/agents.md), and [nanogg.dev/skills.json](https://nanogg.dev/skills.json)
 
 ## Contributing

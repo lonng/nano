@@ -1,23 +1,23 @@
 ---
 name: nano-pr-author
-description: 'Prepare, verify, and open a compliant Pull Request to github.com/lonng/nano. Use whenever contributing code, bug fixes, features, tests, docs, or CI changes to the Nano repository, or when asked to write a PR title, PR description, commit message, or pre-PR verification checklist for Nano.'
+description: 'Prepare, verify, and open a compliant Pull Request to github.com/nano-ecosystem/nano. Use whenever contributing code, bug fixes, features, tests, docs, or CI changes to the Nano repository, or when asked to write a PR title, PR description, commit message, or pre-PR verification checklist for Nano.'
 ---
 
-# Authoring Pull Requests for Nano (`github.com/lonng/nano`)
+# Authoring Pull Requests for Nano (`github.com/nano-ecosystem/nano`)
 
-Follow this end-to-end workflow before opening any pull request against `lonng/nano`.
+Follow this end-to-end workflow before opening any pull request against `nano-ecosystem/nano`.
 
 Resolve `references/` paths relative to this skill directory:
 - [Detailed PR Review & Verification Checklist](references/pr-checklist.md)
 
-When working inside a `lonng/nano` checkout, also consult `AGENTS.md`, `CONTRIBUTING.md`, and the relevant page under `docs/dev/`.
+When working inside a `nano-ecosystem/nano` checkout, also consult `AGENTS.md`, `CONTRIBUTING.md`, and the relevant page under `docs/dev/`.
 
 ## 1. Scope & Architecture Gate
 
-Before writing code, verify the change belongs in **`lonng/nano` Core** rather than **`nano-ecosystem`**:
+Before writing code, verify the change belongs in **`nano-ecosystem/nano` Core** rather than **`nano-ecosystem`**:
 
-- **Belongs in `lonng/nano` Core**: Wire protocol, transports (TCP/TLS/WS/Hybrid/`cluster.Transport` interface), scheduler, session/group lifecycle, component reflection, built-in Master + gRPC clustering, `cluster.Discovery`/`cluster.Metrics` interfaces, protobuf/JSON serializers, examples, E2E tests, docs, website, and Agent Skills.
-- **Belongs in [`github.com/nano-ecosystem`](https://github.com/nano-ecosystem)**: External-dependency plugins (etcd, Consul, NATS, Kubernetes discovery; KCP/QUIC transports; Prometheus/OpenTelemetry exporters; Redis/database adapters; client SDKs). Do **not** add heavy external SDK dependencies to `lonng/nano`'s `go.mod`.
+- **Belongs in `nano-ecosystem/nano` Core**: Wire protocol, transports (TCP/TLS/WS/Hybrid/`cluster.Transport` interface), scheduler, session/group lifecycle, component reflection, built-in Master + gRPC clustering, `cluster.Discovery`/`cluster.Metrics` interfaces, protobuf/JSON serializers, examples, E2E tests, docs, website, and Agent Skills.
+- **Belongs in [`github.com/nano-ecosystem`](https://github.com/nano-ecosystem)**: External-dependency plugins (etcd, Consul, NATS, Kubernetes discovery; KCP/QUIC transports; Prometheus/OpenTelemetry exporters; Redis/database adapters; client SDKs). Do **not** add heavy external SDK dependencies to `nano-ecosystem/nano`'s `go.mod`.
 - **One concern per PR**: Keep PRs small, focused, and independently reviewable. Do not mix unrelated refactors or formatting churn with a bug fix or feature.
 
 ## 2. Branch & Worktree Hygiene

@@ -31,12 +31,12 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/lonng/nano/cluster"
-	"github.com/lonng/nano/component"
-	"github.com/lonng/nano/internal/env"
-	"github.com/lonng/nano/internal/log"
-	"github.com/lonng/nano/internal/runtime"
-	"github.com/lonng/nano/scheduler"
+	"github.com/nano-ecosystem/nano/cluster"
+	"github.com/nano-ecosystem/nano/component"
+	"github.com/nano-ecosystem/nano/internal/env"
+	"github.com/nano-ecosystem/nano/internal/log"
+	"github.com/nano-ecosystem/nano/internal/runtime"
+	"github.com/nano-ecosystem/nano/scheduler"
 )
 
 var (

@@ -10,7 +10,7 @@ Thank you for your interest in contributing to Nano! This document explains our 
 
 ### Core vs Ecosystem Scope
 
-`github.com/lonng/nano` intentionally keeps `go.mod` minimal. Third-party plugins and external integrations (`cluster.Discovery` backends for etcd/Consul/NATS/Kubernetes, custom `cluster.Transport` adapters like KCP/QUIC, `cluster.Metrics` exporters for Prometheus/OpenTelemetry, and client SDKs) belong in the **[Nano Ecosystem](https://github.com/nano-ecosystem)** organization.
+`github.com/nano-ecosystem/nano` intentionally keeps `go.mod` minimal. Third-party plugins and external integrations (`cluster.Discovery` backends for etcd/Consul/NATS/Kubernetes, custom `cluster.Transport` adapters like KCP/QUIC, `cluster.Metrics` exporters for Prometheus/OpenTelemetry, and client SDKs) belong in the **[Nano Ecosystem](https://github.com/nano-ecosystem)** organization.
 
 ### AI Coding Agents & Skills
 

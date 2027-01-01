@@ -32,7 +32,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lonng/nano/cluster"
+	"github.com/nano-ecosystem/nano/cluster"
 )
 
 // Shared DTOs mirroring tests/e2e/app/main.go.

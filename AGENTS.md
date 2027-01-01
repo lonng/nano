@@ -1,14 +1,14 @@
-# Working on Nano (`github.com/lonng/nano`)
+# Working on Nano (`github.com/nano-ecosystem/nano`)
 
 Nano is a lightweight, high-performance game server networking framework for Go (Go 1.26+).
 It combines a compact binary wire protocol (`internal/packet`, `internal/message`), TCP/TLS/WebSocket/Hybrid transports, single-goroutine logic scheduling (`scheduler`), component-based handler dispatch (`component`), session groups (`Group`), and built-in gRPC clustering (`cluster`).
 
 ## Scope: Core vs Ecosystem
 
-Keep `github.com/lonng/nano` lean with minimal `go.mod` dependencies (standard library, `grpc`, `protobuf`, `gorilla/websocket`):
+Keep `github.com/nano-ecosystem/nano` lean with minimal `go.mod` dependencies (standard library, `grpc`, `protobuf`, `gorilla/websocket`):
 
-- **Core (`github.com/lonng/nano`)**: Wire protocol, built-in transports and `cluster.Transport` interface, scheduler (`LocalScheduler`, `KeyedQueue`), session/group lifecycle, component reflection, built-in Master + gRPC clustering, `cluster.Discovery` / `cluster.Metrics` interfaces, protobuf/JSON serializers, examples, E2E tests, docs, website, and Agent Skills.
-- **Ecosystem ([`github.com/nano-ecosystem`](https://github.com/nano-ecosystem))**: Third-party client SDKs (`nano-websocket-client`, `nano-egret-client`, etc.) and external-dependency plugins (etcd/Consul/NATS/Kubernetes `cluster.Discovery` backends, KCP/QUIC `cluster.Transport` adapters, Prometheus/OpenTelemetry `cluster.Metrics` exporters, extra serializers). Do not add heavy external SDK dependencies to `lonng/nano`.
+- **Core (`github.com/nano-ecosystem/nano`)**: Wire protocol, built-in transports and `cluster.Transport` interface, scheduler (`LocalScheduler`, `KeyedQueue`), session/group lifecycle, component reflection, built-in Master + gRPC clustering, `cluster.Discovery` / `cluster.Metrics` interfaces, protobuf/JSON serializers, examples, E2E tests, docs, website, and Agent Skills.
+- **Ecosystem ([`github.com/nano-ecosystem`](https://github.com/nano-ecosystem))**: Third-party client SDKs (`nano-websocket-client`, `nano-egret-client`, etc.) and external-dependency plugins (etcd/Consul/NATS/Kubernetes `cluster.Discovery` backends, KCP/QUIC `cluster.Transport` adapters, Prometheus/OpenTelemetry `cluster.Metrics` exporters, extra serializers). Do not add heavy external SDK dependencies to `nano-ecosystem/nano`.
 
 ## Agent Skills Index (`skills/`)
 
@@ -18,7 +18,7 @@ Load the relevant skill before executing its workflow. Resolve each skill's bund
 | --- | --- | --- | --- |
 | `nano-app-dev` | App developers | Building real-time servers, components, handlers, async I/O, groups, middlewares, or `mock` tests with Nano | [skills/nano-app-dev/SKILL.md](skills/nano-app-dev/SKILL.md) |
 | `nano-cluster-architect` | App developers | Designing or deploying Master/Gate/Backend clusters, Snowflake IDs, `Session.Sync`/`Call`/`RPC`, sharding, `Discovery`, or probes | [skills/nano-cluster-architect/SKILL.md](skills/nano-cluster-architect/SKILL.md) |
-| `nano-pr-author` | Repo contributors | Preparing branches/worktrees, commits, local checks, PR titles/descriptions, and CI/merge flow for `lonng/nano` | [skills/nano-pr-author/SKILL.md](skills/nano-pr-author/SKILL.md) |
+| `nano-pr-author` | Repo contributors | Preparing branches/worktrees, commits, local checks, PR titles/descriptions, and CI/merge flow for `nano-ecosystem/nano` | [skills/nano-pr-author/SKILL.md](skills/nano-pr-author/SKILL.md) |
 | `nano-issue-author` | Repo contributors | Searching duplicates, filing Bug Reports, Feature Requests, Milestone Tracking Issues, and native GitHub Sub-Issues | [skills/nano-issue-author/SKILL.md](skills/nano-issue-author/SKILL.md) |
 | `nano-e2e-testing` | Repo contributors | Writing or debugging `-race` unit tests and `//go:build e2e` Docker Compose, chaos, and concurrency stress suites | [skills/nano-e2e-testing/SKILL.md](skills/nano-e2e-testing/SKILL.md) |
 | `nano-docs-sync` | Repo contributors | Updating 6-language docs (`en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `es`), light/dark SVGs, `CHANGELOG.md`, and `website/` | [skills/nano-docs-sync/SKILL.md](skills/nano-docs-sync/SKILL.md) |

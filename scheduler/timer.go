@@ -28,7 +28,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/lonng/nano/internal/log"
+	"github.com/nano-ecosystem/nano/internal/log"
 )
 
 const infinite = -1

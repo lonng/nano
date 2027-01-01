@@ -1,6 +1,6 @@
 ---
 name: nano-e2e-testing
-description: 'Write, run, and debug unit tests (-race), containerized Docker Compose E2E tests (//go:build e2e), chaos failover tests, and concurrency stress tests in github.com/lonng/nano. Use when adding test coverage, debugging cluster/session leaks, modifying tests/e2e/, or troubleshooting CI failures.'
+description: 'Write, run, and debug unit tests (-race), containerized Docker Compose E2E tests (//go:build e2e), chaos failover tests, and concurrency stress tests in github.com/nano-ecosystem/nano. Use when adding test coverage, debugging cluster/session leaks, modifying tests/e2e/, or troubleshooting CI failures.'
 ---
 
 # Testing & Containerized E2E Suite in Nano
@@ -10,7 +10,7 @@ Nano verifies correctness across three layers: fast unit tests with `-race`, bui
 Resolve `references/` paths relative to this skill directory:
 - [E2E Topologies, Client API & CI Matrix](references/e2e-topologies.md)
 
-When working inside `lonng/nano`, also see `tests/e2e/README.md` and `docs/dev/architecture-invariants.md`.
+When working inside `nano-ecosystem/nano`, also see `tests/e2e/README.md` and `docs/dev/architecture-invariants.md`.
 
 ## Non-Negotiable Testing Rules
 

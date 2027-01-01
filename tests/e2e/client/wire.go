@@ -26,7 +26,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/lonng/nano/internal/message"
+	"github.com/nano-ecosystem/nano/internal/message"
 )
 
 const (

@@ -85,7 +85,7 @@ _ = g.Close()
 
 Always call `g.Leave(s)` inside `session.Lifetime.OnClosed(...)`.
 
-## 6. Fast Unit Testing with `github.com/lonng/nano/mock`
+## 6. Fast Unit Testing with `github.com/nano-ecosystem/nano/mock`
 
 Use `mock` to test component handlers directly without opening sockets:
 

@@ -36,11 +36,11 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/lonng/nano/internal/codec"
-	"github.com/lonng/nano/internal/message"
-	"github.com/lonng/nano/internal/packet"
-	"github.com/lonng/nano/serialize"
-	nanojson "github.com/lonng/nano/serialize/json"
+	"github.com/nano-ecosystem/nano/internal/codec"
+	"github.com/nano-ecosystem/nano/internal/message"
+	"github.com/nano-ecosystem/nano/internal/packet"
+	"github.com/nano-ecosystem/nano/serialize"
+	nanojson "github.com/nano-ecosystem/nano/serialize/json"
 )
 
 // ErrClosed is returned when operating on a closed Client.

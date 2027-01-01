@@ -27,9 +27,9 @@ import (
 	"net"
 	"sync"
 
-	"github.com/lonng/nano/internal/codec"
-	"github.com/lonng/nano/internal/message"
-	"github.com/lonng/nano/internal/packet"
+	"github.com/nano-ecosystem/nano/internal/codec"
+	"github.com/nano-ecosystem/nano/internal/message"
+	"github.com/nano-ecosystem/nano/internal/packet"
 	"google.golang.org/protobuf/proto"
 )
 

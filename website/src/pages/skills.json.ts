@@ -13,7 +13,7 @@ export const GET: APIRoute = () => {
     agentsUrl: `${SITE_URL}/agents.md`,
     llmsUrl: `${SITE_URL}/llms.txt`,
     llmsFullUrl: `${SITE_URL}/llms-full.txt`,
-    installCommand: 'npx skills add lonng/nano',
+    installCommand: 'npx skills add nano-ecosystem/nano',
     skills,
   };
   return new Response(`${JSON.stringify(payload, null, 2)}\n`, {

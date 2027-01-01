@@ -1,6 +1,6 @@
 # Nano Options Cheat Sheet
 
-Verified directly against `options.go` and `component/options.go` in `github.com/lonng/nano`.
+Verified directly against `options.go` and `component/options.go` in `github.com/nano-ecosystem/nano`.
 
 ## Node Entry Points (`package nano`)
 

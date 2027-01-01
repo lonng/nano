@@ -26,10 +26,10 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/lonng/nano/internal/codec"
-	"github.com/lonng/nano/internal/env"
-	"github.com/lonng/nano/internal/packet"
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano/internal/codec"
+	"github.com/nano-ecosystem/nano/internal/env"
+	"github.com/nano-ecosystem/nano/internal/packet"
+	"github.com/nano-ecosystem/nano/session"
 )
 
 func TestHybridSinglePortTCPAndWebSocket(t *testing.T) {

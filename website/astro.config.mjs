@@ -20,7 +20,7 @@ export default defineConfig({
       remarkPlugins: [
         remarkStripTitle,
         remarkCallouts,
-        [remarkDocLinks, { base: BASE, repo: 'https://github.com/lonng/nano' }],
+        [remarkDocLinks, { base: BASE, repo: 'https://github.com/nano-ecosystem/nano' }],
       ],
       rehypePlugins: [rehypeHeadingIds, rehypeHeadingAnchors],
     }),

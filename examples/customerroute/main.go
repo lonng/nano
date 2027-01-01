@@ -10,12 +10,12 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/lonng/nano"
-	"github.com/lonng/nano/cluster/clusterpb"
-	"github.com/lonng/nano/examples/customerroute/onegate"
-	"github.com/lonng/nano/examples/customerroute/tworoom"
-	"github.com/lonng/nano/serialize/json"
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/cluster/clusterpb"
+	"github.com/nano-ecosystem/nano/examples/customerroute/onegate"
+	"github.com/nano-ecosystem/nano/examples/customerroute/tworoom"
+	"github.com/nano-ecosystem/nano/serialize/json"
+	"github.com/nano-ecosystem/nano/session"
 	"github.com/urfave/cli"
 )
 

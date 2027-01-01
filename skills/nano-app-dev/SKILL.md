@@ -1,9 +1,9 @@
 ---
 name: nano-app-dev
-description: 'Build, configure, and unit-test real-time game servers, chat services, and stateful TCP/WebSocket backends using github.com/lonng/nano in Go. Use when creating or modifying Nano components, handlers, sessions, groups, async I/O flows, middlewares, transports, route compression, or handler unit tests.'
+description: 'Build, configure, and unit-test real-time game servers, chat services, and stateful TCP/WebSocket backends using github.com/nano-ecosystem/nano in Go. Use when creating or modifying Nano components, handlers, sessions, groups, async I/O flows, middlewares, transports, route compression, or handler unit tests.'
 ---
 
-# Developing Applications with Nano (`github.com/lonng/nano`)
+# Developing Applications with Nano (`github.com/nano-ecosystem/nano`)
 
 Nano is a Go networking framework built around **components**, a **single-goroutine logic scheduler**, a **compact binary wire protocol**, and **optional gRPC clustering**.
 
@@ -21,7 +21,7 @@ Online canonical references:
 
 ## Non-Negotiable Rules
 
-1. **Never invent Nano APIs.** Verify every option, method, and signature against [references/options-cheat-sheet.md](references/options-cheat-sheet.md), `go doc github.com/lonng/nano`, or the project's resolved module source.
+1. **Never invent Nano APIs.** Verify every option, method, and signature against [references/options-cheat-sheet.md](references/options-cheat-sheet.md), `go doc github.com/nano-ecosystem/nano`, or the project's resolved module source.
 2. **Never block the global scheduler goroutine.** All component handlers and `scheduler` timers run sequentially on one goroutine by default. Offload database queries, external HTTP/RPC calls, and disk I/O to worker goroutines or `scheduler.KeyedQueue[K]`, then marshal state mutations back via `scheduler.PushTask(...)`.
 3. **Capture `mid := s.LastMid()` before spawning async work.** When replying asynchronously to a client `Request`, capture `mid := s.LastMid()` synchronously inside the handler and reply later using `s.ResponseMID(mid, resp)` inside `scheduler.PushTask`. Never call `s.Response(resp)` from an async goroutine because `LastMid()` advances as soon as another request arrives.
 4. **Match the exact handler signature.** Nano discovers exported component methods only when they match:
@@ -43,11 +43,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/lonng/nano"
-	"github.com/lonng/nano/component"
-	"github.com/lonng/nano/pipeline"
-	"github.com/lonng/nano/serialize/json"
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/component"
+	"github.com/nano-ecosystem/nano/pipeline"
+	"github.com/nano-ecosystem/nano/serialize/json"
+	"github.com/nano-ecosystem/nano/session"
 )
 
 type Room struct {

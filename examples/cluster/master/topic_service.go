@@ -5,9 +5,9 @@ import (
 	"log"
 	"strings"
 
-	"github.com/lonng/nano/component"
-	"github.com/lonng/nano/examples/cluster/protocol"
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano/component"
+	"github.com/nano-ecosystem/nano/examples/cluster/protocol"
+	"github.com/nano-ecosystem/nano/session"
 )
 
 // User tracks a connected user on the master node.

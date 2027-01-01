@@ -161,4 +161,4 @@ type Discovery interface {
 
 配置 `WithDiscovery` 后，各节点将直接向自定义服务发现后端注册，并通过 `onAdd` / `onRemove` 回调实时响应拓扑变化与失效粘性路由清理。
 
-官方与社区维护的第三方服务发现插件（如 etcd、Consul、NATS、Kubernetes）统一归属 [Nano Ecosystem](https://github.com/nano-ecosystem) 组织，以确保核心库 `lonng/nano` 不引入外部注册中心依赖。
+官方与社区维护的第三方服务发现插件（如 etcd、Consul、NATS、Kubernetes）统一归属 [Nano Ecosystem](https://github.com/nano-ecosystem) 组织，以确保核心库 `nano-ecosystem/nano` 不引入外部注册中心依赖。

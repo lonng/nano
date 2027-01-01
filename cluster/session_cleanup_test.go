@@ -28,8 +28,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lonng/nano/cluster/clusterpb"
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano/cluster/clusterpb"
+	"github.com/nano-ecosystem/nano/session"
 )
 
 func waitForSingleSession(t *testing.T, node *Node) (int64, *session.Session) {

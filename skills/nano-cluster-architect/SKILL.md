@@ -1,6 +1,6 @@
 ---
 name: nano-cluster-architect
-description: 'Design, configure, and deploy distributed multi-node Nano clusters (Master/Discovery, Gate, and Backend nodes) using github.com/lonng/nano. Use when wiring multi-gate Snowflake IDs, Session.Sync, Session.Call vs Session.RPC, custom shard routing, cross-gate Group.Broadcast, pluggable cluster.Discovery, health probes, or Docker Compose / Kubernetes cluster deployments.'
+description: 'Design, configure, and deploy distributed multi-node Nano clusters (Master/Discovery, Gate, and Backend nodes) using github.com/nano-ecosystem/nano. Use when wiring multi-gate Snowflake IDs, Session.Sync, Session.Call vs Session.RPC, custom shard routing, cross-gate Group.Broadcast, pluggable cluster.Discovery, health probes, or Docker Compose / Kubernetes cluster deployments.'
 ---
 
 # Architecting Distributed Nano Clusters
@@ -28,7 +28,7 @@ Online canonical references:
    - Use `s.RPC("Service.Method", payload)` for **fire-and-forget notify forwarding** when no reply struct is needed.
 4. **Clean up backend state on `session.Lifetime.OnClosed`.** When a client disconnects from a Gate, Nano propagates `SessionClosed` to backends and invokes `session.Lifetime.OnClosed(s)`. Backends must remove `s` from all `nano.Group`s and player maps to prevent session leaks.
 5. **Keep custom shard routes deterministic.** When using `nano.WithCustomerRemoteServiceRoute`, route by a stable key (`s.UID()`, room ID stored in `s.String("room")`, or `s.ID()`), falling back cleanly when a shard is evicted. Nano automatically invalidates sticky `session.Router` entries when a backend fails heartbeat checks.
-6. **Use `nano-ecosystem` for external infrastructure adapters.** Keep `lonng/nano` lightweight; implement etcd, Consul, NATS, or Kubernetes `cluster.Discovery` adapters, Prometheus/OTel `cluster.Metrics` exporters, or KCP/QUIC `cluster.Transport` plugins in external modules or [`github.com/nano-ecosystem`](https://github.com/nano-ecosystem).
+6. **Use `nano-ecosystem` for external infrastructure adapters.** Keep `nano-ecosystem/nano` lightweight; implement etcd, Consul, NATS, or Kubernetes `cluster.Discovery` adapters, Prometheus/OTel `cluster.Metrics` exporters, or KCP/QUIC `cluster.Transport` plugins in external modules or [`github.com/nano-ecosystem`](https://github.com/nano-ecosystem).
 7. **Always expose `nano.WithHealthAddr(":8080")`** on every node in production so orchestrators can probe `/healthz` (liveness), `/readyz` (readiness after registration), and `/stats` (connections, active sessions, scheduler queue depth, cluster members).
 
 ## Minimal 3-Role Cluster Wiring

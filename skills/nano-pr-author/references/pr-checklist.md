@@ -1,6 +1,6 @@
 # Nano Pull Request Verification Checklist
 
-Use this detailed checklist before requesting review or merging a PR in `github.com/lonng/nano`.
+Use this detailed checklist before requesting review or merging a PR in `github.com/nano-ecosystem/nano`.
 
 ## Code & API Quality
 

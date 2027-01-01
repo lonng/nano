@@ -3,9 +3,9 @@ package logic
 import (
 	"log"
 
-	"github.com/lonng/nano/component"
-	"github.com/lonng/nano/examples/demo/tadpole/logic/protocol"
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano/component"
+	"github.com/nano-ecosystem/nano/examples/demo/tadpole/logic/protocol"
+	"github.com/nano-ecosystem/nano/session"
 )
 
 // Manager handles guest authentication for the tadpole demo.

@@ -39,7 +39,7 @@ Concrete exported signatures, options, or protocol behavior:
 ```
 
 ## Scope Check (Core vs Ecosystem)
-Why does this belong in `github.com/lonng/nano` Core (minimal dependencies) rather than application code or `https://github.com/nano-ecosystem`?
+Why does this belong in `github.com/nano-ecosystem/nano` Core (minimal dependencies) rather than application code or `https://github.com/nano-ecosystem`?
 
 ## Backward Compatibility
 Confirm wire protocol and existing exported API compatibility (or call out any subtle behavior changes).

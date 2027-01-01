@@ -1,6 +1,6 @@
 # Nano WebSocket Chat Demo
 
-A real-time WebSocket chat room server built with [Nano](https://github.com/lonng/nano) in roughly 100 lines of Go.
+A real-time WebSocket chat room server built with [Nano](https://github.com/nano-ecosystem/nano) in roughly 100 lines of Go.
 
 ## Prerequisites
 

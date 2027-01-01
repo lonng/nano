@@ -24,7 +24,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/lonng/nano/cluster/clusterpb"
+	"github.com/nano-ecosystem/nano/cluster/clusterpb"
 )
 
 // Member describes a node registered in a Nano cluster.

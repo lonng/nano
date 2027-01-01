@@ -25,7 +25,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano/session"
 )
 
 func TestPipelineOrderAndShortCircuit(t *testing.T) {

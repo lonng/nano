@@ -1,8 +1,8 @@
 package tworoom
 
 import (
-	"github.com/lonng/nano/component"
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano/component"
+	"github.com/nano-ecosystem/nano/session"
 )
 
 var (

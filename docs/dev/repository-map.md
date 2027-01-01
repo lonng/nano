@@ -1,15 +1,15 @@
 # Repository Map
 
-This document maps every directory and package in `github.com/lonng/nano`, its ownership boundary, and how core Nano separates from the external [`nano-ecosystem`](https://github.com/nano-ecosystem) organization.
+This document maps every directory and package in `github.com/nano-ecosystem/nano`, its ownership boundary, and how core Nano separates from the external [`nano-ecosystem`](https://github.com/nano-ecosystem) organization.
 
 ## Core vs Ecosystem Scope Boundary
 
 Nano intentionally keeps `go.mod` minimal (Go standard library + `google.golang.org/grpc` + `google.golang.org/protobuf` + `github.com/gorilla/websocket`):
 
-- **In `github.com/lonng/nano` (Core)**: Wire protocol, transports (TCP, TLS, WebSocket, Hybrid TCP+WS, `cluster.Transport` interface), single-goroutine scheduler, `LocalScheduler`, `KeyedQueue`, component reflection & lifecycle, session & group management, built-in Master + gRPC clustering, `cluster.Discovery` / `cluster.Metrics` extension interfaces, and protobuf/JSON serializers.
+- **In `github.com/nano-ecosystem/nano` (Core)**: Wire protocol, transports (TCP, TLS, WebSocket, Hybrid TCP+WS, `cluster.Transport` interface), single-goroutine scheduler, `LocalScheduler`, `KeyedQueue`, component reflection & lifecycle, session & group management, built-in Master + gRPC clustering, `cluster.Discovery` / `cluster.Metrics` extension interfaces, and protobuf/JSON serializers.
 - **In [`github.com/nano-ecosystem`](https://github.com/nano-ecosystem) (Ecosystem & Plugins)**: Third-party client SDKs (`nano-websocket-client`, `nano-egret-client`, .NET/Unity/TypeScript SDKs), external-dependency `cluster.Discovery` backends (etcd, Consul, NATS, Kubernetes), alternative `cluster.Transport` plugins (KCP, QUIC), `cluster.Metrics` exporters (Prometheus, OpenTelemetry), and extra `serialize.Serializer` implementations.
 
-Do **not** add heavy external SDK dependencies (etcd, Consul, Prometheus, OpenTelemetry, Redis, etc.) to `lonng/nano`'s `go.mod`. Expose clean interfaces in Core and place concrete third-party adapters in `nano-ecosystem`.
+Do **not** add heavy external SDK dependencies (etcd, Consul, Prometheus, OpenTelemetry, Redis, etc.) to `nano-ecosystem/nano`'s `go.mod`. Expose clean interfaces in Core and place concrete third-party adapters in `nano-ecosystem`.
 
 ## Go Packages
 

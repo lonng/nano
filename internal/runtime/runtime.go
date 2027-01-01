@@ -22,7 +22,7 @@
 // node.
 package runtime
 
-import "github.com/lonng/nano/cluster"
+import "github.com/nano-ecosystem/nano/cluster"
 
 // CurrentNode points to the active cluster.Node started by nano.Listen.
 var CurrentNode *cluster.Node

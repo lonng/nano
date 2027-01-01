@@ -25,8 +25,8 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/lonng/nano/scheduler"
-	"github.com/lonng/nano/service"
+	"github.com/nano-ecosystem/nano/scheduler"
+	"github.com/nano-ecosystem/nano/service"
 )
 
 // Metrics receives runtime lifecycle and latency notifications from a Nano
