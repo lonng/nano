@@ -193,8 +193,12 @@ Nano 開箱即支援多節點叢集。Gate 節點負責終止用戶端的 TCP/We
 
 ### 用戶端 SDK
 
-- **JavaScript**：[nano-websocket-client](https://github.com/lonng/nano-websocket-client)、[nano-egret-client](https://github.com/lonng/nano-egret-client)
+- **JavaScript**：[nano-websocket-client](https://github.com/nano-ecosystem/nano-websocket-client)、[nano-egret-client](https://github.com/nano-ecosystem/nano-egret-client)
 - **TypeScript / Cocos Creator**：[nano-client-ts](https://github.com/adoontheway/nano-client-ts)
+
+### 生態系與第三方外掛
+
+官方第三方外掛、外部整合（如 etcd / Consul / NATS / Kubernetes 的 `cluster.Discovery` 服務探索後端、KCP / QUIC 等自訂 `cluster.Transport` 傳輸外掛、Prometheus / OpenTelemetry `cluster.Metrics` 匯出器與自訂序列化器）以及用戶端 SDK 均統一維護於 **[Nano Ecosystem](https://github.com/nano-ecosystem)** 組織，讓核心框架 `github.com/lonng/nano` 持續保持輕量與精簡相依。
 
 ### 範例專案
 

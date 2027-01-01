@@ -56,7 +56,7 @@ nano.WithMetrics(&cluster.MetricsHooks{
 })
 ```
 
-You can also inspect global scheduler backpressure at any time with `scheduler.QueueLen()` and live connection counts with `service.Connections.Count()`.
+You can also inspect global scheduler backpressure at any time with `scheduler.QueueLen()` and live connection counts with `service.Connections.Count()`. Reusable Prometheus and OpenTelemetry exporters belong in the [Nano Ecosystem](https://github.com/nano-ecosystem) organization.
 
 ## Graceful Shutdown Sequence
 

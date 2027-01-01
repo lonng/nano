@@ -56,7 +56,7 @@ nano.WithMetrics(&cluster.MetricsHooks{
 })
 ```
 
-También puedes consultar la contrapresión global del planificador en cualquier momento con `scheduler.QueueLen()` y el recuento de conexiones activas con `service.Connections.Count()`.
+También puedes consultar la contrapresión global del planificador en cualquier momento con `scheduler.QueueLen()` y el recuento de conexiones activas con `service.Connections.Count()`. Los exportadores reutilizables para Prometheus y OpenTelemetry se alojan en la organización [Nano Ecosystem](https://github.com/nano-ecosystem).
 
 ## Secuencia de cierre ordenado
 

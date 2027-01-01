@@ -160,3 +160,5 @@ type Discovery interface {
 ```
 
 設定 `WithDiscovery` 後，節點將直接向你的服務探索實作進行註冊，並動態回應 `onAdd` 與 `onRemove` 事件，同時享有自動清除失效黏性路由的能力。
+
+官方與社群維護的第三方服務探索外掛（etcd、Consul、NATS、Kubernetes）集中維護於 [Nano Ecosystem](https://github.com/nano-ecosystem) 組織，讓核心 `lonng/nano` 保持無外部註冊中心相依。

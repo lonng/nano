@@ -193,8 +193,12 @@ Nano는 멀티 노드 클러스터를 기본으로 지원합니다. Gate 노드�
 
 ### 클라이언트 SDK
 
-- **JavaScript**: [nano-websocket-client](https://github.com/lonng/nano-websocket-client), [nano-egret-client](https://github.com/lonng/nano-egret-client)
+- **JavaScript**: [nano-websocket-client](https://github.com/nano-ecosystem/nano-websocket-client), [nano-egret-client](https://github.com/nano-ecosystem/nano-egret-client)
 - **TypeScript / Cocos Creator**: [nano-client-ts](https://github.com/adoontheway/nano-client-ts)
+
+### 에코시스템 및 서드파티 플러그인
+
+공식 서드파티 플러그인과 외부 연동(etcd / Consul / NATS / Kubernetes용 `cluster.Discovery` 백엔드, KCP / QUIC 등 커스텀 `cluster.Transport` 어댑터, Prometheus / OpenTelemetry `cluster.Metrics` 익스포터, 커스텀 직렬화기) 및 클라이언트 SDK는 **[Nano Ecosystem](https://github.com/nano-ecosystem)** 조직에서 관리됩니다. 이를 통해 코어 라이브러리 `github.com/lonng/nano`는 가볍고 최소한의 의존성을 유지합니다.
 
 ### 예제
 

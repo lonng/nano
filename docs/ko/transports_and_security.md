@@ -61,6 +61,8 @@ nano.Listen(":3250",
 )
 ```
 
+KCP나 QUIC 같은 서드파티 전송 계층 어댑터는 코어 모듈 외부의 [Nano Ecosystem](https://github.com/nano-ecosystem) 조직에서 관리됩니다.
+
 ## 연결 거버넌스 및 악용 방지
 
 외부에 노출되는 Gate 및 단독(Standalone) 노드에서는 Nano가 내장한 전송 계층 보호 기능을 활성화하는 것이 좋습니다.
