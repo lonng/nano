@@ -4,6 +4,23 @@ All notable changes to Nano are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.9.0] - 2027-01-01
+
+### Added
+
+- **6-Language Idiomatic Documentation Suite (`docs/`)**:
+  - Expanded canonical English documentation from 4 legacy guides to 8 audited, production-grade guides (`get_started.md`, `design_patterns.md`, `communication_protocol.md`, `route_compression.md`, `clustering.md`, `transports_and_security.md`, `observability_and_operations.md`, `configuration_reference.md`) with unified frontmatter and updated root `README.md` navigation (#178, #179).
+  - Authored complete native technical documentation (`README.md` + all 8 guides) in 5 additional languages: Simplified Chinese (`docs/zh-CN/`), Traditional Chinese (`docs/zh-TW/`), Japanese (`docs/ja/`), Korean (`docs/ko/`), and Spanish (`docs/es/`) (#180, #181, #182, #183, #184).
+- **Light/Dark Vector SVG Diagrams**:
+  - Replaced all 8 legacy PNG protocol diagrams in `docs/images/` with crisp light and dark vector SVGs and added dark-surface companion `media/architecture-dark.svg` (#177).
+- **Static Documentation Website (`website/` → `https://nano.lonng.org`)**:
+  - Built an Astro + Tailwind CSS v4 + Shiki + Bun + Pagefind static website consuming `../docs/` and `../CHANGELOG.md` as a single source of truth across all 6 languages, with pre-paint System/Light/Dark switching, centered Pagefind full-text search modal (`⌘K` / `/`) with localized quick links and keyboard navigation, 48 raw `.md` endpoints, `/releases`, `/llms.txt`, `/llms-full.txt`, `/sitemap.xml`, and automated 6-locale parity & link checks (`bun run test`) (#185, #187).
+  - Added `.github/workflows/website.yml`, `website/wrangler.jsonc`, and `Makefile` website targets (`website-dev`, `website-build`, `website-test`), deployed live to Cloudflare at `https://nano.lonng.org`, and linked it as the repository homepage (#186).
+
+### Fixed
+
+- Remapped E2E and `examples/cluster` Docker Compose host gate ports from `34590–34592` to `24590–24592` so bindings stay below Linux's default ephemeral port range (`32768–60999`) and never collide during CI runs (#176).
+
 ## [v0.8.0] - 2027-01-01
 
 ### Added
@@ -99,6 +116,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Expose custom remote service routing (`nano.WithCustomerRemoteServiceRoute`) and Snowflake session IDs.
 - Maintain heartbeats between cluster members (#91).
 
+[v0.9.0]: https://github.com/lonng/nano/compare/v0.8.0...v0.9.0
 [v0.8.0]: https://github.com/lonng/nano/compare/v0.7.0...v0.8.0
 [v0.7.0]: https://github.com/lonng/nano/compare/v0.6.0...v0.7.0
 [v0.6.0]: https://github.com/lonng/nano/compare/v0.5.1...v0.6.0
