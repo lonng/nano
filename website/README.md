@@ -18,10 +18,13 @@ bun run preview    # Preview the built dist/ locally
 bun run test       # Verify 6-locale parity, repo markdown links, and zero broken links in dist/
 ```
 
-## Cloudflare Pages Deployment
+## Cloudflare Deployment (`nano.lonng.org`)
 
-- **Project name**: `nano-website`
-- **Root directory**: `website`
-- **Build command**: `bun install && bun run build`
-- **Build output directory**: `dist`
-- **Custom domain**: `nano.lonng.org`
+Configured via [`wrangler.jsonc`](./wrangler.jsonc) using Cloudflare Workers Static Assets with custom domain `nano.lonng.org`:
+
+```bash
+bun install && bun run build
+wrangler deploy
+```
+
+GitHub Actions (`.github/workflows/website.yml`) builds and verifies every PR and automatically deploys pushes to `main` when `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets are configured (or via Cloudflare Workers Git integration targeting root directory `website` with build command `bun install && bun run build`).

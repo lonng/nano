@@ -6,7 +6,8 @@ DOCKER_COMPOSE ?= docker compose
 .PHONY: all build test vet fmt lint bench proto \
 	e2e-build e2e e2e-standalone-tcp-tls e2e-standalone-hybrid \
 	e2e-cluster-minimal e2e-cluster-sharded e2e-examples-cluster \
-	e2e-chaos e2e-stress
+	e2e-chaos e2e-stress \
+	website-dev website-build website-test
 
 all: vet build test
 
@@ -66,3 +67,12 @@ e2e-stress:
 	$(call run_e2e,tests/e2e/docker/compose.cluster-sharded.yml,TestConcurrencyStressAndZeroLeaks)
 
 e2e: e2e-standalone-tcp-tls e2e-standalone-hybrid e2e-cluster-minimal e2e-cluster-sharded e2e-examples-cluster e2e-chaos e2e-stress
+
+website-dev:
+	cd website && bun install && bun run dev
+
+website-build:
+	cd website && bun install && bun run build
+
+website-test: website-build
+	cd website && bun run test
