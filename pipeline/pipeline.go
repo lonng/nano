@@ -18,8 +18,6 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-// Package pipeline provides composable inbound/outbound message interceptors
-// and context-aware around-style middlewares for Nano servers.
 package pipeline
 
 import (

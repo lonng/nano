@@ -18,8 +18,6 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-// Package codec defines Nano's pluggable payload serialization interfaces and
-// ships built-in Protocol Buffers (default) and JSON implementations.
 package codec
 
 import (

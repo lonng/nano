@@ -37,7 +37,7 @@ func (r *Router) Bind(service, address string) {
 }
 
 // Delete removes any cached member binding for service so that subsequent
-// requests select a fresh target (for example, after a backend node restarts
+// requests select a fresh target (for example, after a domain node restarts
 // or when re-matching a session to another server).
 func (r *Router) Delete(service string) {
 	r.routes.Delete(service)

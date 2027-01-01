@@ -19,12 +19,45 @@
 // SOFTWARE.
 
 // Package nano provides a lightweight, high-performance game server networking
-// framework for Go.
+// framework for Go built around the Unified Node Architecture.
 //
-// Nano implements the Unified Node Architecture: the same component codebase
-// runs as a single-process Unified node or scales horizontally across Seed,
-// Edge, and Domain nodes connected over gRPC (or external cluster.Discovery),
-// with TCP/TLS/WebSocket/Hybrid client transports, component-based handler
-// registration, single-goroutine message and timer scheduling, inbound and
-// outbound pipelines, session groups, and pluggable serializers.
+// # Unified Node Architecture
+//
+// The same component codebase runs without modification across four deployment
+// roles:
+//   - Unified: single-process standalone server accepting client connections
+//     and executing all components locally (default).
+//   - Seed: cluster membership coordinator (enabled with [WithSeed]) that can
+//     also host components.
+//   - Edge: client-facing gateway node accepting TCP, TLS, WebSocket, or Hybrid
+//     connections ([WithClientAddr]) and routing requests to local or remote
+//     components.
+//   - Domain: internal business-logic node joining via [WithSeedAddr] or a
+//     custom [cluster.Discovery] backend.
+//
+// # Programming & Concurrency Model
+//
+// Component handlers use a canonical 3-argument Go signature:
+//
+//	func (r *Room) Join(ctx context.Context, s *session.Session, req *JoinReq) (*JoinResp, error)
+//	func (r *Room) Notify(ctx context.Context, s *session.Session, req *Ping) error
+//
+// The incoming request's immutable message ID is carried automatically by ctx,
+// so returning (*Resp, error) replies safely without manual MID management.
+// Handlers that defer replies onto asynchronous work use [Async] or [CallAsync]
+// (returning a typed [*scheduler.Result]) and either [scheduler.Result.Await]
+// in straight-line code or [scheduler.Result.Then] to resume on the exact
+// originating serial lane and call [session.Session.Respond].
+//
+// Components choose their concurrency isolation tier at registration time via
+// [component.Option]: default global serial lane, dedicated [scheduler.Lane]
+// ([component.WithDedicatedScheduler]), per-key serial lanes
+// ([component.WithKeyedScheduler], [component.WithUIDScheduler],
+// [component.WithSessionScheduler]), or stateless concurrency
+// ([component.WithConcurrent]).
+//
+// Cross-component calls via [Call] and [CallAsync] are location-transparent:
+// local calls dispatch onto the target component's scheduler lane (running
+// inline when already on the same lane to avoid self-deadlocks), while remote
+// calls forward transparently over gRPC.
 package nano
