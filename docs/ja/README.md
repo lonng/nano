@@ -260,6 +260,14 @@ make bench
 go test -v -tags benchmark ./benchmark/io
 ```
 
+## AI・エージェント対応
+
+Nano はフレームワークを利用するアプリケーション開発者とリポジトリへのコントリビューターの双方に向けて、AI エージェントフレンドリーな構成を備えています：
+
+- **リポジトリ指針**：[AGENTS.md](../../AGENTS.md)（[CLAUDE.md](../../CLAUDE.md) から自動読み込みされ、[.github/copilot-instructions.md](../../.github/copilot-instructions.md) とも整合）
+- **Agent Skills（`skills/`）**：[スキルカタログ](../../skills/README.md) を参照するか `npx skills add lonng/nano` で導入できます（Nano アプリ・クラスター開発から、PR・Issue 作成、E2E テスト、6 言語ドキュメント同期まで網羅）
+- **機械可読エンドポイント**：[nano.lonng.org/llms.txt](https://nano.lonng.org/llms.txt)、[nano.lonng.org/agents.md](https://nano.lonng.org/agents.md)、[nano.lonng.org/skills.json](https://nano.lonng.org/skills.json)
+
 ## コントリビュート
 
 コントリビューションを歓迎します！プルリクエストを作成する前に [CONTRIBUTING.md](../../CONTRIBUTING.md) をお読みください。

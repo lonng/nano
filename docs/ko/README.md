@@ -260,6 +260,14 @@ make bench
 go test -v -tags benchmark ./benchmark/io
 ```
 
+## AI 및 에이전트 지원
+
+Nano는 프레임워크로 서비스를 개발하는 사용자와 저장소에 기여하는 개발자 모두를 위해 AI 에이전트 친화적인 구성을 제공합니다:
+
+- **저장소 지침**: [AGENTS.md](../../AGENTS.md) ([CLAUDE.md](../../CLAUDE.md)에서 자동 로드되며 [.github/copilot-instructions.md](../../.github/copilot-instructions.md)와 동기화됨)
+- **Agent Skills (`skills/`)**: [스킬 카탈로그](../../skills/README.md)를 확인하거나 `npx skills add lonng/nano`로 설치할 수 있습니다 (Nano 앱/클러스터 개발은 물론 PR, Issue, E2E 테스트, 6개 언어 문서 동기화까지 지원)
+- **기계 판독용 웹 엔드포인트**: [nano.lonng.org/llms.txt](https://nano.lonng.org/llms.txt), [nano.lonng.org/agents.md](https://nano.lonng.org/agents.md), [nano.lonng.org/skills.json](https://nano.lonng.org/skills.json)
+
 ## 기여하기
 
 기여는 언제나 환영합니다. Pull Request를 생성하기 전에 [CONTRIBUTING.md](../../CONTRIBUTING.md)를 먼저 읽어 주시기 바랍니다.

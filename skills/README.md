@@ -1,0 +1,40 @@
+# Nano Agent Skills
+
+This directory contains reusable [Agent Skills](https://agentskills.io) for both **application developers** building real-time Go servers with `github.com/lonng/nano` and **contributors** working on the Nano repository itself.
+
+## Available Skills
+
+### Application Development (Building *with* Nano)
+
+| Skill | Description | Entry point |
+| --- | --- | --- |
+| `nano-app-dev` | Build, configure, and unit-test real-time game servers, chat services, and stateful TCP/WebSocket backends using `github.com/lonng/nano` | [nano-app-dev/SKILL.md](nano-app-dev/SKILL.md) |
+| `nano-cluster-architect` | Design, configure, and deploy distributed multi-node Nano clusters (Master/Discovery, Gate, Backend, `Session.Sync`/`Call`/`RPC`, sharding, health probes) | [nano-cluster-architect/SKILL.md](nano-cluster-architect/SKILL.md) |
+
+### Repository Contribution (Working *on* `lonng/nano`)
+
+| Skill | Description | Entry point |
+| --- | --- | --- |
+| `nano-pr-author` | Prepare, verify, and open a compliant Pull Request to `github.com/lonng/nano` (worktrees, Go style, verification loops, Conventional Commits, PR templates, CI checks) | [nano-pr-author/SKILL.md](nano-pr-author/SKILL.md) |
+| `nano-issue-author` | Draft, classify, and create well-structured Bug Reports, Feature Requests, Milestone Tracking Issues, and native GitHub Sub-Issues | [nano-issue-author/SKILL.md](nano-issue-author/SKILL.md) |
+| `nano-e2e-testing` | Write, run, and debug `-race` unit tests and `//go:build e2e` Docker Compose, chaos failover, and concurrency stress tests | [nano-e2e-testing/SKILL.md](nano-e2e-testing/SKILL.md) |
+| `nano-docs-sync` | Update, translate, validate, and deploy Nano's 6-language documentation (`en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `es`), SVGs, and Astro static site | [nano-docs-sync/SKILL.md](nano-docs-sync/SKILL.md) |
+
+## Using These Skills
+
+- **Install with the Skills CLI**:
+
+  ```bash
+  npx skills add lonng/nano
+  ```
+
+- **Local repository checkouts**: AI coding agents working inside a `lonng/nano` clone automatically discover the full index via [AGENTS.md](../AGENTS.md) (imported by [CLAUDE.md](../CLAUDE.md) and referenced by [.github/copilot-instructions.md](../.github/copilot-instructions.md)).
+- **Remote / HTTP discovery**:
+  - Agent instructions: `https://nano.lonng.org/agents.md`
+  - Machine-readable skill manifest: `https://nano.lonng.org/skills.json`
+  - LLM documentation index: `https://nano.lonng.org/llms.txt`
+  - Direct skill Markdown: `https://nano.lonng.org/skills/<skill-name>.md`
+
+## Third-Party Plugins & Ecosystem
+
+Third-party integrations (`cluster.Discovery`, `cluster.Transport`, `cluster.Metrics` exporters) and official client SDKs live in [`github.com/nano-ecosystem`](https://github.com/nano-ecosystem).
