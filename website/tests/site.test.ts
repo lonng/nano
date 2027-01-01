@@ -227,4 +227,24 @@ describe('Built static site (dist/) integrity', () => {
     }
     expect(broken).toEqual([]);
   });
+
+  test('/releases pages render CHANGELOG.md Markdown into HTML without raw Markdown syntax', () => {
+    const releasePages = [
+      join(DIST_ROOT, 'releases', 'index.html'),
+      ...NON_EN_LOCALES.map((loc) => join(DIST_ROOT, loc, 'releases', 'index.html')),
+    ];
+
+    for (const page of releasePages) {
+      expect(existsSync(page)).toBe(true);
+      const html = readFileSync(page, 'utf8');
+      expect(html).toContain('class="release-card__body doc-body"');
+      expect(html).toContain('<strong>');
+      expect(html).toContain('<code>AGENTS.md</code>');
+      expect(html).toContain('https://github.com/nano-ecosystem/nano/issues/202');
+      // Ensure raw Markdown tokens are never leaked verbatim inside list items.
+      expect(html).not.toContain('<li>**');
+      expect(html).not.toContain('**AI-Native');
+      expect(html).not.toContain('`AGENTS.md`');
+    }
+  });
 });

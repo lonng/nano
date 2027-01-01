@@ -5,7 +5,7 @@ import SiteFooter from '../components/SiteFooter.astro';
 import { loadReleases } from '../lib/releases';
 import { LOCALES, REPO_URL, UI, localeReleasesHref } from '../lib/site';
 
-const releases = loadReleases();
+const releases = await loadReleases();
 const ui = UI.en;
 const languages = LOCALES.map((l) => ({ code: l.code, name: l.name, href: localeReleasesHref(l.code) }));
 const alternates = Object.fromEntries(LOCALES.map((l) => [l.code, l.code === 'en' ? '/releases' : `/${l.code}/releases`]));
@@ -30,16 +30,7 @@ const alternates = Object.fromEntries(LOCALES.map((l) => [l.code, l.code === 'en
           </h2>
           {rel.date && <span class="release-card__date">{rel.date}</span>}
         </div>
-        {rel.sections.map((sec) => (
-          <>
-            <h3>{sec.heading}</h3>
-            <ul>
-              {sec.items.map((item) => (
-                <li>{item}</li>
-              ))}
-            </ul>
-          </>
-        ))}
+        <div class="release-card__body doc-body" set:html={rel.bodyHtml} />
       </section>
     ))}
   </main>
