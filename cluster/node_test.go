@@ -74,8 +74,8 @@ func TestNodeStartup(t *testing.T) {
 	masterComps.Register(&MasterComponent{})
 	masterNode := &cluster.Node{
 		Options: cluster.Options{
-			IsMaster:   true,
-			Components: masterComps,
+			IsCoordinator: true,
+			Components:    masterComps,
 		},
 		ServiceAddr: "127.0.0.1:4450",
 	}

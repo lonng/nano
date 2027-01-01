@@ -154,7 +154,7 @@ func runMaster(args *cli.Context) error {
 	}
 
 	opts := []nano.Option{
-		nano.WithMaster(),
+		nano.WithCoordinator(),
 		nano.WithSerializer(json.NewSerializer()),
 		nano.WithDebugMode(),
 	}
@@ -189,19 +189,19 @@ func runGate(args *cli.Context) error {
 		nano.WithWSPath("/nano"),
 		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
 		nano.WithDebugMode(),
-		nano.WithCustomerRemoteServiceRoute(customRemoteServiceRoute),
-		nano.WithNodeId(args.Uint64("node-id")),
+		nano.WithRemoteServiceRoute(customRemoteServiceRoute),
+		nano.WithNodeID(args.Uint64("node-id")),
 		nano.WithErrorHandler(func(s *session.Session, route string, err error) {
 			log.Printf("gate handler error route=%s sid=%d err=%v", route, s.ID(), err)
 		}),
 	}
 	switch args.String("transport") {
 	case "tcp":
-		opts = append(opts, nano.WithIsWebsocket(false))
+		opts = append(opts, nano.WithWebSocket(false))
 	case "hybrid":
 		opts = append(opts, nano.WithHybridTransport(true))
 	default:
-		opts = append(opts, nano.WithIsWebsocket(true))
+		opts = append(opts, nano.WithWebSocket(true))
 	}
 	if addr := args.String("health-addr"); addr != "" {
 		opts = append(opts, nano.WithHealthAddr(addr))

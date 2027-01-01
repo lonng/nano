@@ -56,9 +56,9 @@ var app = &struct {
 // until Shutdown is called or a termination signal (SIGINT, SIGQUIT, SIGTERM)
 // is received.
 //
-// When none of WithMaster, WithAdvertiseAddr, WithDiscovery, or WithClientAddr
-// is provided, Listen runs in singleton mode and accepts client connections on
-// addr.
+// When none of WithCoordinator, WithAdvertiseAddr,
+// WithDiscovery, or WithClientAddr is provided, Listen runs in singleton mode
+// and accepts client connections on addr.
 func Listen(addr string, opts ...Option) {
 	if atomic.AddInt32(&running, 1) != 1 {
 		log.Println("Nano is already running")
@@ -82,7 +82,7 @@ func Listen(addr string, opts ...Option) {
 	}
 
 	// Default to singleton mode when running outside a cluster.
-	if !opt.IsMaster && opt.AdvertiseAddr == "" && opt.Discovery == nil && opt.ClientAddr == "" {
+	if !opt.IsCoordinator && opt.AdvertiseAddr == "" && opt.Discovery == nil && opt.ClientAddr == "" {
 		log.Println("Starting Nano server in singleton mode")
 		opt.ClientAddr = addr
 	}

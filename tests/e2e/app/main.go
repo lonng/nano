@@ -551,7 +551,7 @@ func main() {
 		nano.WithHeartbeatInterval(cfg.heartbeat),
 		nano.WithRPCTimeout(cfg.rpcTimeout),
 		nano.WithWriteBacklog(cfg.writeBacklog),
-		nano.WithNodeId(cfg.nodeID),
+		nano.WithNodeID(cfg.nodeID),
 		nano.WithMetrics(metrics),
 		nano.WithWSPath("/nano"),
 		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
@@ -636,16 +636,16 @@ func main() {
 		opts = append(opts, nano.WithTLSConfig(certFile, keyFile))
 	}
 	if cfg.customSharding {
-		opts = append(opts, nano.WithCustomerRemoteServiceRoute(deterministicShardRoute))
+		opts = append(opts, nano.WithRemoteServiceRoute(deterministicShardRoute))
 	}
 
 	switch cfg.transport {
 	case "ws":
-		opts = append(opts, nano.WithIsWebsocket(true))
+		opts = append(opts, nano.WithWebSocket(true))
 	case "hybrid":
 		opts = append(opts, nano.WithHybridTransport(true))
 	default:
-		opts = append(opts, nano.WithIsWebsocket(false))
+		opts = append(opts, nano.WithWebSocket(false))
 	}
 
 	switch cfg.role {
@@ -654,7 +654,7 @@ func main() {
 			opts = append(opts, nano.WithClientAddr(cfg.clientAddr))
 		}
 	case "master":
-		opts = append(opts, nano.WithMaster())
+		opts = append(opts, nano.WithCoordinator())
 	case "gate":
 		opts = append(opts,
 			nano.WithAdvertiseAddr(cfg.master, 500*time.Millisecond),

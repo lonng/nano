@@ -47,16 +47,16 @@ func WithPipeline(p pipeline.Pipeline) Option {
 	}
 }
 
-// WithCustomerRemoteServiceRoute registers a custom routing function used to
-// select a remote cluster member for a given service and session.
-func WithCustomerRemoteServiceRoute(route cluster.CustomerRemoteServiceRoute) Option {
+// WithRemoteServiceRoute registers a custom routing function used to select
+// a remote cluster member for a given service and session.
+func WithRemoteServiceRoute(route cluster.RemoteServiceRoute) Option {
 	return func(opt *cluster.Options) {
 		opt.RemoteServiceRoute = route
 	}
 }
 
-// WithAdvertiseAddr configures the master node address that a non-master node
-// registers with. An optional retryInterval overrides the default 3-second
+// WithAdvertiseAddr configures the coordinator node address that a non-coordinator
+// node registers with. An optional retryInterval overrides the default 3-second
 // registration retry delay.
 func WithAdvertiseAddr(addr string, retryInterval ...time.Duration) Option {
 	return func(opt *cluster.Options) {
@@ -75,16 +75,18 @@ func WithClientAddr(addr string) Option {
 	}
 }
 
-// WithMaster configures the node to act as the cluster master.
-func WithMaster() Option {
+// WithCoordinator configures the node to act as the built-in cluster
+// coordinator responsible for member registration, heartbeats, and topology
+// broadcasts.
+func WithCoordinator() Option {
 	return func(opt *cluster.Options) {
-		opt.IsMaster = true
+		opt.IsCoordinator = true
 	}
 }
 
-// WithGrpcOptions appends additional gRPC dial options used for inter-node
+// WithGRPCOptions appends additional gRPC dial options used for inter-node
 // cluster communication.
-func WithGrpcOptions(opts ...grpc.DialOption) Option {
+func WithGRPCOptions(opts ...grpc.DialOption) Option {
 	return func(_ *cluster.Options) {
 		env.GrpcOptions = append(env.GrpcOptions, opts...)
 	}
@@ -169,11 +171,11 @@ func WithLabel(label string) Option {
 	}
 }
 
-// WithIsWebsocket enables or disables WebSocket transport for client
+// WithWebSocket enables or disables WebSocket transport for client
 // connections.
-func WithIsWebsocket(enableWS bool) Option {
+func WithWebSocket(enableWS bool) Option {
 	return func(opt *cluster.Options) {
-		opt.IsWebsocket = enableWS
+		opt.IsWebSocket = enableWS
 	}
 }
 
@@ -194,22 +196,13 @@ func WithTransport(t cluster.Transport) Option {
 	}
 }
 
-// WithTSLConfig sets the TLS certificate and private key file paths for both
-// native TCP TLS and WSS (WebSocket over TLS) listeners.
-//
-// Kept under its historical name for backward compatibility; see also
-// WithTLSConfig.
-func WithTSLConfig(certificate, key string) Option {
-	return func(opt *cluster.Options) {
-		opt.TSLCertificate = certificate
-		opt.TSLKey = key
-	}
-}
-
 // WithTLSConfig sets the TLS certificate and private key file paths for both
 // native TCP TLS and WSS (WebSocket over TLS) listeners.
 func WithTLSConfig(certificate, key string) Option {
-	return WithTSLConfig(certificate, key)
+	return func(opt *cluster.Options) {
+		opt.TLSCertificate = certificate
+		opt.TLSKey = key
+	}
 }
 
 // WithMaxConnections limits the maximum number of concurrent client connections
@@ -331,23 +324,23 @@ func WithHealthAddr(addr string) Option {
 
 // WithDiscovery configures a pluggable cluster.Discovery backend (such as etcd,
 // Consul, NATS, or Kubernetes) for cluster service registration and peer
-// membership updates instead of Nano's built-in Master node.
+// membership updates instead of Nano's built-in Coordinator node.
 func WithDiscovery(d cluster.Discovery) Option {
 	return func(opt *cluster.Options) {
 		opt.Discovery = d
 	}
 }
 
-// WithNodeId configures the Snowflake node ID used to generate unique session
+// WithNodeID configures the Snowflake node ID used to generate unique session
 // IDs across multiple gate nodes. By default, the OS process ID is used.
-func WithNodeId(nodeID uint64) Option {
+func WithNodeID(nodeID uint64) Option {
 	return func(_ *cluster.Options) {
-		service.ResetNodeId(nodeID)
+		service.ResetNodeID(nodeID)
 	}
 }
 
-// WithUnregisterCallback registers a hook invoked on the master node whenever a
-// cluster member unregisters or times out.
+// WithUnregisterCallback registers a hook invoked on the coordinator node
+// whenever a cluster member unregisters or times out.
 func WithUnregisterCallback(fn func(member cluster.Member)) Option {
 	return func(opt *cluster.Options) {
 		opt.UnregisterCallback = fn

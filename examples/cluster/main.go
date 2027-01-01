@@ -224,7 +224,7 @@ func runMaster(args *cli.Context) error {
 	session.Lifetime.OnClosed(master.OnSessionClosed)
 
 	opts := append(commonOptions(args.String("label"), args.String("health-addr")),
-		nano.WithMaster(),
+		nano.WithCoordinator(),
 		nano.WithComponents(master.Services),
 		nano.WithUnregisterCallback(func(m cluster.Member) {
 			log.Println("Member unregistered:", m.String())
@@ -256,16 +256,16 @@ func runGate(args *cli.Context) error {
 		nano.WithComponents(gate.Services),
 		nano.WithWSPath("/nano"),
 		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
-		nano.WithNodeId(args.Uint64("node-id")),
+		nano.WithNodeID(args.Uint64("node-id")),
 	)
 
 	switch args.String("transport") {
 	case "tcp":
-		opts = append(opts, nano.WithIsWebsocket(false))
+		opts = append(opts, nano.WithWebSocket(false))
 	case "hybrid":
 		opts = append(opts, nano.WithHybridTransport(true))
 	default:
-		opts = append(opts, nano.WithIsWebsocket(true))
+		opts = append(opts, nano.WithWebSocket(true))
 	}
 
 	if maxConns := args.Int64("max-connections"); maxConns > 0 {

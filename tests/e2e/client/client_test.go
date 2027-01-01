@@ -239,8 +239,8 @@ func TestClientTCPTLSAndHandshakeRejection(t *testing.T) {
 		ServiceAddr: addr,
 		Options: cluster.Options{
 			ClientAddr:     addr,
-			TSLCertificate: certFile,
-			TSLKey:         keyFile,
+			TLSCertificate: certFile,
+			TLSKey:         keyFile,
 			Components:     comps,
 		},
 	}

@@ -39,7 +39,7 @@ func serve(ctx *cli.Context) error {
 	components.Register(logic.NewWorld())
 
 	options := []nano.Option{
-		nano.WithIsWebsocket(true),
+		nano.WithWebSocket(true),
 		nano.WithComponents(components),
 		nano.WithSerializer(json.NewSerializer()),
 		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
