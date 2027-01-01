@@ -81,6 +81,8 @@ func (a *App) Run(args []string) int {
 		return a.runAdd(rest)
 	case "dev":
 		return a.runDev(rest)
+	case "stats":
+		return a.runStats(rest)
 	case "proto":
 		return a.runProto(rest)
 	default:
@@ -100,6 +102,7 @@ Commands:
   init        Initialize a new Nano project from a built-in or custom template
   add         Generate a Nano component or add a cluster node to nano.yaml
   dev         Run the local Nano topology defined in nano.yaml with hot reload
+  stats       Inspect live /healthz, /readyz, and /stats across Nano nodes
   template    List or export built-in project templates
   proto       Compile .proto definitions with protoc and Go plugins
   doctor      Check local Go, protobuf, Docker, and Nano project prerequisites
