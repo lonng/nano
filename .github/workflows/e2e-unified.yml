@@ -1,4 +1,4 @@
-name: E2E Standalone
+name: E2E Unified
 
 on:
   push:
@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
 
 jobs:
-  standalone:
+  unified:
     name: E2E (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -16,12 +16,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: standalone-tcp-tls
-            compose: tests/e2e/docker/compose.standalone-tcp-tls.yml
-            test: TestStandaloneTCPAndTLS
-          - name: standalone-hybrid
-            compose: tests/e2e/docker/compose.standalone-hybrid.yml
-            test: TestStandaloneHybrid
+          - name: unified-tcp-tls
+            compose: tests/e2e/docker/compose.unified-tcp-tls.yml
+            test: TestUnifiedTCPAndTLS
+          - name: unified-hybrid
+            compose: tests/e2e/docker/compose.unified-hybrid.yml
+            test: TestUnifiedHybrid
 
     steps:
       - name: Checkout

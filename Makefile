@@ -5,7 +5,7 @@ DOCKER_COMPOSE ?= docker compose
 
 .PHONY: all build test vet fmt lint bench proto \
 	cli cli-install \
-	e2e-build e2e e2e-standalone-tcp-tls e2e-standalone-hybrid \
+	e2e-build e2e e2e-unified-tcp-tls e2e-unified-hybrid \
 	e2e-cluster-minimal e2e-cluster-sharded e2e-examples-cluster \
 	e2e-chaos e2e-stress \
 	website-dev website-build website-test
@@ -53,11 +53,11 @@ define run_e2e
 	exit $$status
 endef
 
-e2e-standalone-tcp-tls:
-	$(call run_e2e,tests/e2e/docker/compose.standalone-tcp-tls.yml,TestStandaloneTCPAndTLS)
+e2e-unified-tcp-tls:
+	$(call run_e2e,tests/e2e/docker/compose.unified-tcp-tls.yml,TestUnifiedTCPAndTLS)
 
-e2e-standalone-hybrid:
-	$(call run_e2e,tests/e2e/docker/compose.standalone-hybrid.yml,TestStandaloneHybrid)
+e2e-unified-hybrid:
+	$(call run_e2e,tests/e2e/docker/compose.unified-hybrid.yml,TestUnifiedHybrid)
 
 e2e-cluster-minimal:
 	$(call run_e2e,tests/e2e/docker/compose.cluster-minimal.yml,TestClusterMinimal)
@@ -74,7 +74,7 @@ e2e-chaos:
 e2e-stress:
 	$(call run_e2e,tests/e2e/docker/compose.cluster-sharded.yml,TestConcurrencyStressAndZeroLeaks)
 
-e2e: e2e-standalone-tcp-tls e2e-standalone-hybrid e2e-cluster-minimal e2e-cluster-sharded e2e-examples-cluster e2e-chaos e2e-stress
+e2e: e2e-unified-tcp-tls e2e-unified-hybrid e2e-cluster-minimal e2e-cluster-sharded e2e-examples-cluster e2e-chaos e2e-stress
 
 website-dev:
 	cd website && bun install && bun run dev

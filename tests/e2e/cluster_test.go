@@ -34,32 +34,35 @@ import (
 )
 
 func TestClusterMinimal(t *testing.T) {
-	gateTCP := envOr("E2E_GATE_TCP", "127.0.0.1:24590")
-	gateWS := envOr("E2E_GATE_WS", "ws://127.0.0.1:24590/nano")
-	masterHealth := envOr("E2E_MASTER_HEALTH", "http://127.0.0.1:18080")
-	gateHealth := envOr("E2E_GATE_HEALTH", "http://127.0.0.1:18081")
+	edgeTCP := envOr("E2E_EDGE_TCP", "127.0.0.1:24590")
+	edgeWS := envOr("E2E_EDGE_WS", "ws://127.0.0.1:24590/nano")
+	seedHealth := envOr("E2E_SEED_HEALTH", "http://127.0.0.1:18080")
+	edgeHealth := envOr("E2E_EDGE_HEALTH", "http://127.0.0.1:18081")
 	roomHealth := envOr("E2E_ROOM_HEALTH", "http://127.0.0.1:18082")
 
-	assertHealthy(t, masterHealth)
-	assertHealthy(t, gateHealth)
+	assertHealthy(t, seedHealth)
+	assertHealthy(t, edgeHealth)
 	assertHealthy(t, roomHealth)
 
-	waitStats(t, masterHealth, 15*time.Second, "master clusterMembers>=3", func(s cluster.StatsSnapshot) bool {
-		return s.ClusterMembers >= 3
+	waitStats(t, seedHealth, 15*time.Second, "seed role and clusterMembers>=3", func(s cluster.StatsSnapshot) bool {
+		return s.Role == cluster.RoleSeed && s.ClusterMembers >= 3
 	})
-	waitStats(t, gateHealth, 15*time.Second, "gate discovers remote room service", func(s cluster.StatsSnapshot) bool {
-		return hasService(s.RemoteServices, "room")
+	waitStats(t, edgeHealth, 15*time.Second, "edge role and discovers remote room service", func(s cluster.StatsSnapshot) bool {
+		return s.Role == cluster.RoleEdge && hasService(s.RemoteServices, "room")
+	})
+	waitStats(t, roomHealth, 15*time.Second, "domain role", func(s cluster.StatsSnapshot) bool {
+		return s.Role == cluster.RoleDomain
 	})
 
 	t.Run("SessionSyncAndAuthenticMirroring", func(t *testing.T) {
 		ctx := testCtx(t, 15*time.Second)
-		c, err := client.DialTCP(ctx, gateTCP)
+		c, err := client.DialTCP(ctx, edgeTCP)
 		if err != nil {
-			t.Fatalf("DialTCP gate failed: %v", err)
+			t.Fatalf("DialTCP edge failed: %v", err)
 		}
 		defer func() { _ = c.Close() }()
 
-		// room.Join binds UID, sets tag, calls s.Sync() back to gate, and returns mirrored SID/UID/RemoteAddr.
+		// room.Join binds UID, sets tag, calls s.Sync() back to edge, and returns mirrored SID/UID/RemoteAddr.
 		var joined joinResp
 		if err := c.Request(ctx, "room.Join", &joinReq{
 			Room: "alpha",
@@ -72,22 +75,22 @@ func TestClusterMinimal(t *testing.T) {
 			t.Fatalf("unexpected room.Join response: %+v", joined)
 		}
 		if joined.RemoteAddr == "" || strings.HasPrefix(joined.RemoteAddr, "0.0.0.0") {
-			t.Fatalf("expected authentic client RemoteAddr on backend, got %q", joined.RemoteAddr)
+			t.Fatalf("expected authentic client RemoteAddr on domain node, got %q", joined.RemoteAddr)
 		}
 
-		// Gate must now reflect the synced UID and KV tag and share the exact same SID & RemoteAddr.
+		// Edge must now reflect the synced UID and KV tag and share the exact same SID & RemoteAddr.
 		var who identityResp
 		if err := c.Request(ctx, "gate.WhoAmI", &echoReq{}, &who); err != nil {
 			t.Fatalf("gate.WhoAmI failed: %v", err)
 		}
-		if who.Node != "gate-1" || who.SID != joined.SID || who.UID != 3001 || who.Tag != "synced-from-room" {
-			t.Fatalf("gate session did not mirror synced state: gate=%+v room=%+v", who, joined)
+		if who.Node != "edge-1" || who.SID != joined.SID || who.UID != 3001 || who.Tag != "synced-from-room" {
+			t.Fatalf("edge session did not mirror synced state: edge=%+v room=%+v", who, joined)
 		}
 		if who.RemoteAddr != joined.RemoteAddr {
-			t.Fatalf("expected backend RemoteAddr %q to match gate RemoteAddr %q", joined.RemoteAddr, who.RemoteAddr)
+			t.Fatalf("expected domain RemoteAddr %q to match edge RemoteAddr %q", joined.RemoteAddr, who.RemoteAddr)
 		}
 
-		// Synchronous Session.Call from gate -> room with typed response.
+		// Synchronous Session.Call from edge -> room with typed response.
 		var computed computeResp
 		if err := c.Request(ctx, "gate.CallRoom", &echoReq{Text: "ping"}, &computed); err != nil {
 			t.Fatalf("gate.CallRoom failed: %v", err)
@@ -115,11 +118,11 @@ func TestClusterMinimal(t *testing.T) {
 		}
 	})
 
-	t.Run("BackendToGateKickOverWebSocket", func(t *testing.T) {
+	t.Run("DomainToEdgeKickOverWebSocket", func(t *testing.T) {
 		ctx := testCtx(t, 15*time.Second)
-		c, err := client.DialWS(ctx, gateWS)
+		c, err := client.DialWS(ctx, edgeWS)
 		if err != nil {
-			t.Fatalf("DialWS gate failed: %v", err)
+			t.Fatalf("DialWS edge failed: %v", err)
 		}
 		defer func() { _ = c.Close() }()
 
@@ -128,22 +131,22 @@ func TestClusterMinimal(t *testing.T) {
 			t.Fatalf("room.Join failed: %v", err)
 		}
 
-		if err := c.Notify("room.KickFromBackend", &kickReq{Reason: "kicked-by-backend"}); err != nil {
+		if err := c.Notify("room.KickFromBackend", &kickReq{Reason: "kicked-by-domain"}); err != nil {
 			t.Fatalf("room.KickFromBackend failed: %v", err)
 		}
 		reason, err := c.WaitKick(ctx)
 		if err != nil {
 			t.Fatalf("WaitKick failed: %v", err)
 		}
-		if reason != "kicked-by-backend" {
-			t.Fatalf("expected kick reason 'kicked-by-backend', got %q", reason)
+		if reason != "kicked-by-domain" {
+			t.Fatalf("expected kick reason 'kicked-by-domain', got %q", reason)
 		}
 		if err := c.WaitClosed(ctx); err != nil {
-			t.Fatalf("expected WS connection to close after backend kick: %v", err)
+			t.Fatalf("expected WS connection to close after domain kick: %v", err)
 		}
 	})
 
-	waitStats(t, gateHealth, 10*time.Second, "gate zero leaks", func(s cluster.StatsSnapshot) bool {
+	waitStats(t, edgeHealth, 10*time.Second, "edge zero leaks", func(s cluster.StatsSnapshot) bool {
 		return s.Connections == 0 && s.ActiveSessions == 0
 	})
 	waitStats(t, roomHealth, 10*time.Second, "room zero active sessions", func(s cluster.StatsSnapshot) bool {
@@ -152,25 +155,25 @@ func TestClusterMinimal(t *testing.T) {
 }
 
 func TestClusterSharded(t *testing.T) {
-	gate1TCP := envOr("E2E_GATE1_TCP", "127.0.0.1:24591")
-	gate2TCP := envOr("E2E_GATE2_TCP", "127.0.0.1:24592")
-	gate2WS := envOr("E2E_GATE2_WS", "ws://127.0.0.1:24592/nano")
-	masterHealth := envOr("E2E_MASTER_HEALTH", "http://127.0.0.1:18080")
-	gate1Health := envOr("E2E_GATE1_HEALTH", "http://127.0.0.1:18081")
-	gate2Health := envOr("E2E_GATE2_HEALTH", "http://127.0.0.1:18082")
+	edge1TCP := envOr("E2E_EDGE1_TCP", "127.0.0.1:24591")
+	edge2TCP := envOr("E2E_EDGE2_TCP", "127.0.0.1:24592")
+	edge2WS := envOr("E2E_EDGE2_WS", "ws://127.0.0.1:24592/nano")
+	seedHealth := envOr("E2E_SEED_HEALTH", "http://127.0.0.1:18080")
+	edge1Health := envOr("E2E_EDGE1_HEALTH", "http://127.0.0.1:18081")
+	edge2Health := envOr("E2E_EDGE2_HEALTH", "http://127.0.0.1:18082")
 	room1Health := envOr("E2E_ROOM1_HEALTH", "http://127.0.0.1:18083")
 	room2Health := envOr("E2E_ROOM2_HEALTH", "http://127.0.0.1:18084")
 	chatHealth := envOr("E2E_CHAT_HEALTH", "http://127.0.0.1:18085")
 
-	for _, url := range []string{masterHealth, gate1Health, gate2Health, room1Health, room2Health, chatHealth} {
+	for _, url := range []string{seedHealth, edge1Health, edge2Health, room1Health, room2Health, chatHealth} {
 		assertHealthy(t, url)
 	}
 
-	waitStats(t, masterHealth, 15*time.Second, "master clusterMembers>=6", func(s cluster.StatsSnapshot) bool {
+	waitStats(t, seedHealth, 15*time.Second, "seed clusterMembers>=6", func(s cluster.StatsSnapshot) bool {
 		return s.ClusterMembers >= 6
 	})
-	for _, gURL := range []string{gate1Health, gate2Health} {
-		waitStats(t, gURL, 15*time.Second, "gate discovers room and chat", func(s cluster.StatsSnapshot) bool {
+	for _, eURL := range []string{edge1Health, edge2Health} {
+		waitStats(t, eURL, 15*time.Second, "edge discovers room and chat", func(s cluster.StatsSnapshot) bool {
 			return hasService(s.RemoteServices, "room") && hasService(s.RemoteServices, "chat")
 		})
 	}
@@ -178,10 +181,10 @@ func TestClusterSharded(t *testing.T) {
 		return hasService(s.RemoteServices, "room")
 	})
 
-	t.Run("MultiGateUniqueSnowflakeSessionIDs", func(t *testing.T) {
+	t.Run("MultiEdgeUniqueSnowflakeSessionIDs", func(t *testing.T) {
 		ctx := testCtx(t, 15*time.Second)
-		const perGate = 5
-		seen := make(map[int64]string, perGate*2)
+		const perEdge = 5
+		seen := make(map[int64]string, perEdge*2)
 		var clients []*client.Client
 		t.Cleanup(func() {
 			for _, c := range clients {
@@ -193,10 +196,10 @@ func TestClusterSharded(t *testing.T) {
 			name string
 			addr string
 		}{
-			{"gate-1", gate1TCP},
-			{"gate-2", gate2TCP},
+			{"edge-1", edge1TCP},
+			{"edge-2", edge2TCP},
 		} {
-			for i := 0; i < perGate; i++ {
+			for i := 0; i < perEdge; i++ {
 				c, err := client.DialTCP(ctx, target.addr)
 				if err != nil {
 					t.Fatalf("DialTCP %s #%d failed: %v", target.name, i, err)
@@ -239,31 +242,31 @@ func TestClusterSharded(t *testing.T) {
 			return comp
 		}
 
-		even1 := dialAndCompute(gate1TCP, 100)
-		odd1 := dialAndCompute(gate2TCP, 101)
-		even2 := dialAndCompute(gate2TCP, 102)
+		even1 := dialAndCompute(edge1TCP, 100)
+		odd1 := dialAndCompute(edge2TCP, 101)
+		even2 := dialAndCompute(edge2TCP, 102)
 
 		if even1.Node == odd1.Node {
 			t.Fatalf("expected even UID (100 -> %s) and odd UID (101 -> %s) to shard to different room nodes", even1.Node, odd1.Node)
 		}
 		if even1.Node != even2.Node {
-			t.Fatalf("expected deterministic sharding across gates: uid 100 -> %s vs uid 102 -> %s", even1.Node, even2.Node)
+			t.Fatalf("expected deterministic sharding across edges: uid 100 -> %s vs uid 102 -> %s", even1.Node, even2.Node)
 		}
 	})
 
-	t.Run("CrossGateBroadcastViaBatchPush", func(t *testing.T) {
+	t.Run("CrossEdgeBroadcastViaBatchPush", func(t *testing.T) {
 		ctx := testCtx(t, 15*time.Second)
 
-		// Both UIDs are even so custom sharding routes both clients to the same room shard from two distinct gates.
-		c1, err := client.DialTCP(ctx, gate1TCP)
+		// Both UIDs are even so custom sharding routes both clients to the same room shard from two distinct edges.
+		c1, err := client.DialTCP(ctx, edge1TCP)
 		if err != nil {
-			t.Fatalf("DialTCP gate-1 failed: %v", err)
+			t.Fatalf("DialTCP edge-1 failed: %v", err)
 		}
 		defer func() { _ = c1.Close() }()
 
-		c2, err := client.DialWS(ctx, gate2WS)
+		c2, err := client.DialWS(ctx, edge2WS)
 		if err != nil {
-			t.Fatalf("DialWS gate-2 failed: %v", err)
+			t.Fatalf("DialWS edge-2 failed: %v", err)
 		}
 		defer func() { _ = c2.Close() }()
 
@@ -276,10 +279,10 @@ func TestClusterSharded(t *testing.T) {
 		}
 
 		var j1, j2 joinResp
-		if err := c1.Request(ctx, "room.Join", &joinReq{Room: "cross-gate", UID: 200}, &j1); err != nil {
+		if err := c1.Request(ctx, "room.Join", &joinReq{Room: "cross-edge", UID: 200}, &j1); err != nil {
 			t.Fatalf("c1 room.Join failed: %v", err)
 		}
-		if err := c2.Request(ctx, "room.Join", &joinReq{Room: "cross-gate", UID: 202}, &j2); err != nil {
+		if err := c2.Request(ctx, "room.Join", &joinReq{Room: "cross-edge", UID: 202}, &j2); err != nil {
 			t.Fatalf("c2 room.Join failed: %v", err)
 		}
 		if j1.Node != j2.Node {
@@ -288,8 +291,8 @@ func TestClusterSharded(t *testing.T) {
 
 		var bResp broadcastResp
 		if err := c1.Request(ctx, "room.Broadcast", &broadcastReq{
-			Room: "cross-gate",
-			Text: "hello-across-gates",
+			Room: "cross-edge",
+			Text: "hello-across-edges",
 		}, &bResp); err != nil {
 			t.Fatalf("room.Broadcast failed: %v", err)
 		}
@@ -297,7 +300,7 @@ func TestClusterSharded(t *testing.T) {
 			t.Fatalf("expected 2 members in broadcast, got %+v", bResp)
 		}
 
-		for name, c := range map[string]*client.Client{"gate-1-tcp": c1, "gate-2-ws": c2} {
+		for name, c := range map[string]*client.Client{"edge-1-tcp": c1, "edge-2-ws": c2} {
 			raw, err := c.WaitPush(ctx, "onRoomMsg")
 			if err != nil {
 				t.Fatalf("%s WaitPush failed: %v", name, err)
@@ -306,17 +309,17 @@ func TestClusterSharded(t *testing.T) {
 			if err := json.Unmarshal(raw, &push); err != nil {
 				t.Fatalf("%s unmarshal push failed: %v", name, err)
 			}
-			if push.Text != "hello-across-gates" || push.From != 200 || push.Node != j1.Node {
+			if push.Text != "hello-across-edges" || push.From != 200 || push.Node != j1.Node {
 				t.Fatalf("%s unexpected broadcast push: %+v", name, push)
 			}
 		}
 	})
 
-	t.Run("BackendToBackendSessionCall", func(t *testing.T) {
+	t.Run("DomainToDomainSessionCall", func(t *testing.T) {
 		ctx := testCtx(t, 15*time.Second)
-		c, err := client.DialTCP(ctx, gate1TCP)
+		c, err := client.DialTCP(ctx, edge1TCP)
 		if err != nil {
-			t.Fatalf("DialTCP gate-1 failed: %v", err)
+			t.Fatalf("DialTCP edge-1 failed: %v", err)
 		}
 		defer func() { _ = c.Close() }()
 
@@ -330,7 +333,7 @@ func TestClusterSharded(t *testing.T) {
 			t.Fatalf("chat.Info failed: %v", err)
 		}
 		if chatInfo.Node != "chat-1" || chatInfo.UID != 204 || chatInfo.SID != id.SID {
-			t.Fatalf("unexpected chat.Info response: %+v (gate=%+v)", chatInfo, id)
+			t.Fatalf("unexpected chat.Info response: %+v (edge=%+v)", chatInfo, id)
 		}
 
 		var comp computeResp
@@ -344,9 +347,9 @@ func TestClusterSharded(t *testing.T) {
 
 	t.Run("KeyedQueuePerUIDSerialization", func(t *testing.T) {
 		ctx := testCtx(t, 20*time.Second)
-		c, err := client.DialTCP(ctx, gate1TCP)
+		c, err := client.DialTCP(ctx, edge1TCP)
 		if err != nil {
-			t.Fatalf("DialTCP gate-1 failed: %v", err)
+			t.Fatalf("DialTCP edge-1 failed: %v", err)
 		}
 		defer func() { _ = c.Close() }()
 
@@ -395,13 +398,13 @@ func TestClusterSharded(t *testing.T) {
 		}
 	})
 
-	for _, url := range []string{gate1Health, gate2Health} {
-		waitStats(t, url, 10*time.Second, "gate zero leaks", func(s cluster.StatsSnapshot) bool {
+	for _, url := range []string{edge1Health, edge2Health} {
+		waitStats(t, url, 10*time.Second, "edge zero leaks", func(s cluster.StatsSnapshot) bool {
 			return s.Connections == 0 && s.ActiveSessions == 0
 		})
 	}
 	for _, url := range []string{room1Health, room2Health, chatHealth} {
-		waitStats(t, url, 10*time.Second, "backend zero active sessions", func(s cluster.StatsSnapshot) bool {
+		waitStats(t, url, 10*time.Second, "domain zero active sessions", func(s cluster.StatsSnapshot) bool {
 			return s.ActiveSessions == 0
 		})
 	}

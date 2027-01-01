@@ -34,15 +34,15 @@ import (
 )
 
 func TestExamplesClusterSmoke(t *testing.T) {
-	gateTCP := envOr("E2E_EXAMPLE_GATE_TCP", "127.0.0.1:24590")
-	gateWS := envOr("E2E_EXAMPLE_GATE_WS", "ws://127.0.0.1:24590/nano")
+	edgeTCP := envOr("E2E_EXAMPLE_EDGE_TCP", "127.0.0.1:24590")
+	edgeWS := envOr("E2E_EXAMPLE_EDGE_WS", "ws://127.0.0.1:24590/nano")
 	webURL := envOr("E2E_EXAMPLE_WEB_URL", "http://127.0.0.1:12345/web/")
-	masterHealth := envOr("E2E_EXAMPLE_MASTER_HEALTH", "http://127.0.0.1:18080")
-	gateHealth := envOr("E2E_EXAMPLE_GATE_HEALTH", "http://127.0.0.1:18081")
+	seedHealth := envOr("E2E_EXAMPLE_SEED_HEALTH", "http://127.0.0.1:18080")
+	edgeHealth := envOr("E2E_EXAMPLE_EDGE_HEALTH", "http://127.0.0.1:18081")
 	chatHealth := envOr("E2E_EXAMPLE_CHAT_HEALTH", "http://127.0.0.1:18082")
 
-	assertHealthy(t, masterHealth)
-	assertHealthy(t, gateHealth)
+	assertHealthy(t, seedHealth)
+	assertHealthy(t, edgeHealth)
 	assertHealthy(t, chatHealth)
 
 	code, _, err := httpStatus(webURL)
@@ -50,17 +50,17 @@ func TestExamplesClusterSmoke(t *testing.T) {
 		t.Fatalf("GET %s: code=%d err=%v", webURL, code, err)
 	}
 
-	waitStats(t, masterHealth, 15*time.Second, "master clusterMembers>=3", func(s cluster.StatsSnapshot) bool {
-		return s.ClusterMembers >= 3
+	waitStats(t, seedHealth, 15*time.Second, "seed role and clusterMembers>=3", func(s cluster.StatsSnapshot) bool {
+		return s.Role == cluster.RoleSeed && s.ClusterMembers >= 3
 	})
-	waitStats(t, gateHealth, 15*time.Second, "gate discovers TopicService and RoomService", func(s cluster.StatsSnapshot) bool {
-		return hasService(s.RemoteServices, "TopicService") && hasService(s.RemoteServices, "RoomService")
+	waitStats(t, edgeHealth, 15*time.Second, "edge discovers TopicService and RoomService", func(s cluster.StatsSnapshot) bool {
+		return s.Role == cluster.RoleEdge && hasService(s.RemoteServices, "TopicService") && hasService(s.RemoteServices, "RoomService")
 	})
 
 	ctx := testCtx(t, 20*time.Second)
 
-	// Connect Alice over WebSocket and Bob over raw TCP on the hybrid gate.
-	alice, err := client.DialWS(ctx, gateWS)
+	// Connect Alice over WebSocket and Bob over raw TCP on the hybrid edge node.
+	alice, err := client.DialWS(ctx, edgeWS)
 	if err != nil {
 		t.Fatalf("DialWS alice failed: %v", err)
 	}
@@ -79,7 +79,7 @@ func TestExamplesClusterSmoke(t *testing.T) {
 		return s.ActiveSessions >= 1
 	})
 
-	bob, err := client.DialTCP(ctx, gateTCP)
+	bob, err := client.DialTCP(ctx, edgeTCP)
 	if err != nil {
 		t.Fatalf("DialTCP bob failed: %v", err)
 	}
@@ -159,7 +159,7 @@ func TestExamplesClusterSmoke(t *testing.T) {
 	_ = alice.Close()
 	_ = bob.Close()
 
-	waitStats(t, gateHealth, 10*time.Second, "example gate zero leaks", func(s cluster.StatsSnapshot) bool {
+	waitStats(t, edgeHealth, 10*time.Second, "example edge zero leaks", func(s cluster.StatsSnapshot) bool {
 		return s.Connections == 0 && s.ActiveSessions == 0
 	})
 	waitStats(t, chatHealth, 10*time.Second, "example chat zero active sessions", func(s cluster.StatsSnapshot) bool {

@@ -12,8 +12,8 @@ import (
 	"github.com/nano-ecosystem/nano"
 	"github.com/nano-ecosystem/nano/cluster"
 	"github.com/nano-ecosystem/nano/examples/cluster/chat"
-	"github.com/nano-ecosystem/nano/examples/cluster/gate"
-	"github.com/nano-ecosystem/nano/examples/cluster/master"
+	"github.com/nano-ecosystem/nano/examples/cluster/edge"
+	"github.com/nano-ecosystem/nano/examples/cluster/seed"
 	"github.com/nano-ecosystem/nano/pipeline"
 	"github.com/nano-ecosystem/nano/serialize/json"
 	"github.com/nano-ecosystem/nano/session"
@@ -25,21 +25,21 @@ func main() {
 	app.Name = "NanoClusterDemo"
 	app.Author = "Lonng"
 	app.Email = "heng@lonng.org"
-	app.Description = "Nano distributed cluster demo"
+	app.Description = "Nano distributed cluster demo (Seed + Edge + Domain)"
 	app.Commands = []cli.Command{
 		{
-			Name: "master",
+			Name: "seed",
 			Flags: []cli.Flag{
 				cli.StringFlag{
 					Name:   "listen,l",
-					Usage:  "Master service listen address",
+					Usage:  "Seed gRPC service listen address",
 					Value:  "127.0.0.1:34567",
 					EnvVar: "NANO_LISTEN",
 				},
 				cli.StringFlag{
 					Name:   "label",
 					Usage:  "Node label in cluster metadata",
-					Value:  "master",
+					Value:  "seed",
 					EnvVar: "NANO_LABEL",
 				},
 				cli.StringFlag{
@@ -61,25 +61,25 @@ func main() {
 					EnvVar: "NANO_WEB_DIR",
 				},
 			},
-			Action: runMaster,
+			Action: runSeed,
 		},
 		{
-			Name: "gate",
+			Name: "edge",
 			Flags: []cli.Flag{
 				cli.StringFlag{
-					Name:   "master",
-					Usage:  "Master server address",
+					Name:   "seed",
+					Usage:  "Seed node address",
 					Value:  "127.0.0.1:34567",
-					EnvVar: "NANO_MASTER",
+					EnvVar: "NANO_SEED",
 				},
 				cli.StringFlag{
 					Name:   "listen,l",
-					Usage:  "Gate service listen address",
+					Usage:  "Edge gRPC service listen address",
 					Value:  "",
 					EnvVar: "NANO_LISTEN",
 				},
 				cli.StringFlag{
-					Name:   "gate-address",
+					Name:   "client-addr",
 					Usage:  "Client listen address",
 					Value:  "",
 					EnvVar: "NANO_CLIENT_ADDR",
@@ -87,7 +87,7 @@ func main() {
 				cli.StringFlag{
 					Name:   "label",
 					Usage:  "Node label in cluster metadata",
-					Value:  "gate",
+					Value:  "edge",
 					EnvVar: "NANO_LABEL",
 				},
 				cli.Uint64Flag{
@@ -120,20 +120,20 @@ func main() {
 					EnvVar: "NANO_SINGLE_SESSION",
 				},
 			},
-			Action: runGate,
+			Action: runEdge,
 		},
 		{
 			Name: "chat",
 			Flags: []cli.Flag{
 				cli.StringFlag{
-					Name:   "master",
-					Usage:  "Master server address",
+					Name:   "seed",
+					Usage:  "Seed node address",
 					Value:  "127.0.0.1:34567",
-					EnvVar: "NANO_MASTER",
+					EnvVar: "NANO_SEED",
 				},
 				cli.StringFlag{
 					Name:   "listen,l",
-					Usage:  "Chat service listen address",
+					Usage:  "Chat domain service listen address",
 					Value:  "",
 					EnvVar: "NANO_LISTEN",
 				},
@@ -191,20 +191,20 @@ func commonOptions(label, healthAddr string) []nano.Option {
 	return opts
 }
 
-func runMaster(args *cli.Context) error {
+func runSeed(args *cli.Context) error {
 	listen := args.String("listen")
 	if listen == "" {
-		return errors.New("master listen address cannot be empty")
+		return errors.New("seed listen address cannot be empty")
 	}
 
 	webAddr := args.String("web-addr")
 	webDir := args.String("web-dir")
 	if webDir == "" {
-		webDir = filepath.Join(srcPath(), "master", "web")
+		webDir = filepath.Join(srcPath(), "seed", "web")
 	}
 	if webAddr != "" {
 		if _, err := os.Stat(webDir); err == nil {
-			log.Println("Nano master server web directory:", webDir)
+			log.Println("Nano seed node web directory:", webDir)
 			log.Println("Demo web UI listening on:", webAddr)
 			mux := http.NewServeMux()
 			mux.Handle("/web/", http.StripPrefix("/web/", http.FileServer(http.Dir(webDir))))
@@ -221,11 +221,11 @@ func runMaster(args *cli.Context) error {
 		}
 	}
 
-	session.Lifetime.OnClosed(master.OnSessionClosed)
+	session.Lifetime.OnClosed(seed.OnSessionClosed)
 
 	opts := append(commonOptions(args.String("label"), args.String("health-addr")),
 		nano.WithSeed(),
-		nano.WithComponents(master.Services),
+		nano.WithComponents(seed.Services),
 		nano.WithUnregisterCallback(func(m cluster.Member) {
 			log.Println("Member unregistered:", m.String())
 		}),
@@ -234,26 +234,26 @@ func runMaster(args *cli.Context) error {
 	return nil
 }
 
-func runGate(args *cli.Context) error {
+func runEdge(args *cli.Context) error {
 	listen := args.String("listen")
 	if listen == "" {
-		return errors.New("gate listen address cannot be empty")
+		return errors.New("edge listen address cannot be empty")
 	}
 
-	masterAddr := args.String("master")
-	if masterAddr == "" {
-		return errors.New("master address cannot be empty")
+	seedAddr := args.String("seed")
+	if seedAddr == "" {
+		return errors.New("seed address cannot be empty")
 	}
 
-	gateAddr := args.String("gate-address")
-	if gateAddr == "" {
-		return errors.New("gate address cannot be empty")
+	clientAddr := args.String("client-addr")
+	if clientAddr == "" {
+		return errors.New("client address cannot be empty")
 	}
 
 	opts := append(commonOptions(args.String("label"), args.String("health-addr")),
-		nano.WithSeedAddr(masterAddr),
-		nano.WithClientAddr(gateAddr),
-		nano.WithComponents(gate.Services),
+		nano.WithSeedAddr(seedAddr),
+		nano.WithClientAddr(clientAddr),
+		nano.WithComponents(edge.Services),
 		nano.WithWSPath("/nano"),
 		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
 		nano.WithNodeID(args.Uint64("node-id")),
@@ -285,15 +285,15 @@ func runChat(args *cli.Context) error {
 		return errors.New("chat listen address cannot be empty")
 	}
 
-	masterAddr := args.String("master")
-	if masterAddr == "" {
-		return errors.New("master address cannot be empty")
+	seedAddr := args.String("seed")
+	if seedAddr == "" {
+		return errors.New("seed address cannot be empty")
 	}
 
 	session.Lifetime.OnClosed(chat.OnSessionClosed)
 
 	opts := append(commonOptions(args.String("label"), args.String("health-addr")),
-		nano.WithSeedAddr(masterAddr),
+		nano.WithSeedAddr(seedAddr),
 		nano.WithComponents(chat.Services),
 	)
 	nano.Listen(listen, opts...)

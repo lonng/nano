@@ -60,22 +60,22 @@ func waitReady(t *testing.T, baseURL string, timeout time.Duration) {
 
 func TestClusterChaos(t *testing.T) {
 	composeFile := envOr("E2E_CHAOS_COMPOSE", "docker/compose.cluster-chaos.yml")
-	gate1TCP := envOr("E2E_CHAOS_GATE1_TCP", "127.0.0.1:24591")
-	gate2TCP := envOr("E2E_CHAOS_GATE2_TCP", "127.0.0.1:24592")
-	masterHealth := envOr("E2E_CHAOS_MASTER_HEALTH", "http://127.0.0.1:18080")
-	gate1Health := envOr("E2E_CHAOS_GATE1_HEALTH", "http://127.0.0.1:18081")
-	gate2Health := envOr("E2E_CHAOS_GATE2_HEALTH", "http://127.0.0.1:18082")
+	edge1TCP := envOr("E2E_CHAOS_EDGE1_TCP", "127.0.0.1:24591")
+	edge2TCP := envOr("E2E_CHAOS_EDGE2_TCP", "127.0.0.1:24592")
+	seedHealth := envOr("E2E_CHAOS_SEED_HEALTH", "http://127.0.0.1:18080")
+	edge1Health := envOr("E2E_CHAOS_EDGE1_HEALTH", "http://127.0.0.1:18081")
+	edge2Health := envOr("E2E_CHAOS_EDGE2_HEALTH", "http://127.0.0.1:18082")
 	room1Health := envOr("E2E_CHAOS_ROOM1_HEALTH", "http://127.0.0.1:18083")
 	room2Health := envOr("E2E_CHAOS_ROOM2_HEALTH", "http://127.0.0.1:18084")
 
-	for _, url := range []string{masterHealth, gate1Health, gate2Health, room1Health, room2Health} {
+	for _, url := range []string{seedHealth, edge1Health, edge2Health, room1Health, room2Health} {
 		assertHealthy(t, url)
 	}
 
-	waitStats(t, masterHealth, 15*time.Second, "master clusterMembers==5", func(s cluster.StatsSnapshot) bool {
+	waitStats(t, seedHealth, 15*time.Second, "seed clusterMembers==5", func(s cluster.StatsSnapshot) bool {
 		return s.ClusterMembers == 5
 	})
-	gate1Baseline := waitStats(t, gate1Health, 15*time.Second, "gate-1 discovers room", func(s cluster.StatsSnapshot) bool {
+	edge1Baseline := waitStats(t, edge1Health, 15*time.Second, "edge-1 discovers room", func(s cluster.StatsSnapshot) bool {
 		return hasService(s.RemoteServices, "room") && s.ClusterMembers >= 4
 	})
 
@@ -86,11 +86,11 @@ func TestClusterChaos(t *testing.T) {
 
 	var victim, survivor string
 
-	t.Run("BackendKillFailoverAndRouterInvalidation", func(t *testing.T) {
+	t.Run("DomainKillFailoverAndRouterInvalidation", func(t *testing.T) {
 		ctx := testCtx(t, 30*time.Second)
-		c, err := client.DialTCP(ctx, gate1TCP)
+		c, err := client.DialTCP(ctx, edge1TCP)
 		if err != nil {
-			t.Fatalf("DialTCP gate-1 failed: %v", err)
+			t.Fatalf("DialTCP edge-1 failed: %v", err)
 		}
 		defer func() { _ = c.Close() }()
 
@@ -119,18 +119,18 @@ func TestClusterChaos(t *testing.T) {
 			t.Fatalf("expected sticky route to %s, got %s", victim, sticky.Node)
 		}
 
-		// Hard kill the pinned backend container (SIGKILL, no graceful Unregister).
+		// Hard kill the pinned domain container (SIGKILL, no graceful Unregister).
 		runDockerCompose(t, composeFile, "kill", victim)
 
-		// Master heartbeat timeout is 4 * 1s; wait for eviction and DelMember broadcast to gate-1.
-		waitStats(t, masterHealth, 15*time.Second, "master evicts killed backend (clusterMembers==4)", func(s cluster.StatsSnapshot) bool {
+		// Seed heartbeat timeout is 4 * 1s; wait for eviction and DelMember broadcast to edge-1.
+		waitStats(t, seedHealth, 15*time.Second, "seed evicts killed domain (clusterMembers==4)", func(s cluster.StatsSnapshot) bool {
 			return s.ClusterMembers == 4
 		})
-		waitStats(t, gate1Health, 15*time.Second, "gate-1 removes killed backend", func(s cluster.StatsSnapshot) bool {
-			return s.ClusterMembers == gate1Baseline.ClusterMembers-1
+		waitStats(t, edge1Health, 15*time.Second, "edge-1 removes killed domain", func(s cluster.StatsSnapshot) bool {
+			return s.ClusterMembers == edge1Baseline.ClusterMembers-1
 		})
 
-		// The exact same client session must transparently reroute to the surviving backend.
+		// The exact same client session must transparently reroute to the surviving domain node.
 		var after computeResp
 		if err := c.Request(ctx, "room.Compute", &echoReq{Text: "after-failover"}, &after); err != nil {
 			t.Fatalf("room.Compute after failover failed: %v", err)
@@ -140,25 +140,25 @@ func TestClusterChaos(t *testing.T) {
 		}
 	})
 
-	t.Run("BackendRestartAndRejoin", func(t *testing.T) {
+	t.Run("DomainRestartAndRejoin", func(t *testing.T) {
 		if victim == "" {
-			t.Fatal("victim backend not determined by previous subtest")
+			t.Fatal("victim domain node not determined by previous subtest")
 		}
 		runDockerCompose(t, composeFile, "start", victim)
 		waitReady(t, roomHealthByNode[victim], 20*time.Second)
 
-		waitStats(t, masterHealth, 15*time.Second, "master clusterMembers recovers to 5", func(s cluster.StatsSnapshot) bool {
+		waitStats(t, seedHealth, 15*time.Second, "seed clusterMembers recovers to 5", func(s cluster.StatsSnapshot) bool {
 			return s.ClusterMembers == 5
 		})
-		waitStats(t, gate1Health, 15*time.Second, "gate-1 regains rejoined backend", func(s cluster.StatsSnapshot) bool {
-			return s.ClusterMembers == gate1Baseline.ClusterMembers
+		waitStats(t, edge1Health, 15*time.Second, "edge-1 regains rejoined domain", func(s cluster.StatsSnapshot) bool {
+			return s.ClusterMembers == edge1Baseline.ClusterMembers
 		})
 
-		// Open fresh sessions until one routes to the restarted backend.
+		// Open fresh sessions until one routes to the restarted domain node.
 		ctx := testCtx(t, 20*time.Second)
 		hitVictim := false
 		for i := 0; i < 24; i++ {
-			c, err := client.DialTCP(ctx, gate1TCP)
+			c, err := client.DialTCP(ctx, edge1TCP)
 			if err != nil {
 				t.Fatalf("DialTCP #%d failed: %v", i, err)
 			}
@@ -174,15 +174,15 @@ func TestClusterChaos(t *testing.T) {
 			}
 		}
 		if !hitVictim {
-			t.Fatalf("expected restarted backend %s to receive routed traffic within 24 sessions", victim)
+			t.Fatalf("expected restarted domain %s to receive routed traffic within 24 sessions", victim)
 		}
 	})
 
-	t.Run("MasterRestartSelfHealingWithoutDroppingClients", func(t *testing.T) {
+	t.Run("SeedRestartSelfHealingWithoutDroppingClients", func(t *testing.T) {
 		ctx := testCtx(t, 30*time.Second)
-		c, err := client.DialTCP(ctx, gate1TCP)
+		c, err := client.DialTCP(ctx, edge1TCP)
 		if err != nil {
-			t.Fatalf("DialTCP gate-1 failed: %v", err)
+			t.Fatalf("DialTCP edge-1 failed: %v", err)
 		}
 		defer func() { _ = c.Close() }()
 
@@ -191,82 +191,82 @@ func TestClusterChaos(t *testing.T) {
 			t.Fatalf("gate.Login failed: %v", err)
 		}
 		var before computeResp
-		if err := c.Request(ctx, "room.Compute", &echoReq{Text: "before-master-restart"}, &before); err != nil {
-			t.Fatalf("room.Compute before master restart failed: %v", err)
+		if err := c.Request(ctx, "room.Compute", &echoReq{Text: "before-seed-restart"}, &before); err != nil {
+			t.Fatalf("room.Compute before seed restart failed: %v", err)
 		}
 
-		// Restart master container; all existing peers must re-register via heartbeats.
-		runDockerCompose(t, composeFile, "restart", "master")
-		waitReady(t, masterHealth, 20*time.Second)
+		// Restart seed container; all existing peers must re-register via heartbeats.
+		runDockerCompose(t, composeFile, "restart", "seed")
+		waitReady(t, seedHealth, 20*time.Second)
 
-		waitStats(t, masterHealth, 15*time.Second, "master heals clusterMembers==5 via heartbeats", func(s cluster.StatsSnapshot) bool {
+		waitStats(t, seedHealth, 15*time.Second, "seed heals clusterMembers==5 via heartbeats", func(s cluster.StatsSnapshot) bool {
 			return s.ClusterMembers == 5
 		})
 
-		// Existing client session on gate-1 must stay alive and keep serving RPCs.
+		// Existing client session on edge-1 must stay alive and keep serving RPCs.
 		var after computeResp
-		if err := c.Request(ctx, "room.Compute", &echoReq{Text: "after-master-restart"}, &after); err != nil {
-			t.Fatalf("room.Compute after master restart failed: %v", err)
+		if err := c.Request(ctx, "room.Compute", &echoReq{Text: "after-seed-restart"}, &after); err != nil {
+			t.Fatalf("room.Compute after seed restart failed: %v", err)
 		}
-		if after.Reply != "computed:after-master-restart" || after.SID != id.SID {
-			t.Fatalf("unexpected response after master restart: %+v", after)
+		if after.Reply != "computed:after-seed-restart" || after.SID != id.SID {
+			t.Fatalf("unexpected response after seed restart: %+v", after)
 		}
 	})
 
-	t.Run("GateGracefulShutdownAndScopedCleanup", func(t *testing.T) {
+	t.Run("EdgeGracefulShutdownAndScopedCleanup", func(t *testing.T) {
 		ctx := testCtx(t, 30*time.Second)
 		t.Cleanup(func() {
-			runDockerCompose(t, composeFile, "start", "gate-2")
-			waitReady(t, gate2Health, 20*time.Second)
+			runDockerCompose(t, composeFile, "start", "edge-2")
+			waitReady(t, edge2Health, 20*time.Second)
 		})
 
-		c1, err := client.DialTCP(ctx, gate1TCP)
+		c1, err := client.DialTCP(ctx, edge1TCP)
 		if err != nil {
-			t.Fatalf("DialTCP gate-1 failed: %v", err)
+			t.Fatalf("DialTCP edge-1 failed: %v", err)
 		}
 		defer func() { _ = c1.Close() }()
 
-		c2, err := client.DialTCP(ctx, gate2TCP)
+		c2, err := client.DialTCP(ctx, edge2TCP)
 		if err != nil {
-			t.Fatalf("DialTCP gate-2 failed: %v", err)
+			t.Fatalf("DialTCP edge-2 failed: %v", err)
 		}
 		defer func() { _ = c2.Close() }()
 
 		var j1, j2 joinResp
-		if err := c1.Request(ctx, "room.Join", &joinReq{Room: "g1-room", UID: 4010}, &j1); err != nil {
+		if err := c1.Request(ctx, "room.Join", &joinReq{Room: "e1-room", UID: 4010}, &j1); err != nil {
 			t.Fatalf("c1 room.Join failed: %v", err)
 		}
-		if err := c2.Request(ctx, "room.Join", &joinReq{Room: "g2-room", UID: 4020}, &j2); err != nil {
+		if err := c2.Request(ctx, "room.Join", &joinReq{Room: "e2-room", UID: 4020}, &j2); err != nil {
 			t.Fatalf("c2 room.Join failed: %v", err)
 		}
 
-		// Send SIGTERM via docker compose stop -t 5 gate-2.
-		runDockerCompose(t, composeFile, "stop", "-t", "5", "gate-2")
+		// Send SIGTERM via docker compose stop -t 5 edge-2.
+		runDockerCompose(t, composeFile, "stop", "-t", "5", "edge-2")
 
-		// Client on gate-2 must be cleanly closed and Master must unregister gate-2 immediately.
+		// Client on edge-2 must be cleanly closed and Seed must unregister edge-2 immediately.
 		if err := c2.WaitClosed(ctx); err != nil {
-			t.Fatalf("expected c2 on stopped gate-2 to close: %v", err)
+			t.Fatalf("expected c2 on stopped edge-2 to close: %v", err)
 		}
-		waitStats(t, masterHealth, 10*time.Second, "master unregisters stopped gate-2 (clusterMembers==4)", func(s cluster.StatsSnapshot) bool {
+		waitStats(t, seedHealth, 10*time.Second, "seed unregisters stopped edge-2 (clusterMembers==4)", func(s cluster.StatsSnapshot) bool {
 			return s.ClusterMembers == 4
 		})
 
-		// Surviving client on gate-1 must remain completely unaffected.
+		// Surviving client on edge-1 must remain completely unaffected.
 		var comp computeResp
-		if err := c1.Request(ctx, "room.Compute", &echoReq{Text: "gate1-alive"}, &comp); err != nil {
-			t.Fatalf("c1 on gate-1 failed after gate-2 stop: %v", err)
+		if err := c1.Request(ctx, "room.Compute", &echoReq{Text: "edge1-alive"}, &comp); err != nil {
+			t.Fatalf("c1 on edge-1 failed after edge-2 stop: %v", err)
 		}
-		if comp.Reply != "computed:gate1-alive" {
+		if comp.Reply != "computed:edge1-alive" {
 			t.Fatalf("unexpected c1 compute reply: %+v", comp)
 		}
 
 		// Close c1 and verify all surviving nodes return to zero active sessions.
 		_ = c1.Close()
-		waitStats(t, gate1Health, 10*time.Second, "gate-1 zero leaks", func(s cluster.StatsSnapshot) bool {
+		waitStats(t, edge1Health, 10*time.Second, "edge-1 zero leaks", func(s cluster.StatsSnapshot) bool {
 			return s.Connections == 0 && s.ActiveSessions == 0
 		})
 		for _, rURL := range []string{room1Health, room2Health} {
-			waitStats(t, rURL, 10*time.Second, "room zero active sessions after gate-2 drain", func(s cluster.StatsSnapshot) bool {
+			waitStats(t, rURL, 10*time.Second, "room zero active sessions after edge-2 drain", func(s cluster.StatsSnapshot) bool {
 				return s.ActiveSessions == 0
 			})
 		}
