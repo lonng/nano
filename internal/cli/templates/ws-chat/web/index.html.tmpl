@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>{{.ProjectName}} — Nano WebSocket Chat</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 640px; margin: 2rem auto; padding: 0 1rem; }
+    code { background: #f1f5f9; padding: 0.15rem 0.35rem; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <h1>{{.ProjectName}}</h1>
+  <p>WebSocket endpoint: <code>ws://127.0.0.1:3250/nano</code></p>
+  <p>Connect using <a href="https://github.com/nano-ecosystem/nano-websocket-client">nano-websocket-client</a> and invoke <code>room.join</code> / <code>room.message</code>.</p>
+  <p>Health &amp; stats: <a href="http://127.0.0.1:18080/stats"><code>/stats</code></a></p>
+</body>
+</html>

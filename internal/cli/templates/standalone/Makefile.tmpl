@@ -1,0 +1,13 @@
+.PHONY: dev test vet build
+
+dev:
+	nano dev
+
+test:
+	go test -v -race -count=1 ./...
+
+vet:
+	go vet ./...
+
+build:
+	go build -v ./...

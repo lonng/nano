@@ -1,0 +1,22 @@
+# {{.ProjectName}}
+
+A distributed multi-node [Nano](https://nanogg.dev) cluster (`Coordinator` + `Gate` + `Room` backend).
+
+## Quick Start
+
+```bash
+go mod tidy
+go test -race -count=1 ./...
+
+# Launch the full 3-node topology locally with hot reload (no Docker needed):
+nano dev
+
+# Inspect live health and session counts across all nodes:
+nano stats --watch 1s
+```
+
+Or run containerized with Docker Compose:
+
+```bash
+nano dev --docker
+```

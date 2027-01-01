@@ -1,0 +1,88 @@
+package main
+
+import (
+	"flag"
+	"log"
+	"net/http"
+	"os"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/cluster/clusterpb"
+{{- if .IsJSON}}
+	"github.com/nano-ecosystem/nano/serialize/json"
+{{- else}}
+	"github.com/nano-ecosystem/nano/serialize/protobuf"
+{{- end}}
+	"github.com/nano-ecosystem/nano/session"
+)
+
+func envOr(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
+
+func envUint64Or(key string, fallback uint64) uint64 {
+	if v := os.Getenv(key); v != "" {
+		if parsed, err := strconv.ParseUint(v, 10, 64); err == nil {
+			return parsed
+		}
+	}
+	return fallback
+}
+
+func deterministicRoute(_ string, s *session.Session, members []*clusterpb.MemberInfo) *clusterpb.MemberInfo {
+	if len(members) == 0 {
+		return nil
+	}
+	sorted := slices.Clone(members)
+	slices.SortFunc(sorted, func(a, b *clusterpb.MemberInfo) int {
+		return strings.Compare(a.ServiceAddr, b.ServiceAddr)
+	})
+	key := s.UID()
+	if key == 0 {
+		key = s.ID()
+	}
+	idx := int(key % int64(len(sorted)))
+	if idx < 0 {
+		idx = -idx
+	}
+	return sorted[idx]
+}
+
+func main() {
+	serviceAddr := flag.String("service", envOr("NANO_SERVICE_ADDR", "127.0.0.1:24561"), "Gate gRPC service address")
+	clientAddr := flag.String("client", envOr("NANO_CLIENT_ADDR", "127.0.0.1:24590"), "Client Hybrid TCP+WS listen address")
+	coordinatorAddr := flag.String("coordinator", envOr("NANO_COORDINATOR_ADDR", "127.0.0.1:24560"), "Coordinator advertise address")
+	healthAddr := flag.String("health", envOr("NANO_HEALTH_ADDR", "127.0.0.1:28081"), "HTTP diagnostics address")
+	label := flag.String("label", envOr("NANO_LABEL", "gate-1"), "Node label")
+	nodeID := flag.Uint64("node-id", envUint64Or("NANO_NODE_ID", 1), "Unique Snowflake node ID")
+	flag.Parse()
+
+	log.Printf("Starting gate %s (client=%s, service=%s, coordinator=%s, nodeID=%d)",
+		*label, *clientAddr, *serviceAddr, *coordinatorAddr, *nodeID)
+	nano.Listen(*serviceAddr,
+		nano.WithAdvertiseAddr(*coordinatorAddr),
+		nano.WithClientAddr(*clientAddr),
+		nano.WithHybridTransport(true),
+		nano.WithWSPath("/nano"),
+		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
+{{- if .IsJSON}}
+		nano.WithSerializer(json.NewSerializer()),
+{{- else}}
+		nano.WithSerializer(protobuf.NewSerializer()),
+{{- end}}
+		nano.WithNodeID(*nodeID),
+		nano.WithLabel(*label),
+		nano.WithRemoteServiceRoute(deterministicRoute),
+		nano.WithSingleSession("signed in from another connection"),
+		nano.WithHeartbeatInterval(15*time.Second),
+		nano.WithRPCTimeout(5*time.Second),
+		nano.WithHealthAddr(*healthAddr),
+	)
+}

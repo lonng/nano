@@ -1,0 +1,62 @@
+services:
+  coordinator:
+    build: .
+    command: ["/usr/local/bin/coordinator", "-service", "0.0.0.0:24560", "-health", "0.0.0.0:28080", "-label", "coordinator"]
+    ports:
+      - "28080:28080"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:28080/readyz"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  gate-1:
+    build: .
+    depends_on:
+      coordinator:
+        condition: service_healthy
+    command:
+      - "/usr/local/bin/gate"
+      - "-service"
+      - "gate-1:24561"
+      - "-client"
+      - "0.0.0.0:24590"
+      - "-coordinator"
+      - "coordinator:24560"
+      - "-health"
+      - "0.0.0.0:28081"
+      - "-node-id"
+      - "1"
+      - "-label"
+      - "gate-1"
+    ports:
+      - "24590:24590"
+      - "28081:28081"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:28081/readyz"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+
+  room-1:
+    build: .
+    depends_on:
+      coordinator:
+        condition: service_healthy
+    command:
+      - "/usr/local/bin/room"
+      - "-service"
+      - "room-1:24562"
+      - "-coordinator"
+      - "coordinator:24560"
+      - "-health"
+      - "0.0.0.0:28082"
+      - "-label"
+      - "room-1"
+    ports:
+      - "28082:28082"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:28082/readyz"]
+      interval: 2s
+      timeout: 2s
+      retries: 15

@@ -1,0 +1,14 @@
+FROM golang:1.26-alpine AS builder
+WORKDIR /src
+COPY go.mod go.sum* ./
+RUN go mod download
+COPY . .
+RUN CGO_ENABLED=0 go build -o /out/coordinator ./cmd/coordinator && \
+    CGO_ENABLED=0 go build -o /out/gate ./cmd/gate && \
+    CGO_ENABLED=0 go build -o /out/room ./cmd/room
+
+FROM alpine:3.21
+RUN apk add --no-cache wget
+COPY --from=builder /out/coordinator /usr/local/bin/coordinator
+COPY --from=builder /out/gate /usr/local/bin/gate
+COPY --from=builder /out/room /usr/local/bin/room

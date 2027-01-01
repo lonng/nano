@@ -1,0 +1,65 @@
+package main
+
+import (
+	"flag"
+	"log"
+	"net/http"
+	"strings"
+	"time"
+
+	"{{.Module}}/internal/service"
+	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/component"
+	"github.com/nano-ecosystem/nano/pipeline"
+{{- if .IsJSON}}
+	"github.com/nano-ecosystem/nano/serialize/json"
+{{- else}}
+	"github.com/nano-ecosystem/nano/serialize/protobuf"
+{{- end}}
+	"github.com/nano-ecosystem/nano/session"
+)
+
+func main() {
+	addr := flag.String("addr", ":3250", "Hybrid TCP + WebSocket listen address")
+	healthAddr := flag.String("health", ":18080", "HTTP diagnostics listen address (/healthz, /readyz, /stats)")
+	flag.Parse()
+
+	comps := &component.Components{}
+	comps.Register(
+		service.NewRoom(),
+		component.WithName("room"),
+		component.WithNameFunc(strings.ToLower),
+	)
+
+	loggingMW := func(next pipeline.HandlerFunc) pipeline.HandlerFunc {
+		return func(s *session.Session, msg *pipeline.Message) error {
+			start := time.Now()
+			err := next(s, msg)
+			log.Printf("route=%s sid=%d uid=%d dur=%s err=%v", msg.Route, s.ID(), s.UID(), time.Since(start), err)
+			return err
+		}
+	}
+
+	opts := []nano.Option{
+		nano.WithHybridTransport(true),
+		nano.WithWSPath("/nano"),
+		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
+{{- if .IsJSON}}
+		nano.WithSerializer(json.NewSerializer()),
+{{- else}}
+		nano.WithSerializer(protobuf.NewSerializer()),
+{{- end}}
+		nano.WithComponents(comps),
+		nano.WithMiddleware(loggingMW),
+		nano.WithErrorHandler(func(s *session.Session, route string, err error) {
+			log.Printf("handler error route=%s sid=%d err=%v", route, s.ID(), err)
+		}),
+		nano.WithMaxConnections(10000),
+		nano.WithHandshakeTimeout(10 * time.Second),
+		nano.WithHeartbeatInterval(30 * time.Second),
+		nano.WithHealthAddr(*healthAddr),
+	}
+
+	log.Printf("Starting {{.ProjectName}} on %s (health=%s)", *addr, *healthAddr)
+	nano.Listen(*addr, opts...)
+}

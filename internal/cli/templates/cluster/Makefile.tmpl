@@ -1,0 +1,19 @@
+.PHONY: dev test vet build docker-up docker-down
+
+dev:
+	nano dev
+
+test:
+	go test -v -race -count=1 ./...
+
+vet:
+	go vet ./...
+
+build:
+	go build -v ./...
+
+docker-up:
+	docker compose up -d --build
+
+docker-down:
+	docker compose down -v --remove-orphans

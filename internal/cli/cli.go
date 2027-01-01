@@ -73,6 +73,10 @@ func (a *App) Run(args []string) int {
 		return a.runVersion(rest)
 	case "doctor":
 		return a.runDoctor(rest)
+	case "init":
+		return a.runInit(rest)
+	case "template":
+		return a.runTemplate(rest)
 	default:
 		_, _ = fmt.Fprintf(a.Stderr, "nano: unknown command %q\n\n", cmd)
 		a.printUsage()
@@ -87,6 +91,8 @@ Usage:
   nano <command> [flags] [arguments]
 
 Commands:
+  init        Initialize a new Nano project from a built-in or custom template
+  template    List or export built-in project templates
   doctor      Check local Go, protobuf, Docker, and Nano project prerequisites
   version     Print nano CLI version and runtime details
   help        Show this help message
