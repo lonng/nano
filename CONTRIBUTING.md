@@ -6,7 +6,20 @@ Thank you for your interest in contributing to Nano! This document explains our 
 
 1. Fork the repository on GitHub and clone your fork locally.
 2. Ensure you have [Go 1.26+](https://go.dev/dl/) installed.
-3. Read [README.md](./README.md) to get familiar with the project structure and packages.
+3. Read [README.md](./README.md) for the project overview and [docs/dev/README.md](./docs/dev/README.md) for contributor architecture and workflow references.
+
+### Core vs Ecosystem Scope
+
+`github.com/lonng/nano` intentionally keeps `go.mod` minimal. Third-party plugins and external integrations (`cluster.Discovery` backends for etcd/Consul/NATS/Kubernetes, custom `cluster.Transport` adapters like KCP/QUIC, `cluster.Metrics` exporters for Prometheus/OpenTelemetry, and client SDKs) belong in the **[Nano Ecosystem](https://github.com/nano-ecosystem)** organization.
+
+### AI Coding Agents & Skills
+
+If you are using an AI coding agent to contribute to Nano, start from [AGENTS.md](./AGENTS.md) and load the relevant skill under `skills/`:
+
+- Opening or updating a pull request: [skills/nano-pr-author/SKILL.md](./skills/nano-pr-author/SKILL.md)
+- Filing a bug report, feature request, or roadmap issue: [skills/nano-issue-author/SKILL.md](./skills/nano-issue-author/SKILL.md)
+- Writing or debugging `-race` and containerized E2E tests: [skills/nano-e2e-testing/SKILL.md](./skills/nano-e2e-testing/SKILL.md)
+- Updating 6-language docs or the static website: [skills/nano-docs-sync/SKILL.md](./skills/nano-docs-sync/SKILL.md)
 
 ## Building and Testing
 
