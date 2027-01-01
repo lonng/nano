@@ -1,7 +1,7 @@
 import { basename, dirname, relative, resolve, sep } from 'node:path';
 
 // Rewrites GitHub-native relative links and SVG diagram embeds from `../docs/`
-// into Astro routes and theme-aware dual light/dark SVGs for nano.lonng.org.
+// into Astro routes and theme-aware dual light/dark SVGs for nanogg.dev.
 const SITE_ROOT = resolve(process.cwd());
 const REPO_ROOT = resolve(SITE_ROOT, '..');
 const DOCS_ROOT = resolve(REPO_ROOT, 'docs');

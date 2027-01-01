@@ -13,11 +13,11 @@ Resolve `references/` paths relative to this skill directory, not the target pro
 - [Options Cheat Sheet](references/options-cheat-sheet.md) — verified reference of all `nano.Option` and `component.Option` builders
 
 Online canonical references:
-- Documentation index: `https://nano.lonng.org/llms.txt`
-- Getting Started: `https://nano.lonng.org/docs/get_started.md`
-- Design Patterns: `https://nano.lonng.org/docs/design_patterns.md`
-- Transports & Security: `https://nano.lonng.org/docs/transports_and_security.md`
-- Configuration Reference: `https://nano.lonng.org/docs/configuration_reference.md`
+- Documentation index: `https://nanogg.dev/llms.txt`
+- Getting Started: `https://nanogg.dev/docs/get_started.md`
+- Design Patterns: `https://nanogg.dev/docs/design_patterns.md`
+- Transports & Security: `https://nanogg.dev/docs/transports_and_security.md`
+- Configuration Reference: `https://nanogg.dev/docs/configuration_reference.md`
 
 ## Non-Negotiable Rules
 

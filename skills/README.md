@@ -30,10 +30,10 @@ This directory contains reusable [Agent Skills](https://agentskills.io) for both
 
 - **Local repository checkouts**: AI coding agents working inside a `lonng/nano` clone automatically discover the full index via [AGENTS.md](../AGENTS.md) (imported by [CLAUDE.md](../CLAUDE.md) and referenced by [.github/copilot-instructions.md](../.github/copilot-instructions.md)).
 - **Remote / HTTP discovery**:
-  - Agent instructions: `https://nano.lonng.org/agents.md`
-  - Machine-readable skill manifest: `https://nano.lonng.org/skills.json`
-  - LLM documentation index: `https://nano.lonng.org/llms.txt`
-  - Direct skill Markdown: `https://nano.lonng.org/skills/<skill-name>.md`
+  - Agent instructions: `https://nanogg.dev/agents.md`
+  - Machine-readable skill manifest: `https://nanogg.dev/skills.json`
+  - LLM documentation index: `https://nanogg.dev/llms.txt`
+  - Direct skill Markdown: `https://nanogg.dev/skills/<skill-name>.md`
 
 ## Third-Party Plugins & Ecosystem
 

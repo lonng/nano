@@ -1,6 +1,6 @@
 # Nano Documentation Website
 
-The official static documentation site for Nano, published at **[nano.lonng.org](https://nano.lonng.org)**.
+The official static documentation site for Nano, published at **[nanogg.dev](https://nanogg.dev)**.
 
 Built with [Astro](https://astro.build) (static output), Tailwind CSS v4, Shiki syntax highlighting, and [Pagefind](https://pagefind.app) client-side search, powered by [Bun](https://bun.sh).
 
@@ -18,9 +18,9 @@ bun run preview    # Preview the built dist/ locally
 bun run test       # Verify 6-locale parity, repo markdown links, and zero broken links in dist/
 ```
 
-## Cloudflare Deployment (`nano.lonng.org`)
+## Cloudflare Deployment (`nanogg.dev`)
 
-Configured via [`wrangler.jsonc`](./wrangler.jsonc) using Cloudflare Workers Static Assets with custom domain `nano.lonng.org`:
+Configured via [`wrangler.jsonc`](./wrangler.jsonc) using Cloudflare Workers Static Assets with custom domain `nanogg.dev`:
 
 ```bash
 bun install && bun run build

@@ -1,4 +1,4 @@
-export const SITE_URL = 'https://nano.lonng.org';
+export const SITE_URL = 'https://nanogg.dev';
 export const SITE_TITLE = 'Nano';
 export const SITE_DESCRIPTION =
   'Lightweight, high-performance Go game server networking framework with single-goroutine scheduling, binary wire protocol, and built-in gRPC clustering.';

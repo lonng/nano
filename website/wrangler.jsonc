@@ -9,7 +9,7 @@
   },
   "routes": [
     {
-      "pattern": "nano.lonng.org",
+      "pattern": "nanogg.dev",
       "custom_domain": true
     }
   ]

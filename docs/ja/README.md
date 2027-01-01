@@ -14,14 +14,14 @@
 [pkg-url]: https://pkg.go.dev/github.com/lonng/nano
 [report-badge]: https://goreportcard.com/badge/github.com/lonng/nano
 [report-url]: https://goreportcard.com/report/github.com/lonng/nano
-[site-badge]: https://img.shields.io/badge/docs-nano.lonng.org-0d9488.svg
-[site-url]: https://nano.lonng.org
+[site-badge]: https://img.shields.io/badge/docs-nanogg.dev-0d9488.svg
+[site-url]: https://nanogg.dev
 [license-badge]: https://img.shields.io/badge/license-MIT-blue.svg
 [license-url]: ../../LICENSE
 
 Nano は、Go 向けの軽量かつ高性能なゲームサーバーネットワーキングフレームワークです。クリーンなコンポーネントアーキテクチャ、コンパクトなバイナリワイヤプロトコル、単一 goroutine によるロジックスケジューリング、そして組み込みの gRPC クラスタリングを備えており、定型的なネットワーク処理に煩わされることなくゲームプレイやアプリケーションロジックの開発に集中できます。
 
-完全なドキュメントはオンラインの **[nano.lonng.org](https://nano.lonng.org)**、または本リポジトリの [`docs/`](./get_started.md) にて 6 言語で公開しています。
+完全なドキュメントはオンラインの **[nanogg.dev](https://nanogg.dev)**、または本リポジトリの [`docs/`](./get_started.md) にて 6 言語で公開しています。
 
 Nano は、リアルタイムマルチプレイヤーゲーム、ソーシャルゲーム、モバイルゲームのバックエンド、あらゆる規模のインタラクティブな WebSocket サービスに最適です。
 
@@ -175,7 +175,7 @@ Nano はマルチノードクラスターを標準でサポートしています
 
 ## ドキュメント
 
-インタラクティブなドキュメントサイト **[nano.lonng.org](https://nano.lonng.org)** を閲覧するか、リポジトリ内の各ガイドを直接お読みください。
+インタラクティブなドキュメントサイト **[nanogg.dev](https://nanogg.dev)** を閲覧するか、リポジトリ内の各ガイドを直接お読みください。
 
 | ガイド | 内容 |
 | --- | --- |
@@ -266,7 +266,7 @@ Nano はフレームワークを利用するアプリケーション開発者と
 
 - **リポジトリ指針**：[AGENTS.md](../../AGENTS.md)（[CLAUDE.md](../../CLAUDE.md) から自動読み込みされ、[.github/copilot-instructions.md](../../.github/copilot-instructions.md) とも整合）
 - **Agent Skills（`skills/`）**：[スキルカタログ](../../skills/README.md) を参照するか `npx skills add lonng/nano` で導入できます（Nano アプリ・クラスター開発から、PR・Issue 作成、E2E テスト、6 言語ドキュメント同期まで網羅）
-- **機械可読エンドポイント**：[nano.lonng.org/llms.txt](https://nano.lonng.org/llms.txt)、[nano.lonng.org/agents.md](https://nano.lonng.org/agents.md)、[nano.lonng.org/skills.json](https://nano.lonng.org/skills.json)
+- **機械可読エンドポイント**：[nanogg.dev/llms.txt](https://nanogg.dev/llms.txt)、[nanogg.dev/agents.md](https://nanogg.dev/agents.md)、[nanogg.dev/skills.json](https://nanogg.dev/skills.json)
 
 ## コントリビュート
 

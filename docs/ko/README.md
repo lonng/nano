@@ -14,14 +14,14 @@
 [pkg-url]: https://pkg.go.dev/github.com/lonng/nano
 [report-badge]: https://goreportcard.com/badge/github.com/lonng/nano
 [report-url]: https://goreportcard.com/report/github.com/lonng/nano
-[site-badge]: https://img.shields.io/badge/docs-nano.lonng.org-0d9488.svg
-[site-url]: https://nano.lonng.org
+[site-badge]: https://img.shields.io/badge/docs-nanogg.dev-0d9488.svg
+[site-url]: https://nanogg.dev
 [license-badge]: https://img.shields.io/badge/license-MIT-blue.svg
 [license-url]: ../../LICENSE
 
 Nano는 Go 언어로 작성된 경량 고성능 게임 서버 네트워킹 프레임워크입니다. 깔끔한 컴포넌트 아키텍처, 간결한 바이너리 와이어 프로토콜, 단일 고루틴 기반 로직 스케줄링, 그리고 내장 gRPC 클러스터링을 제공하여 개발자가 반복적인 네트워킹 코드 대신 게임플레이와 핵심 비즈니스 로직에 집중할 수 있도록 돕습니다.
 
-전체 문서는 **[nano.lonng.org](https://nano.lonng.org)** 온라인 사이트 및 저장소의 [`docs/ko/`](./get_started.md)에서 6개 언어로 확인할 수 있습니다.
+전체 문서는 **[nanogg.dev](https://nanogg.dev)** 온라인 사이트 및 저장소의 [`docs/ko/`](./get_started.md)에서 6개 언어로 확인할 수 있습니다.
 
 Nano는 실시간 멀티플레이어 게임, 소셜 게임, 모바일 게임 백엔드, 그리고 다양한 규모의 대화형 WebSocket 서비스에 적합합니다.
 
@@ -175,7 +175,7 @@ Nano는 멀티 노드 클러스터를 기본으로 지원합니다. Gate 노드�
 
 ## 문서
 
-대화형 문서 사이트 **[nano.lonng.org](https://nano.lonng.org)**에서 열람하거나 저장소 내 문서를 직접 읽어보실 수 있습니다.
+대화형 문서 사이트 **[nanogg.dev](https://nanogg.dev)**에서 열람하거나 저장소 내 문서를 직접 읽어보실 수 있습니다.
 
 | 가이드 | 주제 |
 | --- | --- |
@@ -266,7 +266,7 @@ Nano는 프레임워크로 서비스를 개발하는 사용자와 저장소에 �
 
 - **저장소 지침**: [AGENTS.md](../../AGENTS.md) ([CLAUDE.md](../../CLAUDE.md)에서 자동 로드되며 [.github/copilot-instructions.md](../../.github/copilot-instructions.md)와 동기화됨)
 - **Agent Skills (`skills/`)**: [스킬 카탈로그](../../skills/README.md)를 확인하거나 `npx skills add lonng/nano`로 설치할 수 있습니다 (Nano 앱/클러스터 개발은 물론 PR, Issue, E2E 테스트, 6개 언어 문서 동기화까지 지원)
-- **기계 판독용 웹 엔드포인트**: [nano.lonng.org/llms.txt](https://nano.lonng.org/llms.txt), [nano.lonng.org/agents.md](https://nano.lonng.org/agents.md), [nano.lonng.org/skills.json](https://nano.lonng.org/skills.json)
+- **기계 판독용 웹 엔드포인트**: [nanogg.dev/llms.txt](https://nanogg.dev/llms.txt), [nanogg.dev/agents.md](https://nanogg.dev/agents.md), [nanogg.dev/skills.json](https://nanogg.dev/skills.json)
 
 ## 기여하기
 

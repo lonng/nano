@@ -15,8 +15,8 @@ Resolve `references/` paths relative to this skill directory:
 - [Cluster Topology & Production Recipes](references/topology-recipes.md) — multi-gate sharded routing, custom `Discovery`, observability, and Docker/Kubernetes readiness recipes
 
 Online canonical references:
-- Distributed Clustering Guide: `https://nano.lonng.org/docs/clustering.md`
-- Observability & Operations: `https://nano.lonng.org/docs/observability_and_operations.md`
+- Distributed Clustering Guide: `https://nanogg.dev/docs/clustering.md`
+- Observability & Operations: `https://nanogg.dev/docs/observability_and_operations.md`
 - Third-party discovery/transport/metrics plugins: `https://github.com/nano-ecosystem`
 
 ## Non-Negotiable Cluster Rules

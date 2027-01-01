@@ -2,7 +2,7 @@
 
 This directory holds on-demand engineering references for human contributors and AI coding agents working **on `github.com/lonng/nano` itself**.
 
-User-facing guides live in the top-level [`docs/`](../get_started.md) directory (published to [nano.lonng.org](https://nano.lonng.org) in six languages). Files under `docs/dev/` are intentionally excluded from the user-facing documentation site so contributor internals stay separate from application guides.
+User-facing guides live in the top-level [`docs/`](../get_started.md) directory (published to [nanogg.dev](https://nanogg.dev) in six languages). Files under `docs/dev/` are intentionally excluded from the user-facing documentation site so contributor internals stay separate from application guides.
 
 Read only the reference page relevant to the area you are modifying:
 
