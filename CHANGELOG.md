@@ -4,6 +4,38 @@ All notable changes to Nano are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.11.0] - 2027-01-01
+
+### Added
+
+- **Official Cobra-Powered `nano` CLI (`cmd/nano`, `internal/cli`)**:
+  - Built the official `nano` CLI on `github.com/spf13/cobra` (`v1.10.2`), scoped strictly to `cmd/nano` and `internal/cli`, with POSIX short flags (`-t`, `-m`, `-s`, `-r`, `-d`, `-o`, `-f`, `-w`), arbitrary flag placement, and built-in shell completion (`nano completion bash|zsh|fish|powershell`) (#221, #238).
+  - Implemented `nano.yaml` project manifest parsing/validation, `nano doctor [--json]` environment diagnostics, and `nano version [--json]` build metadata (#221).
+  - Implemented `nano init` multi-template scaffolding (`unified`, `cluster`, `ws-chat` with embedded CI-verified templates, serializer selection, optional AI guidance) and `nano template list` / `export` customization (#222, #236).
+  - Implemented `nano add component` (`component.Base` + handler + unit test), `nano add node --role seed|edge|domain` (generating node entrypoints and updating `nano.yaml`), and `nano proto` (`protoc-gen-go` + optional `protoc-gen-go-grpc`) (#223, #236).
+  - Implemented `nano dev` local multi-node cluster orchestrator with automatic `NANO_SEED_ADDR` injection, `/readyz` readiness gating, debounced Go file watching & hot reload, and reverse-dependency graceful shutdown (`edge`/`unified` → `domain` → `seed`) (#224, #236).
+  - Implemented `nano stats` live topology inspector polling `/healthz`, `/readyz`, and `/stats` across `nano.yaml` nodes or explicit addresses with live node `role`, `--watch` refresh, and `--json` output (#225, #236).
+  - Added CI `CLI Scaffold & Cross-Compile E2E` verification in `.github/workflows/go.yml`, `Makefile` targets (`make cli`, `make cli-install`), and `.github/workflows/release.yml` publishing 6-platform (`darwin`/`linux`/`windows` × `amd64`/`arm64`) prebuilt archives + SHA-256 `checksums.txt` on tagged releases (#226).
+- **Unified Node Architecture (`Unified`, `Seed`, `Edge`, `Domain`)**:
+  - Introduced explicit `cluster.NodeRole` constants (`RoleUnified`, `RoleSeed`, `RoleEdge`, `RoleDomain`), `Node.Role()`, and live `Role` reporting in `cluster.StatsSnapshot` (`/stats`) (#234).
+- **6-Language CLI Guide & Refreshed Architecture Suite**:
+  - Added the 9th canonical guide `docs/cli.md` and native mirrors across all 6 languages (`en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `es`) (#227, #237, #238).
+  - Refreshed light/dark architecture SVGs (`media/architecture.svg`, `media/architecture-dark.svg`), all 60 canonical/localized documentation files, `website/` (`https://nanogg.dev`), `AGENTS.md`, `docs/dev/*`, and all 6 Agent Skills for the Unified Node Architecture and Cobra CLI (#227, #237, #238).
+
+### Changed
+
+- **Pre-1.0 Unified API & Cluster Protocol Normalization (Breaking)**:
+  - Unified cluster roles and option naming around the **Unified Node Architecture** (`Unified`, `Seed`, `Edge`, `Domain`), replacing legacy `Master`/`Gate`/`Backend`/`Standalone` terminology across public Go APIs, protobuf schema, examples, E2E suites, CLI, and docs (#220, #234, #235, #236, #237):
+    - `WithMaster()` → `WithSeed()`, `WithAdvertiseAddr(...)` → `WithSeedAddr(...)`, `cluster.Options.IsMaster`/`AdvertiseAddr` → `IsSeed`/`SeedAddr`
+    - `WithTSLConfig` → `WithTLSConfig`, `WithIsWebsocket` → `WithWebSocket`, `WithCustomerRemoteServiceRoute` → `WithRemoteServiceRoute`, `WithUnregisterCallback` → `WithOnMemberRemoved`, `WithGrpcOptions` → `WithGRPCOptions`, `WithSnowflakeNodeID` → `WithNodeID`, `service.SetSnowflakeNodeID` → `service.ResetNodeID`
+    - `clusterpb`: `service Master` → `service Seed`, `gateAddr` → `edgeAddr`, `UnregisterRequest.serviceAddr` → `addr` (regenerated via `make proto`)
+  - Migrated `examples/cluster` (`seed`/`edge`/`chat`), `examples/customerroute`, and containerized E2E suites (`tests/e2e/unified_test.go`, `compose.unified-*.yml`, `.github/workflows/e2e-unified.yml`, `Makefile` `e2e-unified-*` targets) to the unified APIs (#235).
+- Updated `nano.VERSION` to `0.11.0` and refreshed homepage release badges across all 6 locales.
+
+### Fixed
+
+- Render full GFM Markdown (headings, bold, inline code, nested lists, code blocks, and auto-linked GitHub `#issue`/`#pr` references) on `/releases` and `/{locale}/releases` pages in `website/` instead of plain-text list items (#239).
+
 ## [v0.10.0] - 2027-01-01
 
 ### Added
@@ -142,8 +174,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 - Expose custom remote service routing (`nano.WithCustomerRemoteServiceRoute`) and Snowflake session IDs.
 - Maintain heartbeats between cluster members (#91).
 
-[v0.9.0]: https://github.com/lonng/nano/compare/v0.8.0...v0.9.0
-[v0.8.0]: https://github.com/lonng/nano/compare/v0.7.0...v0.8.0
-[v0.7.0]: https://github.com/lonng/nano/compare/v0.6.0...v0.7.0
-[v0.6.0]: https://github.com/lonng/nano/compare/v0.5.1...v0.6.0
-[v0.5.1]: https://github.com/lonng/nano/releases/tag/v0.5.1
+[v0.11.0]: https://github.com/nano-ecosystem/nano/compare/v0.10.0...v0.11.0
+[v0.10.0]: https://github.com/nano-ecosystem/nano/compare/v0.9.0...v0.10.0
+[v0.9.0]: https://github.com/nano-ecosystem/nano/compare/v0.8.0...v0.9.0
+[v0.8.0]: https://github.com/nano-ecosystem/nano/compare/v0.7.0...v0.8.0
+[v0.7.0]: https://github.com/nano-ecosystem/nano/compare/v0.6.0...v0.7.0
+[v0.6.0]: https://github.com/nano-ecosystem/nano/compare/v0.5.1...v0.6.0
+[v0.5.1]: https://github.com/nano-ecosystem/nano/releases/tag/v0.5.1
