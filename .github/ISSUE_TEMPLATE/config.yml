@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Online Documentation (nano.lonng.org)
+    url: https://nano.lonng.org
+    about: Browse guides, architecture docs, protocol references, and configuration options in 6 languages.
+  - name: Nano Ecosystem (Plugins & Client SDKs)
+    url: https://github.com/nano-ecosystem
+    about: Third-party Discovery/Transport/Metrics plugins and official client SDKs.
+  - name: Discord Community
+    url: https://discord.gg/eHEDrBH5PV
+    about: Chat with Nano maintainers and other game server developers.
