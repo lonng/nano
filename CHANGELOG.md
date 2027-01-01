@@ -4,6 +4,32 @@ All notable changes to Nano are documented in this file.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [v0.10.0] - 2027-01-01
+
+### Added
+
+- **AI-Native & Agent-Ready Repository Architecture**:
+  - Added concise root AI entry points (`AGENTS.md`, `CLAUDE.md` importing `@AGENTS.md`, `.github/copilot-instructions.md`) with architecture overview, Core vs `nano-ecosystem` dependency boundary, full Skills and `docs/dev/` indexes, engineering invariants, and verification commands, plus linked AI guidance in `CONTRIBUTING.md` (#202).
+  - Added modular contributor engineering references under `docs/dev/` (`README.md`, `repository-map.md`, `architecture-invariants.md`, `workflow.md`) intentionally separated from the user-facing `docs/*.md` guide collection (#197).
+  - Added 6 reusable Agent Skills under `skills/` following the open `SKILL.md` + `references/` format, plus `skills/README.md` (`npx skills add nano-ecosystem/nano`):
+    - Application development: `nano-app-dev` and `nano-cluster-architect` (#198)
+    - Contributor workflows: `nano-pr-author` and `nano-issue-author`, alongside refreshed `.github/pull_request_template.md` and `.github/ISSUE_TEMPLATE/` (including `config.yml`) (#199)
+    - Testing & docs maintenance: `nano-e2e-testing` and `nano-docs-sync` (#200)
+  - Exposed machine-readable AI discovery endpoints on `https://nanogg.dev`: `/agents.md`, `/skills.json`, `/skills/<name>.md`, and upgraded `/llms.txt` (#203).
+  - Added concise **AI & Agent Support** sections across all 6 README locales (`en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `es`) (#203).
+  - Extended CI validation (`website/tests/site.test.ts`) to automatically verify root AI entry points, YAML frontmatter & index parity for every skill, zero broken relative links across `AGENTS.md`, `CONTRIBUTING.md`, `docs/dev/`, and `skills/`, and built AI endpoints (#203).
+- **Nano Ecosystem Integration (`github.com/nano-ecosystem`)**:
+  - Documented `https://github.com/nano-ecosystem` across all 6 READMEs, `clustering.md` (`cluster.Discovery`), `transports_and_security.md` (`cluster.Transport`), `observability_and_operations.md` (`cluster.Metrics`), website footer, and AI scope guides (#201).
+  - Established organization-wide profile (`nano-ecosystem/.github`), security policy, and code of conduct alongside transferring `nano` and `nanoserver` to the `nano-ecosystem` organization (#204, #207).
+
+### Changed
+
+- **Go Module & Organization Migration (`github.com/nano-ecosystem/nano`)**:
+  - Migrated `go.mod` module path and all Go imports across core packages, tests, benchmarks, `examples/`, `tests/e2e/`, 6-language docs, Agent Skills, and `website/` from `github.com/lonng/nano` to `github.com/nano-ecosystem/nano` (#209).
+- **Official Website Domain (`https://nanogg.dev`)**:
+  - Migrated `website/` (`wrangler.jsonc`, `astro.config.mjs`, `src/lib/site.ts`, tests) and all active repository/documentation links from `nano.lonng.org` to `https://nanogg.dev` and released the legacy `nano.lonng.org` DNS route (#208).
+- Updated `nano.VERSION` to `0.10.0` and refreshed homepage release badges across all 6 locales.
+
 ## [v0.9.0] - 2027-01-01
 
 ### Added
