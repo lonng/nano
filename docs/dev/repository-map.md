@@ -26,7 +26,7 @@ Do **not** add heavy external SDK dependencies (etcd, Consul, Prometheus, OpenTe
 | `pipeline` | Inbound/outbound `Pipeline` & `Channel` interceptors and around-style `Middleware` (`HandlerFunc`) |
 | `serialize` | `Serializer` interface plus built-in `serialize/protobuf` (default) and `serialize/json` |
 | `service` | Global connection counter and Snowflake session ID generator (`Connections`, `ResetNodeId`) |
-| `mock` | In-memory `NetworkEntity` test double (`mock.NewSession`) for fast handler unit tests |
+| `mock` | In-memory `NetworkEntity` test double (`mock.NewNetworkEntity`) for fast handler unit tests |
 
 ### Internal Packages (`internal/`)
 
