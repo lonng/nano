@@ -3,7 +3,7 @@
 GO ?= go
 DOCKER_COMPOSE ?= docker compose
 
-.PHONY: all build test vet fmt lint bench proto \
+.PHONY: all build test vet fmt lint bench bench-io proto \
 	cli cli-install \
 	e2e-build e2e e2e-unified-tcp-tls e2e-unified-hybrid \
 	e2e-cluster-minimal e2e-cluster-sharded e2e-examples-cluster \
@@ -30,6 +30,9 @@ lint:
 	golangci-lint run --build-tags e2e ./tests/e2e
 
 bench:
+	$(GO) test -run=^$$ -bench=. -benchmem ./...
+
+bench-io:
 	$(GO) test -v -tags benchmark ./benchmark/io
 
 proto:

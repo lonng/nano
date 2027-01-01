@@ -331,6 +331,16 @@ func newClient(ctx context.Context, tr frameTransport, o options) (*Client, erro
 		}
 		return c, nil
 	case <-c.die:
+		// Prefer a handshake result that arrived immediately before the server
+		// closed the connection (for example, a 501 handshake rejection).
+		select {
+		case res := <-c.hsCh:
+			c.hsResult = res
+			if res.Code != 200 {
+				return nil, &HandshakeRejectedError{Result: res}
+			}
+		default:
+		}
 		return nil, ErrClosed
 	case <-ctx.Done():
 		_ = c.Close()
