@@ -127,7 +127,7 @@ func freeLocalAddr(t *testing.T) string {
 func TestPluggableDiscoveryJoinLeaveAndRouteInvalidation(t *testing.T) {
 	hub := newMemoryDiscoveryHub()
 
-	compsA := &component.Components{}
+	compsA := component.NewRegistry()
 	compsA.Register(&DiscoverySvcA{})
 	addrA := freeLocalAddr(t)
 	nodeA := &Node{
@@ -143,7 +143,7 @@ func TestPluggableDiscoveryJoinLeaveAndRouteInvalidation(t *testing.T) {
 	}
 	defer nodeA.Shutdown()
 
-	compsB := &component.Components{}
+	compsB := component.NewRegistry()
 	compsB.Register(&DiscoverySvcB{})
 	addrB := freeLocalAddr(t)
 	nodeB := &Node{

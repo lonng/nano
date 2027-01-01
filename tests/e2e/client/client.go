@@ -36,11 +36,10 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/nano-ecosystem/nano/internal/codec"
+	"github.com/nano-ecosystem/nano/codec"
+	"github.com/nano-ecosystem/nano/internal/framing"
 	"github.com/nano-ecosystem/nano/internal/message"
 	"github.com/nano-ecosystem/nano/internal/packet"
-	"github.com/nano-ecosystem/nano/serialize"
-	nanojson "github.com/nano-ecosystem/nano/serialize/json"
 )
 
 // ErrClosed is returned when operating on a closed Client.
@@ -74,7 +73,7 @@ func (e *HandshakeRejectedError) Error() string {
 }
 
 type options struct {
-	serializer       serialize.Serializer
+	serializer       codec.Codec
 	handshakePayload []byte
 	tlsConfig        *tls.Config
 	enableHeartbeat  bool
@@ -85,9 +84,9 @@ type options struct {
 // Option customizes a Client created via DialTCP, DialTCPTLS, or DialWS.
 type Option func(*options)
 
-// WithSerializer sets the payload serializer used for Request/Notify/Response.
-// Defaults to Nano's JSON serializer.
-func WithSerializer(s serialize.Serializer) Option {
+// WithCodec sets the payload codec used for Request/Notify/Response.
+// Defaults to Nano's JSON codec.
+func WithCodec(s codec.Codec) Option {
 	return func(o *options) {
 		if s != nil {
 			o.serializer = s
@@ -196,7 +195,7 @@ func (t *wsTransport) close() error {
 type Client struct {
 	opts      options
 	transport frameTransport
-	decoder   *codec.Decoder
+	decoder   *framing.Decoder
 	wire      *wireCodec
 
 	mid       atomic.Uint64
@@ -222,7 +221,7 @@ type Client struct {
 
 func defaultOptions(opts []Option) options {
 	o := options{
-		serializer:       nanojson.NewSerializer(),
+		serializer:       codec.JSON(),
 		handshakePayload: []byte(`{"sys":{}}`),
 		enableHeartbeat:  true,
 	}
@@ -279,7 +278,7 @@ func newClient(ctx context.Context, tr frameTransport, o options) (*Client, erro
 	c := &Client{
 		opts:        o,
 		transport:   tr,
-		decoder:     codec.NewDecoder(),
+		decoder:     framing.NewDecoder(),
 		wire:        newWireCodec(),
 		die:         make(chan struct{}),
 		hsCh:        make(chan *HandshakeResult, 1),
@@ -298,7 +297,7 @@ func newClient(ctx context.Context, tr frameTransport, o options) (*Client, erro
 		return c, nil
 	}
 
-	hsPkt, err := codec.Encode(packet.Handshake, o.handshakePayload)
+	hsPkt, err := framing.Encode(packet.Handshake, o.handshakePayload)
 	if err != nil {
 		_ = c.Close()
 		return nil, err
@@ -318,7 +317,7 @@ func newClient(ctx context.Context, tr frameTransport, o options) (*Client, erro
 		if len(res.Dict) > 0 {
 			c.wire.setDict(res.Dict)
 		}
-		ackPkt, err := codec.Encode(packet.HandshakeAck, nil)
+		ackPkt, err := framing.Encode(packet.HandshakeAck, nil)
 		if err != nil {
 			_ = c.Close()
 			return nil, err
@@ -341,7 +340,7 @@ func newClient(ctx context.Context, tr frameTransport, o options) (*Client, erro
 
 func (c *Client) startHeartbeat(interval time.Duration) {
 	c.hbStartOnce.Do(func() {
-		hbPkt, err := codec.Encode(packet.Heartbeat, nil)
+		hbPkt, err := framing.Encode(packet.Heartbeat, nil)
 		if err != nil {
 			return
 		}
@@ -426,7 +425,7 @@ func (c *Client) Request(ctx context.Context, route string, req, resp any) error
 		cleanup()
 		return err
 	}
-	pkt, err := codec.Encode(packet.Data, rawMsg)
+	pkt, err := framing.Encode(packet.Data, rawMsg)
 	if err != nil {
 		cleanup()
 		return err
@@ -469,7 +468,7 @@ func (c *Client) Notify(route string, req any) error {
 	if err != nil {
 		return err
 	}
-	pkt, err := codec.Encode(packet.Data, rawMsg)
+	pkt, err := framing.Encode(packet.Data, rawMsg)
 	if err != nil {
 		return err
 	}
@@ -580,7 +579,7 @@ func (c *Client) handlePacket(p *packet.Packet) {
 	case packet.Heartbeat:
 		// Server heartbeat ack / ping; reply immediately if heartbeats enabled.
 		if c.opts.enableHeartbeat {
-			if hb, err := codec.Encode(packet.Heartbeat, nil); err == nil {
+			if hb, err := framing.Encode(packet.Heartbeat, nil); err == nil {
 				_ = c.transport.writeFrame(hb)
 			}
 		}

@@ -38,10 +38,10 @@ import (
 	"time"
 
 	"github.com/nano-ecosystem/nano/cluster"
+	"github.com/nano-ecosystem/nano/codec"
 	"github.com/nano-ecosystem/nano/component"
 	"github.com/nano-ecosystem/nano/internal/env"
 	"github.com/nano-ecosystem/nano/scheduler"
-	nanojson "github.com/nano-ecosystem/nano/serialize/json"
 	"github.com/nano-ecosystem/nano/session"
 	"github.com/nano-ecosystem/nano/tests/e2e/client"
 )
@@ -131,18 +131,18 @@ func waitTCPReady(t *testing.T, addr string) {
 }
 
 func TestClientHybridTCPWSAndKick(t *testing.T) {
-	prevSer := env.Serializer
+	prevSer := env.Codec
 	prevWS := env.WSPath
 	t.Cleanup(func() {
-		env.Serializer = prevSer
+		env.Codec = prevSer
 		env.WSPath = prevWS
 	})
-	env.Serializer = nanojson.NewSerializer()
+	env.Codec = codec.JSON()
 	env.WSPath = "/nano"
 
-	go scheduler.Sched()
+	go scheduler.Run()
 
-	comps := &component.Components{}
+	comps := component.NewRegistry()
 	comps.Register(&ClientTestSvc{}, component.WithName("svc"))
 
 	addr := freeAddr(t)
@@ -220,18 +220,18 @@ func TestClientHybridTCPWSAndKick(t *testing.T) {
 }
 
 func TestClientTCPTLSAndHandshakeRejection(t *testing.T) {
-	prevSer := env.Serializer
+	prevSer := env.Codec
 	prevHS := env.HandshakeHandler
 	t.Cleanup(func() {
-		env.Serializer = prevSer
+		env.Codec = prevSer
 		env.HandshakeHandler = prevHS
 	})
-	env.Serializer = nanojson.NewSerializer()
+	env.Codec = codec.JSON()
 
-	go scheduler.Sched()
+	go scheduler.Run()
 
 	certFile, keyFile := generateTestCert(t)
-	comps := &component.Components{}
+	comps := component.NewRegistry()
 	comps.Register(&ClientTestSvc{}, component.WithName("svc"))
 
 	addr := freeAddr(t)

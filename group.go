@@ -61,7 +61,7 @@ func NewGroup(name string) *Group {
 
 // FindMember returns the first session in the group that satisfies filter.
 // It returns ErrMemberNotFound if no session matches.
-func (g *Group) FindMember(filter func(ses *session.Session) bool) (*session.Session, error) {
+func (g *Group) FindMember(filter SessionFilter) (*session.Session, error) {
 	g.mu.RLock()
 	defer g.mu.RUnlock()
 
@@ -153,7 +153,7 @@ func pushToSessions(targets []*session.Session, route string, data []byte) []err
 // group for which filter returns true.
 func (g *Group) Multicast(route string, v any, filter SessionFilter) error {
 	if g.isClosed() {
-		return ErrClosedGroup
+		return ErrGroupClosed
 	}
 
 	data, err := message.Serialize(v)
@@ -182,7 +182,7 @@ func (g *Group) Multicast(route string, v any, filter SessionFilter) error {
 // group. Any push errors are logged and returned joined together.
 func (g *Group) Broadcast(route string, v any) error {
 	if g.isClosed() {
-		return ErrClosedGroup
+		return ErrGroupClosed
 	}
 
 	data, err := message.Serialize(v)
@@ -214,7 +214,7 @@ func (g *Group) Contains(uid int64) bool {
 // closed, or ErrSessionDuplication if s is already present.
 func (g *Group) Add(s *session.Session) error {
 	if g.isClosed() {
-		return ErrClosedGroup
+		return ErrGroupClosed
 	}
 
 	if env.Debug {
@@ -225,7 +225,7 @@ func (g *Group) Add(s *session.Session) error {
 	defer g.mu.Unlock()
 
 	if g.isClosed() {
-		return ErrClosedGroup
+		return ErrGroupClosed
 	}
 
 	id := s.ID()
@@ -240,7 +240,7 @@ func (g *Group) Add(s *session.Session) error {
 // Leave removes s from the group.
 func (g *Group) Leave(s *session.Session) error {
 	if g.isClosed() {
-		return ErrClosedGroup
+		return ErrGroupClosed
 	}
 
 	if env.Debug {
@@ -257,7 +257,7 @@ func (g *Group) Leave(s *session.Session) error {
 // LeaveAll removes all sessions from the group without closing it.
 func (g *Group) LeaveAll() error {
 	if g.isClosed() {
-		return ErrClosedGroup
+		return ErrGroupClosed
 	}
 
 	g.mu.Lock()
@@ -280,10 +280,10 @@ func (g *Group) isClosed() bool {
 }
 
 // Close marks the group as closed and releases all session references.
-// Calling Close more than once returns ErrCloseClosedGroup.
+// Calling Close more than once returns ErrGroupClosed.
 func (g *Group) Close() error {
 	if !atomic.CompareAndSwapInt32(&g.status, groupStatusWorking, groupStatusClosed) {
-		return ErrCloseClosedGroup
+		return ErrGroupClosed
 	}
 
 	g.mu.Lock()

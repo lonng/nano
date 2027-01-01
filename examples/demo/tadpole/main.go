@@ -6,9 +6,9 @@ import (
 	"os"
 
 	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/codec"
 	"github.com/nano-ecosystem/nano/component"
 	"github.com/nano-ecosystem/nano/examples/demo/tadpole/logic"
-	"github.com/nano-ecosystem/nano/serialize/json"
 	"github.com/urfave/cli"
 )
 
@@ -34,15 +34,15 @@ func main() {
 }
 
 func serve(ctx *cli.Context) error {
-	components := &component.Components{}
+	components := component.NewRegistry()
 	components.Register(logic.NewManager())
 	components.Register(logic.NewWorld())
 
 	options := []nano.Option{
-		nano.WithWebSocket(true),
-		nano.WithComponents(components),
-		nano.WithSerializer(json.NewSerializer()),
-		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
+		nano.WithWebSocket(),
+		nano.WithRegistry(components),
+		nano.WithCodec(codec.JSON()),
+		nano.WithCheckOrigin(func(_ *http.Request) bool { return true }),
 	}
 
 	log.SetFlags(log.LstdFlags | log.Llongfile)

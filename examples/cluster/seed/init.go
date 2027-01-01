@@ -7,7 +7,7 @@ import (
 
 var (
 	// Services contains all components registered on the seed node.
-	Services = &component.Components{}
+	Services = component.NewRegistry()
 
 	topicService = newTopicService()
 )

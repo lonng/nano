@@ -11,7 +11,7 @@ import (
 
 	"github.com/nano-ecosystem/nano"
 	"github.com/nano-ecosystem/nano/component"
-	"github.com/nano-ecosystem/nano/serialize/json"
+	"github.com/nano-ecosystem/nano/codec"
 	"github.com/nano-ecosystem/nano/session"
 )
 
@@ -82,16 +82,16 @@ func main() {
 	}
 	http.Handle("/", http.FileServer(http.FS(sub)))
 
-	comps := &component.Components{}
+	comps := component.NewRegistry()
 	comps.Register(NewRoom(), component.WithName("room"), component.WithNameFunc(strings.ToLower))
 
 	log.Printf("Starting {{.ProjectName}} WebSocket chat on http://127.0.0.1%s (ws path /nano)", *addr)
 	nano.Listen(*addr,
-		nano.WithWebSocket(true),
+		nano.WithWebSocket(),
 		nano.WithWSPath("/nano"),
-		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
-		nano.WithSerializer(json.NewSerializer()),
+		nano.WithCheckOrigin(func(_ *http.Request) bool { return true }),
+		nano.WithCodec(codec.JSON()),
 		nano.WithHealthAddr(*healthAddr),
-		nano.WithComponents(comps),
+		nano.WithRegistry(comps),
 	)
 }

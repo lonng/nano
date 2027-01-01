@@ -26,7 +26,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/nano-ecosystem/nano/mock"
+	"github.com/nano-ecosystem/nano/nanotest"
 	"github.com/nano-ecosystem/nano/session"
 )
 
@@ -78,13 +78,13 @@ func TestGroupAddAndLeave(t *testing.T) {
 func TestGroupBroadcastMulticastAndClose(t *testing.T) {
 	g := NewGroup("room")
 
-	e1 := mock.NewNetworkEntity()
+	e1 := nanotest.NewNetworkEntity()
 	s1 := session.New(e1)
 	if err := s1.Bind(1); err != nil {
 		t.Fatal(err)
 	}
 
-	e2 := mock.NewNetworkEntity()
+	e2 := nanotest.NewNetworkEntity()
 	s2 := session.New(e2)
 	if err := s2.Bind(2); err != nil {
 		t.Fatal(err)
@@ -125,19 +125,19 @@ func TestGroupBroadcastMulticastAndClose(t *testing.T) {
 	if err := g.Close(); err != nil {
 		t.Fatalf("Close failed: %v", err)
 	}
-	if err := g.Close(); !errors.Is(err, ErrCloseClosedGroup) {
-		t.Fatalf("expected ErrCloseClosedGroup, got %v", err)
+	if err := g.Close(); !errors.Is(err, ErrGroupClosed) {
+		t.Fatalf("expected ErrGroupClosed, got %v", err)
 	}
-	if err := g.Add(s1); !errors.Is(err, ErrClosedGroup) {
-		t.Fatalf("expected ErrClosedGroup on Add, got %v", err)
+	if err := g.Add(s1); !errors.Is(err, ErrGroupClosed) {
+		t.Fatalf("expected ErrGroupClosed on Add, got %v", err)
 	}
-	if err := g.Broadcast("onChat", []byte("closed")); !errors.Is(err, ErrClosedGroup) {
-		t.Fatalf("expected ErrClosedGroup on Broadcast, got %v", err)
+	if err := g.Broadcast("onChat", []byte("closed")); !errors.Is(err, ErrGroupClosed) {
+		t.Fatalf("expected ErrGroupClosed on Broadcast, got %v", err)
 	}
 }
 
 type batchMockEntity struct {
-	*mock.NetworkEntity
+	*nanotest.NetworkEntity
 	gateKey string
 	sink    *batchCallRecorder
 }
@@ -158,10 +158,10 @@ func TestGroupBroadcastCoalescesPerGateBatchPush(t *testing.T) {
 	g := NewGroup("cluster-room")
 
 	// Three sessions across two gates plus one local session.
-	s1 := session.NewWithID(1, &batchMockEntity{NetworkEntity: mock.NewNetworkEntity(), gateKey: "gate-a", sink: rec})
-	s2 := session.NewWithID(2, &batchMockEntity{NetworkEntity: mock.NewNetworkEntity(), gateKey: "gate-a", sink: rec})
-	s3 := session.NewWithID(3, &batchMockEntity{NetworkEntity: mock.NewNetworkEntity(), gateKey: "gate-b", sink: rec})
-	localEnt := mock.NewNetworkEntity()
+	s1 := session.NewWithID(1, &batchMockEntity{NetworkEntity: nanotest.NewNetworkEntity(), gateKey: "gate-a", sink: rec})
+	s2 := session.NewWithID(2, &batchMockEntity{NetworkEntity: nanotest.NewNetworkEntity(), gateKey: "gate-a", sink: rec})
+	s3 := session.NewWithID(3, &batchMockEntity{NetworkEntity: nanotest.NewNetworkEntity(), gateKey: "gate-b", sink: rec})
+	localEnt := nanotest.NewNetworkEntity()
 	sLocal := session.NewWithID(4, localEnt)
 
 	for _, s := range []*session.Session{s1, s2, s3, sLocal} {

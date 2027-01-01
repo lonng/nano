@@ -27,11 +27,11 @@ import (
 	"time"
 
 	"github.com/nano-ecosystem/nano/cluster/clusterpb"
-	"github.com/nano-ecosystem/nano/internal/codec"
 	"github.com/nano-ecosystem/nano/internal/env"
+	"github.com/nano-ecosystem/nano/internal/framing"
 	"github.com/nano-ecosystem/nano/internal/message"
 	"github.com/nano-ecosystem/nano/internal/packet"
-	"github.com/nano-ecosystem/nano/mock"
+	"github.com/nano-ecosystem/nano/nanotest"
 	"github.com/nano-ecosystem/nano/session"
 	"google.golang.org/grpc"
 )
@@ -67,8 +67,8 @@ func TestAcceptorBatchPushAndGateHandleBatchPush(t *testing.T) {
 	gateNode := &Node{
 		sessions: make(map[int64]*session.Session),
 	}
-	e1 := mock.NewNetworkEntity()
-	e2 := mock.NewNetworkEntity()
+	e1 := nanotest.NewNetworkEntity()
+	e2 := nanotest.NewNetworkEntity()
 	gateNode.storeSession(session.NewWithID(101, e1))
 	gateNode.storeSession(session.NewWithID(102, e2))
 
@@ -113,7 +113,7 @@ func TestAgentWriteCoalescing(t *testing.T) {
 		t.Fatalf("failed to read coalesced packets: %v", err)
 	}
 
-	pkts, err := codec.NewDecoder().Decode(buf[:n])
+	pkts, err := framing.NewDecoder().Decode(buf[:n])
 	if err != nil {
 		t.Fatalf("failed to decode coalesced packets: %v", err)
 	}

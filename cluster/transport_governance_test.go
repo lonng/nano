@@ -35,10 +35,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nano-ecosystem/nano/internal/codec"
 	"github.com/nano-ecosystem/nano/internal/env"
+	"github.com/nano-ecosystem/nano/internal/framing"
 	"github.com/nano-ecosystem/nano/internal/packet"
-	"github.com/nano-ecosystem/nano/service"
 	"github.com/nano-ecosystem/nano/session"
 )
 
@@ -46,9 +45,9 @@ func TestConnectionCountAndMaxConnections(t *testing.T) {
 	prevMax := env.MaxConnections
 	t.Cleanup(func() {
 		env.MaxConnections = prevMax
-		service.Connections.Reset()
+		session.Connections.Reset()
 	})
-	service.Connections.Reset()
+	session.Connections.Reset()
 	env.MaxConnections = 2
 
 	node := &Node{sessions: make(map[int64]*session.Session)}
@@ -63,9 +62,9 @@ func TestConnectionCountAndMaxConnections(t *testing.T) {
 	go func() { h.handle(s2); close(d2) }()
 
 	deadline := time.Now().Add(2 * time.Second)
-	for service.Connections.Count() != 2 {
+	for session.Connections.Count() != 2 {
 		if time.Now().After(deadline) {
-			t.Fatalf("expected 2 connections, got %d", service.Connections.Count())
+			t.Fatalf("expected 2 connections, got %d", session.Connections.Count())
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -82,7 +81,7 @@ func TestConnectionCountAndMaxConnections(t *testing.T) {
 	}
 	_ = c3.Close()
 
-	if got := service.Connections.Count(); got != 2 {
+	if got := session.Connections.Count(); got != 2 {
 		t.Fatalf("connection count after rejection = %d, want 2", got)
 	}
 
@@ -91,7 +90,7 @@ func TestConnectionCountAndMaxConnections(t *testing.T) {
 	<-d1
 	<-d2
 
-	if got := service.Connections.Count(); got != 0 {
+	if got := session.Connections.Count(); got != 0 {
 		t.Fatalf("final connection count = %d, want 0", got)
 	}
 }
@@ -100,9 +99,9 @@ func TestIPFilterBlocksRejectedConnection(t *testing.T) {
 	prevFilter := env.IPFilter
 	t.Cleanup(func() {
 		env.IPFilter = prevFilter
-		service.Connections.Reset()
+		session.Connections.Reset()
 	})
-	service.Connections.Reset()
+	session.Connections.Reset()
 
 	called := false
 	env.IPFilter = func(_ net.Addr) bool {
@@ -128,8 +127,8 @@ func TestIPFilterBlocksRejectedConnection(t *testing.T) {
 	if !called {
 		t.Fatal("expected IPFilter to be invoked")
 	}
-	if service.Connections.Count() != 0 {
-		t.Fatalf("expected 0 connections counted for rejected peer, got %d", service.Connections.Count())
+	if session.Connections.Count() != 0 {
+		t.Fatalf("expected 0 connections counted for rejected peer, got %d", session.Connections.Count())
 	}
 }
 
@@ -159,7 +158,7 @@ func TestHandshakeTimeout(t *testing.T) {
 	goodDone := make(chan struct{})
 	go func() { h.handle(goodServer); close(goodDone) }()
 
-	hsPkt, err := codec.Encode(packet.Handshake, []byte(`{"sys":{}}`))
+	hsPkt, err := framing.Encode(packet.Handshake, []byte(`{"sys":{}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +170,7 @@ func TestHandshakeTimeout(t *testing.T) {
 	if _, err := goodClient.Read(buf); err != nil {
 		t.Fatalf("failed to read handshake response: %v", err)
 	}
-	ackPkt, err := codec.Encode(packet.HandshakeAck, nil)
+	ackPkt, err := framing.Encode(packet.HandshakeAck, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,7 +259,7 @@ func TestNativeTCPTLSListener(t *testing.T) {
 		t.Fatalf("tls.Dial failed: %v", err)
 	}
 
-	hsPkt, err := codec.Encode(packet.Handshake, []byte(`{"sys":{}}`))
+	hsPkt, err := framing.Encode(packet.Handshake, []byte(`{"sys":{}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -274,7 +273,7 @@ func TestNativeTCPTLSListener(t *testing.T) {
 	if err != nil {
 		t.Fatalf("TLS read handshake response failed: %v", err)
 	}
-	pkts, err := codec.NewDecoder().Decode(buf[:n])
+	pkts, err := framing.NewDecoder().Decode(buf[:n])
 	if err != nil || len(pkts) != 1 || pkts[0].Type != packet.Handshake {
 		t.Fatalf("unexpected TLS handshake response: pkts=%+v err=%v", pkts, err)
 	}

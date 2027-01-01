@@ -21,6 +21,7 @@
 package cluster
 
 import (
+	"context"
 	"errors"
 	"net"
 	"reflect"
@@ -28,7 +29,7 @@ import (
 
 	"github.com/nano-ecosystem/nano/internal/env"
 	"github.com/nano-ecosystem/nano/internal/message"
-	"github.com/nano-ecosystem/nano/mock"
+	"github.com/nano-ecosystem/nano/nanotest"
 	"github.com/nano-ecosystem/nano/pipeline"
 	"github.com/nano-ecosystem/nano/session"
 )
@@ -54,8 +55,8 @@ func TestAgentConfigurableWriteBacklog(t *testing.T) {
 	if err := a.Push("ev", []byte("2")); err != nil {
 		t.Fatalf("second Push failed: %v", err)
 	}
-	if err := a.Push("ev", []byte("3")); !errors.Is(err, ErrBufferExceed) {
-		t.Fatalf("third Push = %v, want ErrBufferExceed", err)
+	if err := a.Push("ev", []byte("3")); !errors.Is(err, ErrSendBufferFull) {
+		t.Fatalf("third Push = %v, want ErrSendBufferFull", err)
 	}
 }
 
@@ -70,17 +71,17 @@ func TestAroundMiddlewareChainOrderAndErrorPropagation(t *testing.T) {
 	var order []string
 	h.middlewares = []pipeline.Middleware{
 		func(next pipeline.HandlerFunc) pipeline.HandlerFunc {
-			return func(sess *session.Session, msg *message.Message) error {
+			return func(ctx context.Context, sess *session.Session, msg *message.Message) error {
 				order = append(order, "mw1:before")
-				err := next(sess, msg)
+				err := next(ctx, sess, msg)
 				order = append(order, "mw1:after")
 				return err
 			}
 		},
 		func(next pipeline.HandlerFunc) pipeline.HandlerFunc {
-			return func(sess *session.Session, msg *message.Message) error {
+			return func(ctx context.Context, sess *session.Session, msg *message.Message) error {
 				order = append(order, "mw2:before")
-				err := next(sess, msg)
+				err := next(ctx, sess, msg)
 				order = append(order, "mw2:after")
 				return err
 			}
@@ -110,8 +111,8 @@ func TestAroundMiddlewareChainOrderAndErrorPropagation(t *testing.T) {
 	translated := errors.New("translated error")
 	h.middlewares = []pipeline.Middleware{
 		func(next pipeline.HandlerFunc) pipeline.HandlerFunc {
-			return func(sess *session.Session, msg *message.Message) error {
-				if err := next(sess, msg); err != nil {
+			return func(ctx context.Context, sess *session.Session, msg *message.Message) error {
+				if err := next(ctx, sess, msg); err != nil {
 					return translated
 				}
 				return nil
@@ -139,11 +140,11 @@ func TestSingleSessionPolicyAndKickByUID(t *testing.T) {
 		uidSessions: make(map[int64]map[int64]*session.Session),
 	}
 
-	e1 := mock.NewNetworkEntity()
+	e1 := nanotest.NewNetworkEntity()
 	s1 := session.New(e1)
 	node.storeSession(s1)
 
-	e2 := mock.NewNetworkEntity()
+	e2 := nanotest.NewNetworkEntity()
 	s2 := session.New(e2)
 	node.storeSession(s2)
 

@@ -97,7 +97,7 @@ func TestSessionLocalCallAndRPCErrors(t *testing.T) {
 	}
 
 	// Session.RPC now surfaces routing errors instead of silently returning nil.
-	if err := a.session.RPC("unknown.Method", &testdata.Ping{}); err == nil {
+	if err := a.session.Notify("unknown.Method", &testdata.Ping{}); err == nil {
 		t.Fatal("expected error from RPC to unknown service")
 	}
 

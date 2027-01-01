@@ -18,25 +18,25 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-package mock_test
+package nanotest_test
 
 import (
 	"testing"
 
-	"github.com/nano-ecosystem/nano/mock"
+	"github.com/nano-ecosystem/nano/nanotest"
 )
 
 func TestNetworkEntity(t *testing.T) {
-	entity := mock.NewNetworkEntity()
+	entity := nanotest.NewNetworkEntity()
 
 	if entity.LastResponse() != nil {
 		t.Fatalf("expected nil LastResponse, got %v", entity.LastResponse())
 	}
-	if entity.LastMid() != 1 {
-		t.Fatalf("LastMid() = %d, want 1", entity.LastMid())
+	if entity.LastMID() != 1 {
+		t.Fatalf("LastMID() = %d, want 1", entity.LastMID())
 	}
-	if err := entity.Response("hello"); err != nil {
-		t.Fatalf("Response failed: %v", err)
+	if err := entity.Respond("hello"); err != nil {
+		t.Fatalf("Respond failed: %v", err)
 	}
 	if got, ok := entity.LastResponse().(string); !ok || got != "hello" {
 		t.Fatalf("LastResponse() = %v, want hello", entity.LastResponse())
@@ -45,13 +45,13 @@ func TestNetworkEntity(t *testing.T) {
 	if entity.FindResponseByMID(1) != nil {
 		t.Fatalf("expected nil FindResponseByMID(1), got %v", entity.FindResponseByMID(1))
 	}
-	if err := entity.ResponseMid(1, "test"); err != nil {
-		t.Fatalf("ResponseMid failed: %v", err)
+	if err := entity.RespondMID(1, "test"); err != nil {
+		t.Fatalf("RespondMID failed: %v", err)
 	}
 	if got, ok := entity.FindResponseByMID(1).(string); !ok || got != "test" {
 		t.Fatalf("FindResponseByMID(1) = %v, want test", entity.FindResponseByMID(1))
 	}
-	if err := entity.ResponseMid(1, "dup"); err == nil {
+	if err := entity.RespondMID(1, "dup"); err == nil {
 		t.Fatal("expected duplicate message id error")
 	}
 
@@ -65,8 +65,8 @@ func TestNetworkEntity(t *testing.T) {
 		t.Fatalf("FindResponseByRoute(t.tt) = %v, want test", entity.FindResponseByRoute("t.tt"))
 	}
 
-	if entity.RemoteAddr().String() != "mock-addr" {
-		t.Fatalf("RemoteAddr() = %q, want mock-addr", entity.RemoteAddr().String())
+	if entity.RemoteAddr().String() != "nanotest-addr" {
+		t.Fatalf("RemoteAddr() = %q, want nanotest-addr", entity.RemoteAddr().String())
 	}
 	if err := entity.Close(); err != nil {
 		t.Fatalf("Close failed: %v", err)
@@ -75,8 +75,8 @@ func TestNetworkEntity(t *testing.T) {
 		t.Fatalf("unexpected close state: closed=%v kicked=%v", entity.Closed(), entity.Kicked())
 	}
 
-	kickEntity := mock.NewNetworkEntity()
-	if err := kickEntity.Kick("maintenance"); err != nil {
+	sess, kickEntity := nanotest.NewSession()
+	if err := sess.Kick("maintenance"); err != nil {
 		t.Fatalf("Kick failed: %v", err)
 	}
 	if !kickEntity.Kicked() || !kickEntity.Closed() || kickEntity.KickReason() != "maintenance" {

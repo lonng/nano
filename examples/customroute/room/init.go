@@ -1,4 +1,4 @@
-package tworoom
+package room
 
 import (
 	"github.com/nano-ecosystem/nano/component"
@@ -7,7 +7,7 @@ import (
 
 var (
 	// Services contains all components registered on the chat room server.
-	Services = &component.Components{}
+	Services = component.NewRegistry()
 
 	roomService = newChatRoomService()
 )

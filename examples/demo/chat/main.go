@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"net/http"
@@ -8,10 +9,10 @@ import (
 	"time"
 
 	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/codec"
 	"github.com/nano-ecosystem/nano/component"
 	"github.com/nano-ecosystem/nano/pipeline"
 	"github.com/nano-ecosystem/nano/scheduler"
-	"github.com/nano-ecosystem/nano/serialize/json"
 	"github.com/nano-ecosystem/nano/session"
 )
 
@@ -58,18 +59,18 @@ type (
 	}
 )
 
-func (st *stats) outbound(_ *session.Session, msg *pipeline.Message) error {
+func (st *stats) outbound(_ context.Context, _ *session.Session, msg *pipeline.Message) error {
 	st.outboundBytes += len(msg.Data)
 	return nil
 }
 
-func (st *stats) inbound(_ *session.Session, msg *pipeline.Message) error {
+func (st *stats) inbound(_ context.Context, _ *session.Session, msg *pipeline.Message) error {
 	st.inboundBytes += len(msg.Data)
 	return nil
 }
 
 func (st *stats) AfterInit() {
-	st.timer = scheduler.NewTimer(time.Minute, func() {
+	st.timer = scheduler.Every(time.Minute, func() {
 		log.Printf("Traffic stats: outbound=%d bytes, inbound=%d bytes", st.outboundBytes, st.inboundBytes)
 	})
 }
@@ -89,7 +90,7 @@ func NewRoomManager() *RoomManager {
 // AfterInit registers the session disconnect cleanup hook and periodic room stats timer.
 func (mgr *RoomManager) AfterInit() {
 	session.Lifetime.OnClosed(func(s *session.Session) {
-		if !s.HasKey(roomIDKey) {
+		if !s.Has(roomIDKey) {
 			return
 		}
 		room := s.Value(roomIDKey).(*Room)
@@ -97,7 +98,7 @@ func (mgr *RoomManager) AfterInit() {
 			log.Printf("Leave room failed: %v", err)
 		}
 	})
-	mgr.timer = scheduler.NewTimer(time.Minute, func() {
+	mgr.timer = scheduler.Every(time.Minute, func() {
 		for roomID, room := range mgr.rooms {
 			log.Printf("UserCount: RoomID=%d, Time=%s, Count=%d",
 				roomID, time.Now().Format(time.RFC3339), room.group.Count())
@@ -134,7 +135,7 @@ func (mgr *RoomManager) Join(s *session.Session, _ []byte) error {
 
 // Message broadcasts a user's chat message to all members of their room.
 func (mgr *RoomManager) Message(s *session.Session, msg *UserMessage) error {
-	if !s.HasKey(roomIDKey) {
+	if !s.Has(roomIDKey) {
 		return fmt.Errorf("session has not joined a room")
 	}
 	room := s.Value(roomIDKey).(*Room)
@@ -142,7 +143,7 @@ func (mgr *RoomManager) Message(s *session.Session, msg *UserMessage) error {
 }
 
 func main() {
-	components := &component.Components{}
+	components := component.NewRegistry()
 	components.Register(
 		NewRoomManager(),
 		component.WithName("room"),
@@ -158,12 +159,12 @@ func main() {
 	http.Handle("/web/", http.StripPrefix("/web/", http.FileServer(http.Dir("web"))))
 
 	nano.Listen(":3250",
-		nano.WithWebSocket(true),
+		nano.WithWebSocket(),
 		nano.WithPipeline(pip),
-		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
+		nano.WithCheckOrigin(func(_ *http.Request) bool { return true }),
 		nano.WithWSPath("/nano"),
-		nano.WithDebugMode(),
-		nano.WithSerializer(json.NewSerializer()),
-		nano.WithComponents(components),
+		nano.WithDebug(),
+		nano.WithCodec(codec.JSON()),
+		nano.WithRegistry(components),
 	)
 }

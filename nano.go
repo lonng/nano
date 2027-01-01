@@ -44,8 +44,8 @@ var (
 	shutdownOnce sync.Once
 )
 
-// VERSION is the current release version of Nano.
-var VERSION = "0.11.0"
+// Version is the current release version of Nano.
+var Version = "0.11.0"
 
 var app = &struct {
 	name    string
@@ -74,7 +74,7 @@ func Listen(addr string, opts ...Option) {
 	env.Wd, _ = filepath.Abs(wd)
 
 	opt := cluster.Options{
-		Components: &component.Components{},
+		Components: component.NewRegistry(),
 	}
 	for _, option := range opts {
 		option(&opt)
@@ -119,7 +119,7 @@ func Listen(addr string, opts ...Option) {
 			app.name, node.ServiceAddr))
 	}
 
-	go scheduler.Sched()
+	go scheduler.Run()
 	sg := make(chan os.Signal, 1)
 	signal.Notify(sg, syscall.SIGINT, syscall.SIGQUIT, syscall.SIGTERM)
 

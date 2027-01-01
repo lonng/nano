@@ -48,7 +48,7 @@ type SyncMessage struct {
 
 // SyncMessage updates user statistics on the seed node and broadcasts the message.
 func (rs *RoomService) SyncMessage(s *session.Session, msg *SyncMessage) error {
-	if err := s.RPC("TopicService.Stats", &protocol.MasterStats{Uid: s.UID()}); err != nil {
+	if err := s.Notify("TopicService.Stats", &protocol.MasterStats{Uid: s.UID()}); err != nil {
 		return err
 	}
 	return rs.group.Broadcast("onMessage", msg)

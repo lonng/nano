@@ -50,10 +50,10 @@ func (e *HandshakeError) Error() string {
 
 // Sentinel errors returned during cluster session and registration handling.
 var (
-	// ErrSessionOnNotify is returned when Response is called for a Notify message.
+	// ErrSessionOnNotify is returned when Respond is called for a Notify message.
 	ErrSessionOnNotify = errors.New("cluster: cannot respond to a notify message")
-	// ErrCloseClosedSession is returned when closing an already closed session agent.
-	ErrCloseClosedSession = errors.New("cluster: session is already closed")
+	// ErrSessionClosed is returned when closing an already closed session agent.
+	ErrSessionClosed = errors.New("cluster: session is already closed")
 	// ErrInvalidRegisterReq is returned when a cluster register or unregister request is incomplete.
 	ErrInvalidRegisterReq = errors.New("cluster: invalid register request")
 )

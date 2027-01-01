@@ -4,15 +4,15 @@ import (
 	"testing"
 
 	"github.com/nano-ecosystem/nano"
-	"github.com/nano-ecosystem/nano/mock"
-	"github.com/nano-ecosystem/nano/serialize/json"
+	"github.com/nano-ecosystem/nano/nanotest"
+	"github.com/nano-ecosystem/nano/codec"
 	"github.com/nano-ecosystem/nano/session"
 )
 
 func TestRoomChat(t *testing.T) {
-	nano.WithSerializer(json.NewSerializer())(nil)
+	nano.WithCodec(codec.JSON())(nil)
 	room := NewRoom()
-	entity := mock.NewNetworkEntity()
+	entity := nanotest.NewNetworkEntity()
 	s := session.New(entity)
 
 	if err := room.Join(s, nil); err != nil {

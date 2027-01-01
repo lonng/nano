@@ -170,7 +170,7 @@ func (m *PlayerManager) Login(s *session.Session, req *LoginRequest) error {
 
 Nano は **Unified Node Architecture**（`Unified`、`Seed`、`Edge`、`Domain`）を実装しています。単一の Unified プロセスから始めて、コンポーネントハンドラーを書き換えることなく、ステートフルな **Edge** イングレスノードと **Domain** サービスノードを gRPC 越しに分離して水平スケールできます。
 
-すぐに実行できる構成例については、[分散チャットクラスターサンプル](../../examples/cluster)および[カスタムリモートサービスルーティングサンプル](../../examples/customerroute)をご覧ください。
+すぐに実行できる構成例については、[分散チャットクラスターサンプル](../../examples/cluster)および[カスタムリモートサービスルーティングサンプル](../../examples/customroute)をご覧ください。
 
 ## パッケージ構成
 
@@ -220,7 +220,7 @@ Nano は **Unified Node Architecture**（`Unified`、`Seed`、`Edge`、`Domain`�
 - [WebSocket チャットルーム](../../examples/demo/chat) — 約 100 行の Go コードで実装した完全なチャットサーバー
 - [Tadpole デモ](../../examples/demo/tadpole) — ブラウザ向けリアルタイムマルチプレイヤーデモ
 - [分散クラスターチャット](../../examples/cluster) — Seed、Edge、Chat Domain サービスによるマルチノード構成
-- [カスタムリモートサービスルーティング](../../examples/customerroute) — カスタム Domain シャード選択
+- [カスタムリモートサービスルーティング](../../examples/customroute) — カスタム Domain シャード選択
 - [Nano 麻雀サーバー](https://github.com/nano-ecosystem/nanoserver) — 実践的なマルチプレイヤーゲームサーバー実装
 
 ## 開発

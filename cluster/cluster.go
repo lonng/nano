@@ -161,8 +161,8 @@ func (c *cluster) Unregister(_ context.Context, req *clusterpb.UnregisterRequest
 
 	log.Println("Peer unregistered from cluster:", req.ServiceAddr)
 
-	if c.currentNode.UnregisterCallback != nil {
-		c.currentNode.UnregisterCallback(*target)
+	if c.currentNode.OnMemberRemoved != nil {
+		c.currentNode.OnMemberRemoved(*target)
 	}
 
 	c.currentNode.handler.delMember(req.ServiceAddr)

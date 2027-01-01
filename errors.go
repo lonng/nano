@@ -24,10 +24,8 @@ import "errors"
 
 // Sentinel errors returned by Group operations.
 var (
-	// ErrCloseClosedGroup is returned when Close is called on an already closed group.
-	ErrCloseClosedGroup = errors.New("nano: group is already closed")
-	// ErrClosedGroup is returned when an operation is attempted on a closed group.
-	ErrClosedGroup = errors.New("nano: group is closed")
+	// ErrGroupClosed is returned when an operation or Close is attempted on a closed group.
+	ErrGroupClosed = errors.New("nano: group is closed")
 	// ErrMemberNotFound is returned when no matching session exists in the group.
 	ErrMemberNotFound = errors.New("nano: member not found in group")
 	// ErrSessionDuplication is returned when adding a session that is already in the group.

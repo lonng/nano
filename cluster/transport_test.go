@@ -27,22 +27,22 @@ import (
 	"time"
 
 	"github.com/nano-ecosystem/nano/component"
-	"github.com/nano-ecosystem/nano/internal/codec"
+	"github.com/nano-ecosystem/nano/internal/framing"
 	"github.com/nano-ecosystem/nano/internal/packet"
-	"github.com/nano-ecosystem/nano/mock"
+	"github.com/nano-ecosystem/nano/nanotest"
 )
 
 func TestCustomPluggableTransport(t *testing.T) {
 	cache()
 
-	inMemListener := newChanListener(mock.NetAddr{})
+	inMemListener := newChanListener(nanotest.NetAddr{})
 	var listenAddr atomic.Value
 
 	node := &Node{
 		ServiceAddr: "custom-node",
 		Options: Options{
 			ClientAddr: "kcp://custom:9999",
-			Components: &component.Components{},
+			Components: component.NewRegistry(),
 			Transport: TransportFunc(func(addr string) (net.Listener, error) {
 				listenAddr.Store(addr)
 				return inMemListener, nil
@@ -73,7 +73,7 @@ func TestCustomPluggableTransport(t *testing.T) {
 		t.Fatal("failed to enqueue connection on custom listener")
 	}
 
-	hsPkt, err := codec.Encode(packet.Handshake, []byte(`{"sys":{}}`))
+	hsPkt, err := framing.Encode(packet.Handshake, []byte(`{"sys":{}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,7 +87,7 @@ func TestCustomPluggableTransport(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read handshake over custom transport failed: %v", err)
 	}
-	pkts, err := codec.NewDecoder().Decode(buf[:n])
+	pkts, err := framing.NewDecoder().Decode(buf[:n])
 	if err != nil || len(pkts) != 1 || pkts[0].Type != packet.Handshake {
 		t.Fatalf("unexpected handshake packets: %+v err=%v", pkts, err)
 	}

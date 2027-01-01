@@ -26,16 +26,25 @@ import (
 	"time"
 
 	"github.com/nano-ecosystem/nano/cluster"
+	"github.com/nano-ecosystem/nano/codec"
 	"github.com/nano-ecosystem/nano/component"
 	"github.com/nano-ecosystem/nano/internal/env"
 	"github.com/nano-ecosystem/nano/internal/log"
 	"github.com/nano-ecosystem/nano/internal/message"
 	"github.com/nano-ecosystem/nano/pipeline"
-	"github.com/nano-ecosystem/nano/serialize"
-	"github.com/nano-ecosystem/nano/service"
+	"github.com/nano-ecosystem/nano/scheduler"
 	"github.com/nano-ecosystem/nano/session"
 	"google.golang.org/grpc"
 )
+
+// Logger defines the logging interface accepted by WithLogger.
+// Any logger implementing these three methods (such as *log.Logger from the
+// standard library) can be passed directly without importing internal packages.
+type Logger interface {
+	Println(v ...any)
+	Fatal(v ...any)
+	Fatalf(format string, v ...any)
+}
 
 // Option configures a Nano node passed to Listen.
 type Option func(*cluster.Options)
@@ -87,14 +96,25 @@ func WithSeed() Option {
 // cluster communication.
 func WithGRPCOptions(opts ...grpc.DialOption) Option {
 	return func(_ *cluster.Options) {
-		env.GrpcOptions = append(env.GrpcOptions, opts...)
+		env.GRPCOptions = append(env.GRPCOptions, opts...)
 	}
 }
 
-// WithComponents registers the component set served by the node.
-func WithComponents(components *component.Components) Option {
+// WithComponent registers a single Component and its options directly on the
+// node without requiring callers to construct a component.Registry manually.
+func WithComponent(comp component.Component, opts ...component.Option) Option {
 	return func(opt *cluster.Options) {
-		opt.Components = components
+		if opt.Components == nil {
+			opt.Components = component.NewRegistry()
+		}
+		opt.Components.Register(comp, opts...)
+	}
+}
+
+// WithRegistry registers a pre-built component.Registry served by the node.
+func WithRegistry(reg *component.Registry) Option {
+	return func(opt *cluster.Options) {
+		opt.Components = reg
 	}
 }
 
@@ -114,15 +134,15 @@ func WithRPCTimeout(d time.Duration) Option {
 	}
 }
 
-// WithCheckOriginFunc sets the WebSocket origin validation callback.
-func WithCheckOriginFunc(fn func(*http.Request) bool) Option {
+// WithCheckOrigin sets the WebSocket origin validation callback.
+func WithCheckOrigin(fn func(*http.Request) bool) Option {
 	return func(_ *cluster.Options) {
 		env.CheckOrigin = fn
 	}
 }
 
-// WithDebugMode enables verbose diagnostic logging.
-func WithDebugMode() Option {
+// WithDebug enables verbose diagnostic logging.
+func WithDebug() Option {
 	return func(_ *cluster.Options) {
 		env.Debug = true
 	}
@@ -151,15 +171,17 @@ func WithTimerPrecision(precision time.Duration) Option {
 		panic("nano: timer precision cannot be less than 1ms")
 	}
 	return func(_ *cluster.Options) {
-		env.TimerPrecision = precision
+		scheduler.SetTimerPrecision(precision)
 	}
 }
 
-// WithSerializer overrides the default payload serializer used to marshal and
+// WithCodec overrides the default payload Codec (Protobuf) used to marshal and
 // unmarshal handler arguments and responses.
-func WithSerializer(serializer serialize.Serializer) Option {
+func WithCodec(c codec.Codec) Option {
 	return func(_ *cluster.Options) {
-		env.Serializer = serializer
+		if c != nil {
+			env.Codec = c
+		}
 	}
 }
 
@@ -170,20 +192,19 @@ func WithLabel(label string) Option {
 	}
 }
 
-// WithWebSocket enables or disables WebSocket transport for client
-// connections.
-func WithWebSocket(enableWS bool) Option {
+// WithWebSocket enables WebSocket transport for client connections.
+func WithWebSocket() Option {
 	return func(opt *cluster.Options) {
-		opt.IsWebSocket = enableWS
+		opt.IsWebSocket = true
 	}
 }
 
 // WithHybridTransport enables single-port TCP and WebSocket multiplexing.
 // Incoming connections are inspected on their first bytes and routed
 // automatically to either the raw TCP handler or the WebSocket upgrader.
-func WithHybridTransport(enable bool) Option {
+func WithHybridTransport() Option {
 	return func(opt *cluster.Options) {
-		opt.IsHybrid = enable
+		opt.IsHybrid = true
 	}
 }
 
@@ -195,12 +216,12 @@ func WithTransport(t cluster.Transport) Option {
 	}
 }
 
-// WithTLSConfig sets the TLS certificate and private key file paths for both
-// native TCP TLS and WSS (WebSocket over TLS) listeners.
-func WithTLSConfig(certificate, key string) Option {
+// WithTLS sets the TLS certificate and private key file paths for both native
+// TCP TLS and WSS (WebSocket over TLS) listeners.
+func WithTLS(certFile, keyFile string) Option {
 	return func(opt *cluster.Options) {
-		opt.TLSCertificate = certificate
-		opt.TLSKey = key
+		opt.TLSCertificate = certFile
+		opt.TLSKey = keyFile
 	}
 }
 
@@ -230,7 +251,7 @@ func WithIPFilter(fn func(net.Addr) bool) Option {
 }
 
 // WithLogger overrides the default logger used internally by Nano.
-func WithLogger(l log.Logger) Option {
+func WithLogger(l Logger) Option {
 	return func(_ *cluster.Options) {
 		log.SetLogger(l)
 	}
@@ -256,9 +277,7 @@ func WithHandshakeHandler(fn func(*session.Session, []byte) (any, error)) Option
 }
 
 // WithErrorHandler registers a callback invoked whenever a component handler
-// returns a non-nil error or panics during execution. The callback runs on the
-// handler's scheduler goroutine so it may safely inspect the session or send an
-// error response via s.Response.
+// returns a non-nil error or panics during execution.
 func WithErrorHandler(fn func(s *session.Session, route string, err error)) Option {
 	return func(_ *cluster.Options) {
 		env.ErrorHandler = fn
@@ -334,14 +353,14 @@ func WithDiscovery(d cluster.Discovery) Option {
 // IDs across multiple edge nodes. By default, the OS process ID is used.
 func WithNodeID(nodeID uint64) Option {
 	return func(_ *cluster.Options) {
-		service.ResetNodeID(nodeID)
+		session.ResetNodeID(nodeID)
 	}
 }
 
-// WithUnregisterCallback registers a hook invoked on the seed node
-// whenever a cluster member unregisters or times out.
-func WithUnregisterCallback(fn func(member cluster.Member)) Option {
+// WithOnMemberRemoved registers a hook invoked on the seed node whenever a
+// cluster member unregisters or times out.
+func WithOnMemberRemoved(fn func(member cluster.Member)) Option {
 	return func(opt *cluster.Options) {
-		opt.UnregisterCallback = fn
+		opt.OnMemberRemoved = fn
 	}
 }

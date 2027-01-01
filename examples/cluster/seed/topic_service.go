@@ -67,7 +67,7 @@ func (ts *TopicService) NewUser(s *session.Session, msg *protocol.NewUserRequest
 		GateUid:   msg.GateUid,
 		MasterUid: uid,
 	}
-	return s.RPC("RoomService.JoinRoom", chatReq)
+	return s.Notify("RoomService.JoinRoom", chatReq)
 }
 
 // UserBalanceResponse reports the user's remaining message balance.

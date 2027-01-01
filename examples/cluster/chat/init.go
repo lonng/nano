@@ -7,7 +7,7 @@ import (
 
 var (
 	// Services contains all components registered on the chat server.
-	Services = &component.Components{}
+	Services = component.NewRegistry()
 
 	roomService = newRoomService()
 )

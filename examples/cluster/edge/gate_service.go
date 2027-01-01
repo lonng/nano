@@ -39,7 +39,7 @@ func (bs *BindService) Login(s *session.Session, msg *LoginRequest) error {
 		Nickname: msg.Nickname,
 		GateUid:  uid,
 	}
-	if err := s.RPC("TopicService.NewUser", request); err != nil {
+	if err := s.Notify("TopicService.NewUser", request); err != nil {
 		return err
 	}
 	return s.Response(&LoginResponse{})

@@ -35,11 +35,11 @@ func TestNewSession(t *testing.T) {
 
 func TestSessionBind(t *testing.T) {
 	s := New(nil)
-	if err := s.Bind(0); !errors.Is(err, ErrIllegalUID) {
-		t.Fatalf("expected ErrIllegalUID for uid=0, got %v", err)
+	if err := s.Bind(0); !errors.Is(err, ErrInvalidUID) {
+		t.Fatalf("expected ErrInvalidUID for uid=0, got %v", err)
 	}
-	if err := s.Bind(-1); !errors.Is(err, ErrIllegalUID) {
-		t.Fatalf("expected ErrIllegalUID for uid=-1, got %v", err)
+	if err := s.Bind(-1); !errors.Is(err, ErrInvalidUID) {
+		t.Fatalf("expected ErrInvalidUID for uid=-1, got %v", err)
 	}
 
 	uids := []int64{100, 1000, 10000000}
@@ -73,7 +73,7 @@ func TestSessionTypedGettersAndClear(t *testing.T) {
 	s.Set("u32", uint32(12365))
 	s.Set("u64", uint64(1000))
 
-	if !s.HasKey("str") || s.String("str") != "world" {
+	if !s.Has("str") || s.String("str") != "world" {
 		t.Fatalf("String() = %q, want world", s.String("str"))
 	}
 	if s.Float32("f32") != 1.25 || s.Float64("f64") != 2.5 {
@@ -89,14 +89,14 @@ func TestSessionTypedGettersAndClear(t *testing.T) {
 		t.Fatal("expected zero value on type mismatch")
 	}
 
-	s.Remove("str")
-	if s.HasKey("str") {
-		t.Fatal("expected key str to be removed")
+	s.Delete("str")
+	if s.Has("str") {
+		t.Fatal("expected key str to be deleted")
 	}
 
 	state := s.State()
 	state["mutated"] = true
-	if s.HasKey("mutated") {
+	if s.Has("mutated") {
 		t.Fatal("State() must return an isolated copy")
 	}
 
@@ -107,7 +107,7 @@ func TestSessionTypedGettersAndClear(t *testing.T) {
 	}
 
 	s.Clear()
-	if s.UID() != 0 || s.HasKey("u64") {
+	if s.UID() != 0 || s.Has("u64") {
 		t.Fatal("Clear did not reset uid and data")
 	}
 }
@@ -185,13 +185,13 @@ type closeOnlyEntity struct {
 	closed bool
 }
 
-func (e *closeOnlyEntity) Push(string, any) error        { return nil }
-func (e *closeOnlyEntity) RPC(string, any) error         { return nil }
-func (e *closeOnlyEntity) LastMid() uint64               { return 0 }
-func (e *closeOnlyEntity) Response(any) error            { return nil }
-func (e *closeOnlyEntity) ResponseMid(uint64, any) error { return nil }
-func (e *closeOnlyEntity) Close() error                  { e.closed = true; return nil }
-func (e *closeOnlyEntity) RemoteAddr() net.Addr          { return nil }
+func (e *closeOnlyEntity) Push(string, any) error       { return nil }
+func (e *closeOnlyEntity) Notify(string, any) error     { return nil }
+func (e *closeOnlyEntity) LastMID() uint64              { return 0 }
+func (e *closeOnlyEntity) Respond(any) error            { return nil }
+func (e *closeOnlyEntity) RespondMID(uint64, any) error { return nil }
+func (e *closeOnlyEntity) Close() error                 { e.closed = true; return nil }
+func (e *closeOnlyEntity) RemoteAddr() net.Addr         { return nil }
 
 type kickableEntity struct {
 	closeOnlyEntity

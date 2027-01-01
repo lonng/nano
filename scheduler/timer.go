@@ -175,29 +175,29 @@ func newTimer(interval time.Duration, count int, condition TimerCondition, fn Ti
 	return t
 }
 
-// NewTimer creates a repeating Timer that invokes fn every interval until Stop
-// is called. It panics if fn is nil or interval is non-positive.
-func NewTimer(interval time.Duration, fn TimerFunc) *Timer {
+// Every creates a repeating Timer that invokes fn every interval until Stop is
+// called. It panics if fn is nil or interval is non-positive.
+func Every(interval time.Duration, fn TimerFunc) *Timer {
 	return newTimer(interval, infinite, nil, fn)
 }
 
-// NewCountTimer creates a Timer that invokes fn every interval up to count
-// times, after which it stops automatically. It panics if fn is nil or interval
-// is non-positive.
-func NewCountTimer(interval time.Duration, count int, fn TimerFunc) *Timer {
+// Repeat creates a Timer that invokes fn every interval up to count times,
+// after which it stops automatically. It panics if fn is nil or interval is
+// non-positive.
+func Repeat(interval time.Duration, count int, fn TimerFunc) *Timer {
 	return newTimer(interval, count, nil, fn)
 }
 
-// NewAfterTimer creates a one-shot Timer that invokes fn once after duration.
+// After creates a one-shot Timer that invokes fn once after duration.
 // It panics if fn is nil or duration is non-positive.
-func NewAfterTimer(duration time.Duration, fn TimerFunc) *Timer {
+func After(duration time.Duration, fn TimerFunc) *Timer {
 	return newTimer(duration, 1, nil, fn)
 }
 
-// NewCondTimer creates a Timer that invokes fn whenever condition.Check returns
-// true on a scheduler tick, until Stop is called. It panics if condition or fn
-// is nil.
-func NewCondTimer(condition TimerCondition, fn TimerFunc) *Timer {
+// ScheduleCondition creates a Timer that invokes fn whenever condition.Check
+// returns true on a scheduler tick, until Stop is called. It panics if
+// condition or fn is nil.
+func ScheduleCondition(condition TimerCondition, fn TimerFunc) *Timer {
 	if condition == nil {
 		panic("nano/timer: nil condition")
 	}

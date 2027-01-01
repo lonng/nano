@@ -30,18 +30,16 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
-
-	"github.com/nano-ecosystem/nano/service"
 )
 
 // NetworkEntity abstracts the underlying client or cluster network connection
 // backing a Session.
 type NetworkEntity interface {
 	Push(route string, v any) error
-	RPC(route string, v any) error
-	LastMid() uint64
-	Response(v any) error
-	ResponseMid(mid uint64, v any) error
+	Notify(route string, v any) error
+	LastMID() uint64
+	Respond(v any) error
+	RespondMID(mid uint64, v any) error
 	Close() error
 	RemoteAddr() net.Addr
 }
@@ -74,8 +72,8 @@ type Caller interface {
 	Call(ctx context.Context, route string, req, resp any) error
 }
 
-// ErrIllegalUID is returned by Session.Bind when uid is less than 1.
-var ErrIllegalUID = errors.New("session: illegal uid")
+// ErrInvalidUID is returned by Session.Bind when uid is less than 1.
+var ErrInvalidUID = errors.New("session: invalid uid")
 
 // ErrCallUnsupported is returned by Session.Call when the underlying
 // NetworkEntity does not support synchronous request-response RPC calls.
@@ -97,7 +95,7 @@ type Session struct {
 // New creates and returns a new Session backed by entity with a globally unique
 // Snowflake session ID.
 func New(entity NetworkEntity) *Session {
-	return NewWithID(service.Connections.SessionID(), entity)
+	return NewWithID(Connections.SessionID(), entity)
 }
 
 // NewWithID creates and returns a new Session backed by entity using the
@@ -124,9 +122,10 @@ func (s *Session) Router() *Router {
 	return s.router
 }
 
-// RPC forwards a notify message to a remote cluster service on route.
-func (s *Session) RPC(route string, v any) error {
-	return s.entity.RPC(route, v)
+// Notify forwards a fire-and-forget notify message to a remote cluster service
+// on route.
+func (s *Session) Notify(route string, v any) error {
+	return s.entity.Notify(route, v)
 }
 
 // Call invokes a session-scoped request-response RPC on route, serializing req
@@ -150,12 +149,12 @@ func (s *Session) Push(route string, v any) error {
 
 // Response sends a response to the client's most recent request message.
 func (s *Session) Response(v any) error {
-	return s.entity.Response(v)
+	return s.entity.Respond(v)
 }
 
 // ResponseMID sends a response to the client request identified by mid.
 func (s *Session) ResponseMID(mid uint64, v any) error {
-	return s.entity.ResponseMid(mid, v)
+	return s.entity.RespondMID(mid, v)
 }
 
 // ID returns the unique session identifier.
@@ -168,17 +167,17 @@ func (s *Session) UID() int64 {
 	return atomic.LoadInt64(&s.uid)
 }
 
-// LastMid returns the message ID of the most recent request handled for the
+// LastMID returns the message ID of the most recent request handled for the
 // session.
-func (s *Session) LastMid() uint64 {
-	return s.entity.LastMid()
+func (s *Session) LastMID() uint64 {
+	return s.entity.LastMID()
 }
 
 // Bind associates a positive user identifier with the session.
-// It returns ErrIllegalUID if uid < 1.
+// It returns ErrInvalidUID if uid < 1.
 func (s *Session) Bind(uid int64) error {
 	if uid < 1 {
-		return ErrIllegalUID
+		return ErrInvalidUID
 	}
 
 	oldUID := atomic.SwapInt64(&s.uid, uid)
@@ -230,8 +229,8 @@ func (s *Session) RemoteAddr() net.Addr {
 	return s.entity.RemoteAddr()
 }
 
-// Remove deletes the value associated with key from the session store.
-func (s *Session) Remove(key string) {
+// Delete removes the value associated with key from the session store.
+func (s *Session) Delete(key string) {
 	s.Lock()
 	defer s.Unlock()
 
@@ -246,8 +245,8 @@ func (s *Session) Set(key string, value any) {
 	s.data[key] = value
 }
 
-// HasKey reports whether key exists in the session store.
-func (s *Session) HasKey(key string) bool {
+// Has reports whether key exists in the session store.
+func (s *Session) Has(key string) bool {
 	s.RLock()
 	defer s.RUnlock()
 

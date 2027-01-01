@@ -4,7 +4,7 @@ This project is built on [Nano](https://github.com/nano-ecosystem/nano) (`{{.Mod
 
 ## Key Rules
 
-- **Single-goroutine scheduler**: Never run blocking I/O (DB queries, external HTTP) directly on a component handler goroutine. Capture `mid := s.LastMid()` before spawning async work (or enqueueing onto `scheduler.KeyedQueue[K]`), then mutate state and reply via `scheduler.PushTask` + `s.ResponseMID(mid, resp)`.
+- **Single-goroutine scheduler**: Never run blocking I/O (DB queries, external HTTP) directly on a component handler goroutine. Capture `mid := s.LastMID()` before spawning async work (or enqueueing onto `scheduler.KeyedQueue[K]`), then mutate state and reply via `scheduler.PushTask` + `s.ResponseMID(mid, resp)`.
 - **Valid handler signatures**: Component handlers must match `func (*T) Method(s *session.Session, req *Req) error` or `func (*T) Method(s *session.Session, raw []byte) error`.
 - **Clean up sessions**: Register `session.Lifetime.OnClosed` in `AfterInit()` to remove closed sessions from `nano.Group`s and maps.
 - **Cluster state**: When a `Domain` node calls `s.Bind(uid)` or `s.Set(k, v)`, call `s.Sync()` to synchronize state back to the originating `Edge` node. Assign a distinct `nano.WithNodeID(id)` to every `Edge` node.

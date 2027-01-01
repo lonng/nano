@@ -50,10 +50,10 @@ import (
 	"github.com/nano-ecosystem/nano"
 	"github.com/nano-ecosystem/nano/cluster"
 	"github.com/nano-ecosystem/nano/cluster/clusterpb"
+	"github.com/nano-ecosystem/nano/codec"
 	"github.com/nano-ecosystem/nano/component"
 	"github.com/nano-ecosystem/nano/pipeline"
 	"github.com/nano-ecosystem/nano/scheduler"
-	nanojson "github.com/nano-ecosystem/nano/serialize/json"
 	"github.com/nano-ecosystem/nano/session"
 )
 
@@ -286,7 +286,7 @@ func (g *GateService) CallRoomFail(s *session.Session, _ []byte) error {
 }
 
 func (g *GateService) RPCSurfaceErr(s *session.Session, _ []byte) error {
-	err := s.RPC("nonexistent.Method", &EchoReq{Text: "x"})
+	err := s.Notify("nonexistent.Method", &EchoReq{Text: "x"})
 	if err != nil {
 		return s.Response(&ErrorResp{Error: err.Error()})
 	}
@@ -408,7 +408,7 @@ func (r *RoomService) KickFromBackend(s *session.Session, req *KickReq) error {
 }
 
 func (r *RoomService) SerialInc(s *session.Session, req *SerialIncReq) error {
-	mid := s.LastMid()
+	mid := s.LastMID()
 	key := req.Key
 	if key == "" {
 		key = fmt.Sprintf("uid:%d", s.UID())
@@ -424,7 +424,7 @@ func (r *RoomService) SerialInc(s *session.Session, req *SerialIncReq) error {
 		seq := r.sequences[key]
 		r.seqMu.Unlock()
 
-		scheduler.PushTask(func() {
+		scheduler.Post(func() {
 			_ = s.ResponseMID(mid, &SerialIncResp{
 				Seq:  seq,
 				Node: r.node,
@@ -526,7 +526,7 @@ func main() {
 		RPCCallCompleted: func(_ string, _ time.Duration, _ error) { rpcCount.Add(1) },
 	}
 
-	comps := &component.Components{}
+	comps := component.NewRegistry()
 	switch cfg.role {
 	case "unified":
 		comps.Register(&GateService{node: cfg.label}, component.WithName("gate"))
@@ -546,23 +546,23 @@ func main() {
 
 	opts := []nano.Option{
 		nano.WithLabel(cfg.label),
-		nano.WithComponents(comps),
-		nano.WithSerializer(nanojson.NewSerializer()),
+		nano.WithRegistry(comps),
+		nano.WithCodec(codec.JSON()),
 		nano.WithHeartbeatInterval(cfg.heartbeat),
 		nano.WithRPCTimeout(cfg.rpcTimeout),
 		nano.WithWriteBacklog(cfg.writeBacklog),
 		nano.WithNodeID(cfg.nodeID),
 		nano.WithMetrics(metrics),
 		nano.WithWSPath("/nano"),
-		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
+		nano.WithCheckOrigin(func(_ *http.Request) bool { return true }),
 		nano.WithMiddleware(func(next pipeline.HandlerFunc) pipeline.HandlerFunc {
-			return func(s *session.Session, msg *pipeline.Message) error {
+			return func(ctx context.Context, s *session.Session, msg *pipeline.Message) error {
 				s.Set("mw", "tagged:"+cfg.label)
-				return next(s, msg)
+				return next(ctx, s, msg)
 			}
 		}),
 		nano.WithErrorHandler(func(s *session.Session, _ string, err error) {
-			if s.LastMid() > 0 {
+			if s.LastMID() > 0 {
 				_ = s.Response(&ErrorResp{Error: err.Error()})
 			}
 		}),
@@ -633,7 +633,7 @@ func main() {
 		if err != nil {
 			log.Fatalf("generate self-signed cert failed: %v", err)
 		}
-		opts = append(opts, nano.WithTLSConfig(certFile, keyFile))
+		opts = append(opts, nano.WithTLS(certFile, keyFile))
 	}
 	if cfg.customSharding {
 		opts = append(opts, nano.WithRemoteServiceRoute(deterministicShardRoute))
@@ -641,11 +641,11 @@ func main() {
 
 	switch cfg.transport {
 	case "ws":
-		opts = append(opts, nano.WithWebSocket(true))
+		opts = append(opts, nano.WithWebSocket())
 	case "hybrid":
-		opts = append(opts, nano.WithHybridTransport(true))
+		opts = append(opts, nano.WithHybridTransport())
 	default:
-		opts = append(opts, nano.WithWebSocket(false))
+		// TCP is the default transport.
 	}
 
 	switch cfg.role {

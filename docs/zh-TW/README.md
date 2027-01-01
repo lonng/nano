@@ -170,7 +170,7 @@ func (m *PlayerManager) Login(s *session.Session, req *LoginRequest) error {
 
 Nano 採用 **Unified Node 架構**（`Unified`、`Seed`、`Edge`、`Domain`）。從單一 Unified 行程起步，隨後無須改寫元件處理函式，即可將有狀態的 **Edge** 接入節點與 **Domain** 服務節點拆分為透過 gRPC 協作的水平擴展叢集。
 
-完整的可執行設定請參考[分散式聊天叢集範例](../../examples/cluster)與[自訂遠端路由範例](../../examples/customerroute)。
+完整的可執行設定請參考[分散式聊天叢集範例](../../examples/cluster)與[自訂遠端路由範例](../../examples/customroute)。
 
 ## 套件架構
 
@@ -220,7 +220,7 @@ Nano 採用 **Unified Node 架構**（`Unified`、`Seed`、`Edge`、`Domain`）�
 - [WebSocket 聊天室](../../examples/demo/chat) — 約 100 行 Go 程式碼打造的完整聊天伺服器
 - [小蝌蚪即時互動範例](../../examples/demo/tadpole) — 即時多人瀏覽器互動展示
 - [分散式叢集聊天室](../../examples/cluster) — 多節點 Seed、Edge 與 Chat Domain 服務架構
-- [自訂遠端服務路由](../../examples/customerroute) — 自訂 Domain 分片選擇策略
+- [自訂遠端服務路由](../../examples/customroute) — 自訂 Domain 分片選擇策略
 - [Nano 麻將伺服器](https://github.com/nano-ecosystem/nanoserver) — 完整實戰多人線上遊戲伺服器
 
 ## 開發指南

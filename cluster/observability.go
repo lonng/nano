@@ -26,7 +26,7 @@ import (
 	"time"
 
 	"github.com/nano-ecosystem/nano/scheduler"
-	"github.com/nano-ecosystem/nano/service"
+	"github.com/nano-ecosystem/nano/session"
 )
 
 // Metrics receives runtime lifecycle and latency notifications from a Nano
@@ -115,7 +115,7 @@ func (n *Node) Stats() StatsSnapshot {
 		Label:               n.Label,
 		Role:                n.Role(),
 		Ready:               n.ready.Load(),
-		Connections:         service.Connections.Count(),
+		Connections:         session.Connections.Count(),
 		ActiveSessions:      activeSessions,
 		SchedulerQueueDepth: scheduler.QueueLen(),
 		LocalServices:       localServices,

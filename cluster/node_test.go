@@ -110,10 +110,10 @@ func TestNodeRole(t *testing.T) {
 }
 
 func TestNodeStartup(t *testing.T) {
-	go scheduler.Sched()
+	go scheduler.Run()
 	defer scheduler.Close()
 
-	seedComps := &component.Components{}
+	seedComps := component.NewRegistry()
 	seedComps.Register(&SeedComponent{})
 	seedNode := &cluster.Node{
 		Options: cluster.Options{
@@ -134,7 +134,7 @@ func TestNodeStartup(t *testing.T) {
 	seedHandler := seedNode.Handler()
 	assertStringSlice(t, seedHandler.LocalService(), []string{"SeedComponent"})
 
-	edgeComps := &component.Components{}
+	edgeComps := component.NewRegistry()
 	edgeComps.Register(&EdgeComponent{})
 	edgeNode := &cluster.Node{
 		Options: cluster.Options{
@@ -159,7 +159,7 @@ func TestNodeStartup(t *testing.T) {
 	assertStringSlice(t, edgeHandler.LocalService(), []string{"EdgeComponent"})
 	assertStringSlice(t, edgeHandler.RemoteService(), []string{"SeedComponent"})
 
-	domainComps := &component.Components{}
+	domainComps := component.NewRegistry()
 	domainComps.Register(&DomainComponent{})
 	domainNode := &cluster.Node{
 		Options: cluster.Options{

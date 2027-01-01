@@ -67,14 +67,14 @@ type Options struct {
 	SeedAddr                string
 	RetryInterval           time.Duration
 	ClientAddr              string
-	Components              *component.Components
+	Components              *component.Registry
 	Label                   string
 	IsWebSocket             bool
 	IsHybrid                bool
 	Transport               Transport
 	TLSCertificate          string
 	TLSKey                  string
-	UnregisterCallback      func(Member)
+	OnMemberRemoved         func(Member)
 	RemoteServiceRoute      RemoteServiceRoute
 	SingleSession           bool
 	SingleSessionKickReason string
@@ -93,7 +93,7 @@ type Node struct {
 	ServiceAddr string // gRPC service listen address
 
 	cluster   *cluster
-	handler   *LocalHandler
+	handler   *Handler
 	server    *grpc.Server
 	rpcClient *rpcClient
 
@@ -201,8 +201,8 @@ func (n *Node) Role() string {
 	return RoleDomain
 }
 
-// Handler returns the node's LocalHandler.
-func (n *Node) Handler() *LocalHandler {
+// Handler returns the node's Handler.
+func (n *Node) Handler() *Handler {
 	return n.handler
 }
 
@@ -564,7 +564,7 @@ func (n *Node) KickByUID(uid int64, reason string) error {
 	sessions := n.SessionsByUID(uid)
 	var errs []error
 	for _, s := range sessions {
-		if err := s.Kick(reason); err != nil && !errors.Is(err, ErrCloseClosedSession) {
+		if err := s.Kick(reason); err != nil && !errors.Is(err, ErrSessionClosed) {
 			errs = append(errs, err)
 		}
 	}
@@ -727,18 +727,18 @@ func (n *Node) HandleCall(ctx context.Context, req *clusterpb.RequestMessage) (*
 		sched := s.Value(svc.SchedName)
 		if sched == nil {
 			return &clusterpb.CallResponse{
-				Error: fmt.Sprintf("cluster: scheduler.LocalScheduler not found for key %s", svc.SchedName),
+				Error: fmt.Sprintf("cluster: scheduler.Scheduler not found for key %s", svc.SchedName),
 			}, nil
 		}
-		local, ok := sched.(scheduler.LocalScheduler)
+		local, ok := sched.(scheduler.Scheduler)
 		if !ok {
 			return &clusterpb.CallResponse{
-				Error: fmt.Sprintf("cluster: type %T does not implement scheduler.LocalScheduler", sched),
+				Error: fmt.Sprintf("cluster: type %T does not implement scheduler.Scheduler", sched),
 			}, nil
 		}
 		local.Schedule(task)
 	} else {
-		scheduler.PushTask(task)
+		scheduler.Post(task)
 	}
 
 	select {
@@ -834,7 +834,7 @@ func (n *Node) SessionClosed(_ context.Context, req *clusterpb.SessionClosedRequ
 				cancel()
 			}
 		}
-		scheduler.PushTask(func() { session.Lifetime.Close(s) })
+		scheduler.Post(func() { session.Lifetime.Close(s) })
 	}
 	return &clusterpb.SessionClosedResponse{}, nil
 }

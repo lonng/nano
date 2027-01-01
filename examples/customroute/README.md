@@ -11,7 +11,7 @@ When multiple `ChatRoomService` domain nodes join the cluster, the edge node has
 Build the binary and start a seed node, two chat domain shards, and one edge node:
 
 ```bash
-cd examples/customerroute
+cd examples/customroute
 go build
 
 # 1. Start the seed node

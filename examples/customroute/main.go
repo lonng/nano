@@ -12,9 +12,9 @@ import (
 
 	"github.com/nano-ecosystem/nano"
 	"github.com/nano-ecosystem/nano/cluster/clusterpb"
-	"github.com/nano-ecosystem/nano/examples/customerroute/onegate"
-	"github.com/nano-ecosystem/nano/examples/customerroute/tworoom"
-	"github.com/nano-ecosystem/nano/serialize/json"
+	"github.com/nano-ecosystem/nano/codec"
+	"github.com/nano-ecosystem/nano/examples/customroute/edge"
+	"github.com/nano-ecosystem/nano/examples/customroute/room"
 	"github.com/nano-ecosystem/nano/session"
 	"github.com/urfave/cli"
 )
@@ -155,8 +155,8 @@ func runSeed(args *cli.Context) error {
 
 	opts := []nano.Option{
 		nano.WithSeed(),
-		nano.WithSerializer(json.NewSerializer()),
-		nano.WithDebugMode(),
+		nano.WithCodec(codec.JSON()),
+		nano.WithDebug(),
 	}
 	if addr := args.String("health-addr"); addr != "" {
 		opts = append(opts, nano.WithHealthAddr(addr))
@@ -184,11 +184,11 @@ func runEdge(args *cli.Context) error {
 	opts := []nano.Option{
 		nano.WithSeedAddr(seedAddr),
 		nano.WithClientAddr(clientAddr),
-		nano.WithComponents(onegate.Services),
-		nano.WithSerializer(json.NewSerializer()),
+		nano.WithRegistry(edge.Services),
+		nano.WithCodec(codec.JSON()),
 		nano.WithWSPath("/nano"),
-		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
-		nano.WithDebugMode(),
+		nano.WithCheckOrigin(func(_ *http.Request) bool { return true }),
+		nano.WithDebug(),
 		nano.WithRemoteServiceRoute(customRemoteServiceRoute),
 		nano.WithNodeID(args.Uint64("node-id")),
 		nano.WithErrorHandler(func(s *session.Session, route string, err error) {
@@ -197,11 +197,11 @@ func runEdge(args *cli.Context) error {
 	}
 	switch args.String("transport") {
 	case "tcp":
-		opts = append(opts, nano.WithWebSocket(false))
+		// TCP is the default transport.
 	case "hybrid":
-		opts = append(opts, nano.WithHybridTransport(true))
+		opts = append(opts, nano.WithHybridTransport())
 	default:
-		opts = append(opts, nano.WithWebSocket(true))
+		opts = append(opts, nano.WithWebSocket())
 	}
 	if addr := args.String("health-addr"); addr != "" {
 		opts = append(opts, nano.WithHealthAddr(addr))
@@ -222,13 +222,13 @@ func runChat(args *cli.Context) error {
 		return errors.New("seed address cannot be empty")
 	}
 
-	session.Lifetime.OnClosed(tworoom.OnSessionClosed)
+	session.Lifetime.OnClosed(room.OnSessionClosed)
 
 	opts := []nano.Option{
 		nano.WithSeedAddr(seedAddr),
-		nano.WithComponents(tworoom.Services),
-		nano.WithSerializer(json.NewSerializer()),
-		nano.WithDebugMode(),
+		nano.WithRegistry(room.Services),
+		nano.WithCodec(codec.JSON()),
+		nano.WithDebug(),
 	}
 	if addr := args.String("health-addr"); addr != "" {
 		opts = append(opts, nano.WithHealthAddr(addr))

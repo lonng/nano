@@ -31,7 +31,7 @@ import (
 
 	"github.com/nano-ecosystem/nano/component"
 	"github.com/nano-ecosystem/nano/internal/message"
-	"github.com/nano-ecosystem/nano/mock"
+	"github.com/nano-ecosystem/nano/nanotest"
 	"github.com/nano-ecosystem/nano/session"
 )
 
@@ -71,7 +71,7 @@ func TestMetricsHooksConnectionsAndHandlers(t *testing.T) {
 	}
 
 	// Verify handler latency & error hooks.
-	sess := session.New(mock.NewNetworkEntity())
+	sess := session.New(nanotest.NewNetworkEntity())
 	sess.Set("inline", inlineScheduler{})
 
 	h.localProcess(h.localHandlers["obs.OK"], 1, sess, &message.Message{Type: message.Request, ID: 1, Route: "obs.OK"})
@@ -89,7 +89,7 @@ func TestHealthAndStatsEndpoints(t *testing.T) {
 			Label:      "edge-1",
 			SeedAddr:   "127.0.0.1:24560",
 			ClientAddr: "127.0.0.1:24590",
-			Components: &component.Components{},
+			Components: component.NewRegistry(),
 		},
 		sessions: make(map[int64]*session.Session),
 	}

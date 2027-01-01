@@ -18,63 +18,51 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-package json
+package session
 
 import (
-	"reflect"
+	"sync"
 	"testing"
 )
 
-type Message struct {
-	Code int    `json:"code"`
-	Data string `json:"data"`
-}
-
-func TestSerializerSerialize(t *testing.T) {
-	m := Message{Code: 1, Data: "hello world"}
-	s := NewSerializer()
-
-	b, err := s.Marshal(m)
-	if err != nil {
-		t.Fatalf("Marshal failed: %v", err)
+func TestSnowflakeTrackerUniquenessAndCount(t *testing.T) {
+	tr := newSnowflakeTracker(7)
+	tr.Increment()
+	tr.Increment()
+	if got := tr.Count(); got != 2 {
+		t.Fatalf("Count = %d, want 2", got)
+	}
+	tr.Decrement()
+	if got := tr.Count(); got != 1 {
+		t.Fatalf("Count = %d, want 1", got)
+	}
+	tr.Reset()
+	if got := tr.Count(); got != 0 {
+		t.Fatalf("Count after Reset = %d, want 0", got)
 	}
 
-	var m2 Message
-	if err := s.Unmarshal(b, &m2); err != nil {
-		t.Fatalf("Unmarshal failed: %v", err)
+	const workers = 4
+	const perWorker = 500
+	var mu sync.Mutex
+	seen := make(map[int64]struct{}, workers*perWorker)
+	var wg sync.WaitGroup
+	for range workers {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			local := make([]int64, 0, perWorker)
+			for range perWorker {
+				local = append(local, tr.SessionID())
+			}
+			mu.Lock()
+			for _, id := range local {
+				if _, dup := seen[id]; dup {
+					t.Errorf("duplicate session ID %d", id)
+				}
+				seen[id] = struct{}{}
+			}
+			mu.Unlock()
+		}()
 	}
-
-	if !reflect.DeepEqual(m, m2) {
-		t.Fatalf("got %+v, want %+v", m2, m)
-	}
-}
-
-func BenchmarkSerializerSerialize(b *testing.B) {
-	m := &Message{Code: 100, Data: "hello world"}
-	s := NewSerializer()
-
-	b.ReportAllocs()
-	for b.Loop() {
-		if _, err := s.Marshal(m); err != nil {
-			b.Fatalf("marshal failed: %v", err)
-		}
-	}
-}
-
-func BenchmarkSerializerDeserialize(b *testing.B) {
-	m := &Message{Code: 100, Data: "hello world"}
-	s := NewSerializer()
-
-	d, err := s.Marshal(m)
-	if err != nil {
-		b.Fatal(err)
-	}
-
-	b.ReportAllocs()
-	for b.Loop() {
-		m1 := &Message{}
-		if err := s.Unmarshal(d, m1); err != nil {
-			b.Fatalf("unmarshal failed: %v", err)
-		}
-	}
+	wg.Wait()
 }

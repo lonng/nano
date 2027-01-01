@@ -19,7 +19,7 @@
 // SOFTWARE.
 
 // Package scheduler executes message handler tasks and periodic timers
-// sequentially on Nano's main logic goroutine, and defines the LocalScheduler
+// sequentially on Nano's main logic goroutine, and defines the Scheduler
 // extension point for custom per-component scheduling.
 package scheduler
 
@@ -29,29 +29,44 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/nano-ecosystem/nano/internal/env"
 	"github.com/nano-ecosystem/nano/internal/log"
 )
 
-// LocalScheduler dispatches tasks to a custom goroutine instead of the global
-// scheduler.
-type LocalScheduler interface {
+// Scheduler dispatches tasks onto a custom execution lane instead of the
+// global scheduler.
+type Scheduler interface {
 	Schedule(Task)
 }
 
 // Task represents a unit of work executed by the scheduler.
 type Task func()
 
-// Hook represents a lifecycle callback invoked by the scheduler.
-type Hook func()
-
 var (
-	chDie   = make(chan struct{})
-	chExit  = make(chan struct{})
-	chTasks = make(chan Task, 1<<8)
-	started int32
-	closed  int32
+	chDie          = make(chan struct{})
+	chExit         = make(chan struct{})
+	chTasks        = make(chan Task, 1<<8)
+	started        int32
+	closed         int32
+	timerPrecision atomic.Int64
 )
+
+func init() {
+	timerPrecision.Store(int64(time.Second))
+}
+
+// SetTimerPrecision configures the tick precision for the global scheduler
+// timer loop. It panics if d is less than time.Millisecond.
+func SetTimerPrecision(d time.Duration) {
+	if d < time.Millisecond {
+		panic("scheduler: timer precision cannot be less than 1ms")
+	}
+	timerPrecision.Store(int64(d))
+}
+
+// TimerPrecision returns the configured global scheduler timer tick precision.
+func TimerPrecision() time.Duration {
+	return time.Duration(timerPrecision.Load())
+}
 
 func try(f func()) {
 	defer func() {
@@ -62,14 +77,14 @@ func try(f func()) {
 	f()
 }
 
-// Sched starts the global scheduler loop, driving both queued tasks and
-// registered timers until Close is called. Subsequent calls to Sched are no-ops.
-func Sched() {
+// Run starts the global scheduler loop, driving both queued tasks and
+// registered timers until Close is called. Subsequent calls to Run are no-ops.
+func Run() {
 	if atomic.AddInt32(&started, 1) != 1 {
 		return
 	}
 
-	ticker := time.NewTicker(env.TimerPrecision)
+	ticker := time.NewTicker(TimerPrecision())
 	defer func() {
 		ticker.Stop()
 		close(chExit)
@@ -100,10 +115,17 @@ func Close() {
 	log.Println("Scheduler stopped")
 }
 
-// PushTask enqueues task to be executed sequentially on the main scheduler
-// goroutine.
-func PushTask(task Task) {
-	chTasks <- task
+// Post enqueues task to be executed sequentially on the main scheduler
+// goroutine. If the scheduler has already been closed, Post is a non-blocking
+// no-op.
+func Post(task Task) {
+	if task == nil {
+		return
+	}
+	select {
+	case chTasks <- task:
+	case <-chDie:
+	}
 }
 
 // QueueLen returns the number of tasks currently queued in the global

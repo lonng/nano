@@ -27,14 +27,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/nano-ecosystem/nano/internal/codec"
 	"github.com/nano-ecosystem/nano/internal/env"
+	"github.com/nano-ecosystem/nano/internal/framing"
 	"github.com/nano-ecosystem/nano/internal/message"
 	"github.com/nano-ecosystem/nano/internal/packet"
 	"github.com/nano-ecosystem/nano/session"
 )
 
-func exchangeHandshake(t *testing.T, h *LocalHandler, payload []byte) (map[string]any, func()) {
+func exchangeHandshake(t *testing.T, h *Handler, payload []byte) (map[string]any, func()) {
 	t.Helper()
 	clientConn, serverConn := net.Pipe()
 	done := make(chan struct{})
@@ -43,7 +43,7 @@ func exchangeHandshake(t *testing.T, h *LocalHandler, payload []byte) (map[strin
 		close(done)
 	}()
 
-	pkt, err := codec.Encode(packet.Handshake, payload)
+	pkt, err := framing.Encode(packet.Handshake, payload)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +57,7 @@ func exchangeHandshake(t *testing.T, h *LocalHandler, payload []byte) (map[strin
 	if err != nil {
 		t.Fatalf("read handshake response failed: %v", err)
 	}
-	pkts, err := codec.NewDecoder().Decode(buf[:n])
+	pkts, err := framing.NewDecoder().Decode(buf[:n])
 	if err != nil || len(pkts) != 1 || pkts[0].Type != packet.Handshake {
 		t.Fatalf("unexpected handshake response packets: %+v err=%v", pkts, err)
 	}

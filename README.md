@@ -170,7 +170,7 @@ func (m *PlayerManager) Login(s *session.Session, req *LoginRequest) error {
 
 Nano implements the **Unified Node Architecture** (`Unified`, `Seed`, `Edge`, `Domain`). Start with a single Unified process and scale horizontally by separating stateful **Edge** ingress nodes and **Domain** service nodes over gRPC without rewriting component handlers.
 
-See the [distributed chat cluster example](./examples/cluster) and the [custom remote routing example](./examples/customerroute) for complete runnable setups.
+See the [distributed chat cluster example](./examples/cluster) and the [custom remote routing example](./examples/customroute) for complete runnable setups.
 
 ## Package Layout
 
@@ -220,7 +220,7 @@ Official third-party plugins, integrations (`cluster.Discovery` backends for etc
 - [WebSocket Chat Room](./examples/demo/chat) — a complete chat server in ~100 lines of Go
 - [Tadpole Demo](./examples/demo/tadpole) — real-time multiplayer browser demo
 - [Distributed Cluster Chat](./examples/cluster) — multi-node Seed, Edge, and Chat domain services
-- [Custom Remote Service Routing](./examples/customerroute) — custom domain shard selection
+- [Custom Remote Service Routing](./examples/customroute) — custom domain shard selection
 - [Nano Mahjong Server](https://github.com/nano-ecosystem/nanoserver) — full real-world multiplayer game server
 
 ## Development

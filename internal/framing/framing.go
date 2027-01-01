@@ -18,9 +18,9 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-// Package codec implements the streaming binary packet encoder and decoder for
-// Nano's Pomelo-compatible wire framing layer.
-package codec
+// Package framing implements the streaming binary packet encoder and decoder
+// for Nano's Pomelo-compatible wire framing layer.
+package framing
 
 import (
 	"bytes"
@@ -37,7 +37,7 @@ const (
 
 // ErrPacketSizeExceeded is returned when an incoming packet header declares a
 // payload length greater than MaxPacketSize.
-var ErrPacketSizeExceeded = errors.New("codec: packet size exceeded")
+var ErrPacketSizeExceeded = errors.New("framing: packet size exceeded")
 
 // Decoder incrementally buffers incoming stream bytes and decodes complete
 // packets from the wire.

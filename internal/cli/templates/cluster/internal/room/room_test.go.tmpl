@@ -4,15 +4,15 @@ import (
 	"testing"
 
 	"github.com/nano-ecosystem/nano"
-	"github.com/nano-ecosystem/nano/mock"
-	"github.com/nano-ecosystem/nano/serialize/json"
+	"github.com/nano-ecosystem/nano/nanotest"
+	"github.com/nano-ecosystem/nano/codec"
 	"github.com/nano-ecosystem/nano/session"
 )
 
 func TestServiceJoinAndSay(t *testing.T) {
-	nano.WithSerializer(json.NewSerializer())(nil)
+	nano.WithCodec(codec.JSON())(nil)
 	svc := NewService()
-	entity := mock.NewNetworkEntity()
+	entity := nanotest.NewNetworkEntity()
 	s := session.New(entity)
 
 	if err := svc.Join(s, &JoinRequest{UID: 1001, Room: "alpha"}); err != nil {

@@ -1,4 +1,4 @@
-package tworoom
+package room
 
 import (
 	"log"

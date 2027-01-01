@@ -31,7 +31,7 @@ type alwaysTrueCondition struct{}
 
 func (alwaysTrueCondition) Check(time.Time) bool { return true }
 
-func TestNewTimer(t *testing.T) {
+func TestEveryTimer(t *testing.T) {
 	exists := struct {
 		timers        int
 		createdTimers int
@@ -46,7 +46,7 @@ func TestNewTimer(t *testing.T) {
 	var counter int64
 	timers := make([]*Timer, 0, tc)
 	for range tc {
-		timers = append(timers, NewTimer(1*time.Millisecond, func() {
+		timers = append(timers, Every(1*time.Millisecond, func() {
 			atomic.AddInt64(&counter, 1)
 		}))
 	}
@@ -80,7 +80,7 @@ func TestNewTimer(t *testing.T) {
 	}
 }
 
-func TestNewAfterTimer(t *testing.T) {
+func TestAfterTimer(t *testing.T) {
 	exists := struct {
 		timers        int
 		createdTimers int
@@ -94,7 +94,7 @@ func TestNewAfterTimer(t *testing.T) {
 	const tc = 1000
 	var counter int64
 	for range tc {
-		NewAfterTimer(1*time.Millisecond, func() {
+		After(1*time.Millisecond, func() {
 			atomic.AddInt64(&counter, 1)
 		})
 	}
@@ -120,7 +120,7 @@ func TestNewAfterTimer(t *testing.T) {
 
 func TestCondTimerAndConcurrentStop(t *testing.T) {
 	var hits atomic.Int64
-	tm := NewCondTimer(alwaysTrueCondition{}, func() {
+	tm := ScheduleCondition(alwaysTrueCondition{}, func() {
 		hits.Add(1)
 	})
 
