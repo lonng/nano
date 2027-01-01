@@ -59,7 +59,7 @@ nano.WithMetrics(&cluster.MetricsHooks{
 })
 ```
 
-또한 언제든지 `scheduler.QueueLen()`으로 전역 스케줄러 백프레셔를 확인하고, `service.Connections.Count()`로 실시간 연결 수를 조회할 수 있습니다. 재사용 가능한 Prometheus 및 OpenTelemetry 익스포터 플러그인은 [Nano Ecosystem](https://github.com/nano-ecosystem) 조직에서 관리됩니다.
+또한 언제든지 `scheduler.QueueLen()`으로 전역 스케줄러 백프레셔를 확인하고, `session.Connections.Count()`로 실시간 연결 수를 조회할 수 있습니다. 재사용 가능한 Prometheus 및 OpenTelemetry 익스포터 플러그인은 [Nano Ecosystem](https://github.com/nano-ecosystem) 조직에서 관리됩니다.
 
 ## 우아한 종료 절차
 
@@ -68,9 +68,9 @@ Nano 프로세스가 `SIGINT`, `SIGQUIT`, `SIGTERM` 시그널을 수신하거나
 1. `ready = false`로 설정하여 `/readyz`가 즉시 `503 Service Unavailable`을 반환하게 하고 로드 밸런서가 신규 트래픽 유입을 중단하도록 합니다.
 2. 컴포넌트의 `BeforeShutdown()` 및 `Shutdown()` 훅을 등록된 역순으로 실행합니다.
 3. 클러스터 하트비트 고루틴을 중지합니다.
-4. Edge/Unified 노드에서 활성 클라이언트 세션을 정리하고, 세션이 방문한 모든 Domain 노드에 `SessionClosed`를 전달한 뒤 클라이언트 연결을 닫습니다.
+4. Edge/Unified 노드에서 활성 클라이언트 세션을 정리하고, 세션이 방문한 모든 Domain 노드에 `SessionClosed`를 전달(동일 레인의 `component.SessionCloser` 정리 트리거)한 뒤 클라이언트 연결을 닫습니다.
 5. Seed 노드(또는 외부 `cluster.Discovery`)에서 노드 등록을 해제합니다.
-6. 아웃바운드 gRPC 연결 풀, 클라이언트 리스너, HTTP 상태 점검 서버를 닫고 `grpc.Server.GracefulStop()`을 호출합니다.
+6. 아웃바운드 gRPC 연결 풀, 클라이언트 리스너, HTTP 상태 점검 서버를 닫고 `grpc.Server.GracefulStop()`을 호출하며, `scheduler.Close()`와 함께 컴포넌트 스케줄러 레인들을 드레이닝합니다.
 
 ## Kubernetes 배포 예시
 

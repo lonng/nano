@@ -20,6 +20,16 @@
 | `make e2e-chaos` | `tests/e2e/docker/compose.cluster-chaos.yml` | `TestClusterChaos` | `.github/workflows/e2e-resilience.yml` |
 | `make e2e-stress` | `tests/e2e/docker/compose.cluster-sharded.yml` | `TestConcurrencyStressAndZeroLeaks` | `.github/workflows/e2e-resilience.yml` |
 
+## Go Fuzz Targets & Benchmark Suites
+
+| Suite | Package | Command |
+| --- | --- | --- |
+| Wire framing fuzzer | `internal/framing` | `go test -fuzz=FuzzDecoderDecode -fuzztime=10s ./internal/framing` |
+| Message decoder fuzzer | `internal/message` | `go test -fuzz=FuzzMessageDecode -fuzztime=10s ./internal/message` |
+| CLI manifest fuzzer | `internal/cli` | `go test -fuzz=FuzzParseManifest -fuzztime=10s ./internal/cli` |
+| All micro-benchmarks | `./...` | `make bench` (`go test -run=^$ -bench=. -benchmem ./...`) |
+| Network I/O benchmark | `benchmark/io` | `make bench-io` (`go test -v -tags benchmark ./benchmark/io`) |
+
 ## Debugging Checklist When an E2E Check Fails
 
 1. Inspect container logs uploaded or printed on failure (every E2E workflow prints `docker compose logs` on failure).

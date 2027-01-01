@@ -21,12 +21,10 @@
 package nano_test
 
 import (
-	"context"
 	"fmt"
 
 	"github.com/nano-ecosystem/nano"
 	"github.com/nano-ecosystem/nano/nanotest"
-	"github.com/nano-ecosystem/nano/scheduler"
 )
 
 func ExampleNewGroup() {
@@ -40,19 +38,4 @@ func ExampleNewGroup() {
 	fmt.Println("members:", room.Count(), "text:", string(msg))
 	// Output:
 	// members: 1 text: welcome
-}
-
-func ExampleAsync() {
-	lane := scheduler.NewLane()
-	defer lane.Close()
-
-	ctx := scheduler.WithScheduler(context.Background(), lane)
-	res := nano.Async(ctx, func(_ context.Context) (string, error) {
-		return "player-profile", nil
-	})
-
-	val, err := res.Await(ctx)
-	fmt.Println(val, err)
-	// Output:
-	// player-profile <nil>
 }

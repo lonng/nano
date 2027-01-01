@@ -8,8 +8,8 @@ This directory contains reusable [Agent Skills](https://agentskills.io) for both
 
 | Skill | Description | Entry point |
 | --- | --- | --- |
-| `nano-app-dev` | Build, configure, and unit-test real-time game servers, chat services, and stateful TCP/WebSocket servers using `github.com/nano-ecosystem/nano` | [nano-app-dev/SKILL.md](nano-app-dev/SKILL.md) |
-| `nano-cluster-architect` | Design, configure, and deploy Nano's Unified Node Architecture (`Unified`, `Seed`, `Edge`, `Domain`, pluggable `cluster.Discovery`, `Session.Sync`/`Call`/`RPC`, sharding, health probes) | [nano-cluster-architect/SKILL.md](nano-cluster-architect/SKILL.md) |
+| `nano-app-dev` | Build, configure, and unit-test real-time game servers, chat services, and stateful TCP/WebSocket servers using `github.com/nano-ecosystem/nano` (`codec`, 4-tier schedulers, `scheduler.Async`/`Actor`, `nanotest`) | [nano-app-dev/SKILL.md](nano-app-dev/SKILL.md) |
+| `nano-cluster-architect` | Design, configure, and deploy Nano's Unified Node Architecture (`Unified`, `Seed`, `Edge`, `Domain`, pluggable `cluster.Discovery`, `Session.Sync`/`Call`/`Notify`, auto dirty sync, sharding, health probes) | [nano-cluster-architect/SKILL.md](nano-cluster-architect/SKILL.md) |
 
 ### Repository Contribution (Working *on* `nano-ecosystem/nano`)
 
@@ -17,7 +17,7 @@ This directory contains reusable [Agent Skills](https://agentskills.io) for both
 | --- | --- | --- |
 | `nano-pr-author` | Prepare, verify, and open a compliant Pull Request to `github.com/nano-ecosystem/nano` (worktrees, Go style, verification loops, Conventional Commits, PR templates, CI checks) | [nano-pr-author/SKILL.md](nano-pr-author/SKILL.md) |
 | `nano-issue-author` | Draft, classify, and create well-structured Bug Reports, Feature Requests, Milestone Tracking Issues, and native GitHub Sub-Issues | [nano-issue-author/SKILL.md](nano-issue-author/SKILL.md) |
-| `nano-e2e-testing` | Write, run, and debug `-race` unit tests and `//go:build e2e` Docker Compose, chaos failover, and concurrency stress tests | [nano-e2e-testing/SKILL.md](nano-e2e-testing/SKILL.md) |
+| `nano-e2e-testing` | Write, run, and debug `-race` unit tests (`nanotest`), benchmarks (`make bench`), Go fuzz targets, and `//go:build e2e` Docker Compose, chaos failover, and concurrency stress tests | [nano-e2e-testing/SKILL.md](nano-e2e-testing/SKILL.md) |
 | `nano-docs-sync` | Update, translate, validate, and deploy Nano's 6-language documentation (`en`, `zh-CN`, `zh-TW`, `ja`, `ko`, `es`), SVGs, and Astro static site | [nano-docs-sync/SKILL.md](nano-docs-sync/SKILL.md) |
 
 ## Using These Skills

@@ -55,7 +55,7 @@ dict := map[string]uint16{
 
 nano.Listen(":3250",
 	nano.WithDictionary(dict),
-	nano.WithComponents(components),
+	nano.WithRegistry(registry),
 )
 ```
 
@@ -63,4 +63,4 @@ nano.Listen(":3250",
 
 - **於啟動時一次設定完成**：`nano.WithDictionary` 會在開始服務流量前填入 Nano 的套件層級路由表。呼叫 `nano.Listen` 後切勿再修改該 map。
 - **維持代碼唯一且穩定**：每個路由字串應對應唯一的 `uint16` 代碼（`1..65535`）。進行滾動式更新時，請為新增路由配置未使用的 ID，避免重新編號既有路由。
-- **搭配 Protocol Buffers 與寫入合併**：將 `WithDictionary` 結合 Nano 預設的 Protocol Buffers 序列化器與 `nano.WithWriteFlushInterval`，可在高頻狀態同步場景下發揮最佳吞吐效能。
+- **搭配 Protocol Buffers 與寫入合併**：將 `WithDictionary` 結合 Nano 預設的 Protocol Buffers 編解碼器（`codec.Protobuf()`）與 `nano.WithWriteFlushInterval`，可在高頻狀態同步場景下發揮最佳吞吐效能。

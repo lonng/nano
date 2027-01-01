@@ -19,7 +19,7 @@ What should happen according to Nano's documented contract.
 Exact error messages, stack traces, `-race` report, or `/stats` leak numbers.
 
 ## Environment
-- Nano version / commit: `v0.9.0` (or `git rev-parse --short HEAD`)
+- Nano version / commit: `v0.12.0` (or `git rev-parse --short HEAD`)
 - Go version: `go1.26.0`
 - OS / Arch: `linux/amd64` or `darwin/arm64`
 - Topology: unified | cluster (seed + edges + domains)

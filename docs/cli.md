@@ -65,7 +65,7 @@ nano stats --watch 2s
 | --- | --- |
 | `nano init [flags] <dir>` | Scaffold a new Nano project from a built-in or custom template |
 | `nano template list` / `export` | List embedded templates or export one for local customization |
-| `nano add component [flags] <Name>` | Generate a Nano component (`component.Base` + handler + unit test) |
+| `nano add component [flags] <Name>` | Generate a Nano component (`component.Base` + 3-arg handler + `nanotest` unit test) |
 | `nano add node [flags] <name>` | Add a `seed`, `edge`, or `domain` entrypoint and update `nano.yaml` |
 | `nano dev [flags]` | Build and run the `nano.yaml` topology locally with `/readyz` gating and hot reload |
 | `nano stats [flags] [addr...]` | Poll `/healthz`, `/readyz`, and `/stats` across `nano.yaml` nodes or explicit addresses |
@@ -82,9 +82,9 @@ Nano ships with three embedded, CI-verified templates:
 
 | Template | Mode | What You Get |
 | --- | --- | --- |
-| `unified` (default) | `unified` | Single-process **Unified** Hybrid TCP + WebSocket node with logging middleware, unified error handler, `/healthz`/`/readyz`/`/stats`, `nano.yaml`, `AGENTS.md`, and `mock`-based unit tests |
-| `cluster` | `cluster` | Multi-node **Seed + Edge + Room domain** topology with unique edge `node_id`, `Session.Sync`, `nano.yaml`, `Dockerfile`, `docker-compose.yml`, and unit tests |
-| `ws-chat` | `unified` | Minimal WebSocket chat Unified node with an embedded browser debug client |
+| `unified` (default) | `unified` | Single-process **Unified** Hybrid TCP + WebSocket node with `nano.WithCodec`, `component.SessionCloser`, logging middleware, unified error handler, `/healthz`/`/readyz`/`/stats`, `nano.yaml`, `AGENTS.md`, and `nanotest`-based unit tests |
+| `cluster` | `cluster` | Multi-node **Seed + Edge + Room domain** topology with unique edge `node_id`, automatic dirty-session sync, `component.SessionCloser`, `nano.yaml`, `Dockerfile`, `docker-compose.yml`, and `nanotest`-based unit tests |
+| `ws-chat` | `unified` | Minimal WebSocket chat Unified node (`nano.WithComponent` + `codec.JSON()`) with an embedded browser debug client and `nanotest` tests |
 
 ### Common Flags
 
@@ -96,7 +96,7 @@ nano init --template ws-chat --no-ai ./quick-demo
 
 - `--template <name>`: Built-in template (`unified`, `cluster`, `ws-chat`).
 - `--module <path>`: Go module path written to `go.mod` and `nano.yaml` (defaults to the directory name).
-- `--serializer <json|protobuf>`: Default payload serializer (`json` by default).
+- `--serializer <json|protobuf>`: Default payload codec wired via `nano.WithCodec(codec.JSON())` or `nano.WithCodec(codec.Protobuf())` (`json` by default in scaffolded projects).
 - `--no-ai`: Skip generating a project-level `AGENTS.md`.
 - `--template-dir <path>`: Render from a custom local template directory instead of a built-in template.
 - `--force`: Allow scaffolding into a non-empty directory.
@@ -157,7 +157,7 @@ nodes:
 
 ### `nano add component`
 
-Generates a ready-to-register component embedding `component.Base` alongside a `mock.NewNetworkEntity` unit test:
+Generates a ready-to-register component embedding `component.Base` with canonical 3-argument handlers alongside a `nanotest`-based unit test (`nanotest.NewSession` and `nanotest.NewRequestContext`):
 
 ```bash
 nano add component MatchMaker
@@ -170,7 +170,7 @@ Optional flags: `--dir <path>` (default `internal/service`), `--pkg <name>`, `--
 
 ### `nano add node`
 
-Generates `cmd/<name>/main.go` and appends the node to `nano.yaml` with non-conflicting ports, appropriate `depends_on`, and an automatically incremented Snowflake `node_id` for edge nodes:
+Generates `cmd/<name>/main.go` (wired with `nano.WithCodec`, `nano.WithRegistry`, and `nano.WithNodeID` for edges) and appends the node to `nano.yaml` with non-conflicting ports, appropriate `depends_on`, and an automatically incremented Snowflake `node_id` for edge nodes:
 
 ```bash
 nano add node --role domain chat
@@ -248,6 +248,7 @@ In single-shot mode (without `--watch`), `nano stats` exits `0` only when every 
 
 ## Next Steps
 
-- Read [Getting Started](./get_started.md) to dive deeper into components, handlers, sessions, and groups.
-- Read [Distributed Clustering](./clustering.md) to configure sharding, `Session.Call`, `Session.Sync`, and pluggable `cluster.Discovery`.
+- Read [Getting Started](./get_started.md) to dive deeper into components, 3-argument handlers, sessions, and groups.
+- Read [Design Patterns](./design_patterns.md) to learn 4-tier scheduling, `scheduler.Async`/`Result`, `scheduler.Actor`, and location-transparent `Session.Call`.
+- Read [Distributed Clustering](./clustering.md) to configure sharding, `Session.Call`, auto dirty sync (`Session.SyncIfDirty` / `Session.Sync`), and pluggable `cluster.Discovery`.
 - Read [Observability & Operations](./observability_and_operations.md) for Kubernetes probes and containerized E2E testing.

@@ -10,7 +10,7 @@ order: 10
 Nano 實作了一套精簡的雙層二進位傳輸協定，並與現有 Pomelo 系列用戶端完全相容：
 
 1. **封包層（Packet layer）**：在串流導向的傳輸層（TCP、TCP+TLS、WebSocket、WSS 或自訂 `cluster.Transport`）上切分獨立封包，負責交握協商、心跳保活與伺服器主動斷線。
-2. **訊息層（Message layer）**：負責編碼訊息型別、請求／回應關聯 ID、選用的字典壓縮路由代碼，以及序列化後的應用程式酬載（Protocol Buffers 或 JSON）。
+2. **訊息層（Message layer）**：負責編碼訊息型別、請求／回應關聯 ID、選用的字典壓縮路由代碼，以及經編解碼器編碼的應用程式酬載（透過 `codec.Protobuf()` 使用 Protocol Buffers 或透過 `codec.JSON()` 使用 JSON）。
 
 ![Nano 協定分層](../images/data-trans.svg)
 
@@ -27,7 +27,7 @@ Nano 實作了一套精簡的雙層二進位傳輸協定，並與現有 Pomelo �
 | 欄位 | 大小 | 編碼與限制 |
 | --- | --- | --- |
 | `type` | 1 位元組 | 無號封包型別（`0x01`–`0x05`）。若超出此範圍，解碼器將回傳 `packet.ErrWrongPacketType` 並關閉連線。 |
-| `length` | 3 位元組 | 無號 24 位元大端序酬載長度（單位：位元組，`0 <= length <= 65536`）。若超過 `codec.MaxPacketSize`（64 KiB），將以 `codec.ErrPacketSizeExceeded` 關閉連線。 |
+| `length` | 3 位元組 | 無號 24 位元大端序酬載長度（單位：位元組，`0 <= length <= 65536`）。若超過 `framing.MaxPacketSize`（64 KiB，`internal/framing`），將以 `framing.ErrPacketSizeExceeded` 關閉連線。 |
 | `body` | `length` 位元組 | 二進位酬載（當 `length == 0` 時為空）。 |
 
 封包型別一覽：
@@ -120,7 +120,7 @@ Nano 實作了一套精簡的雙層二進位傳輸協定，並與現有 Pomelo �
 
 - 伺服器每隔一個 `Heartbeat` 間隔（`nano.WithHeartbeatInterval`，預設 `30s`）發送一次 `Heartbeat` 封包。
 - 用戶端須回覆 `Heartbeat`（任何收到的有效封包皆會同時更新 Session 的 `lastAt` 時間戳記）。
-- 若超過 `2 * Heartbeat` 未收到任何封包，伺服器會關閉連線並觸發 `session.Lifetime.OnClosed`。
+- 若超過 `2 * Heartbeat` 未收到任何封包，伺服器會關閉連線並觸發 `component.SessionCloser`（於各元件自身的排程車道上）與 `session.Lifetime.OnClosed`。
 
 ### Kick 封包
 

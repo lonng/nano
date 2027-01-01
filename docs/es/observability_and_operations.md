@@ -59,7 +59,7 @@ nano.WithMetrics(&cluster.MetricsHooks{
 })
 ```
 
-También puedes consultar la contrapresión global del planificador en cualquier momento con `scheduler.QueueLen()` y el recuento de conexiones activas con `service.Connections.Count()`. Los exportadores reutilizables para Prometheus y OpenTelemetry se alojan en la organización [Nano Ecosystem](https://github.com/nano-ecosystem).
+También puedes consultar la contrapresión global del planificador en cualquier momento con `scheduler.QueueLen()` y el recuento de conexiones activas con `session.Connections.Count()`. Los exportadores reutilizables para Prometheus y OpenTelemetry se alojan en la organización [Nano Ecosystem](https://github.com/nano-ecosystem).
 
 ## Secuencia de cierre ordenado
 
@@ -68,9 +68,9 @@ Cuando un proceso Nano recibe `SIGINT`, `SIGQUIT` o `SIGTERM` (o cuando se llama
 1. Establece `ready = false` para que `/readyz` devuelva inmediatamente `503 Service Unavailable` y los balanceadores de carga dejen de enviar tráfico nuevo.
 2. Ejecuta los hooks `BeforeShutdown()` y `Shutdown()` de los componentes en orden inverso al de registro.
 3. Detiene las goroutines de heartbeat del clúster.
-4. En los nodos Edge y Unified, drena las sesiones activas de clientes, entrega `SessionClosed` a todos los nodos Domain visitados y cierra las conexiones de cliente.
+4. En los nodos Edge y Unified, drena las sesiones activas de clientes, entrega `SessionClosed` a todos los nodos Domain visitados (activando la limpieza `component.SessionCloser` en el mismo carril) y cierra las conexiones de cliente.
 5. Da de baja el nodo en el nodo Seed (o en el proveedor externo `cluster.Discovery`).
-6. Cierra los pools de conexiones gRPC salientes, los listeners de clientes, el servidor HTTP de sondas de salud y llama a `grpc.Server.GracefulStop()`.
+6. Cierra los pools de conexiones gRPC salientes, los listeners de clientes, el servidor HTTP de sondas de salud, llama a `grpc.Server.GracefulStop()` y drena los carriles del planificador de componentes junto con `scheduler.Close()`.
 
 ## Ejemplo de despliegue en Kubernetes
 

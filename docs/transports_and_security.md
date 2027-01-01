@@ -7,44 +7,44 @@ order: 20
 
 # Transports & Security
 
-Nano decouples client transport listeners from its binary packet codec and component runtime, allowing you to serve native mobile/desktop TCP clients, browser WebSocket clients, and custom stream transports from the same Go handlers.
+Nano decouples client transport listeners from its binary packet framing and component runtime, allowing you to serve native mobile/desktop TCP clients, browser WebSocket clients, and custom stream transports from the same Go handlers.
 
 ## Supported Client Transports
 
 | Mode | Configuration | Use Case |
 | --- | --- | --- |
-| **Raw TCP** (default) | `nano.WithWebSocket(false)` | Native mobile, desktop, and Unity/Unreal game clients. |
-| **Native TCP + TLS 1.2+** | `nano.WithTLSConfig(cert, key)` | Encrypted TCP connections enforcing TLS 1.2 minimum without a sidecar proxy. |
-| **WebSocket (WS / WSS)** | `nano.WithWebSocket(true)` + `nano.WithWSPath("/nano")` (+ `WithTLSConfig` for WSS) | Browser, HTML5, Cocos Creator, and mini-program clients. |
-| **Hybrid Single-Port TCP + WS** | `nano.WithHybridTransport(true)` + `nano.WithWSPath("/nano")` | Serve both raw TCP and WebSocket clients simultaneously on a single listen port. |
+| **Raw TCP** (default) | Default (omit `WithWebSocket` / `WithHybridTransport`) | Native mobile, desktop, and Unity/Unreal game clients. |
+| **Native TCP + TLS 1.2+** | `nano.WithTLS(cert, key)` | Encrypted TCP connections enforcing TLS 1.2 minimum without a sidecar proxy. |
+| **WebSocket (WS / WSS)** | `nano.WithWebSocket()` + `nano.WithWSPath("/nano")` (+ `nano.WithTLS` for WSS) | Browser, HTML5, Cocos Creator, and mini-program clients. |
+| **Hybrid Single-Port TCP + WS** | `nano.WithHybridTransport()` + `nano.WithWSPath("/nano")` | Serve both raw TCP and WebSocket clients simultaneously on a single listen port. |
 | **Pluggable `cluster.Transport`** | `nano.WithTransport(t)` | Custom stream transports such as KCP, QUIC, or Unix domain sockets. |
 
 ### Single-Port Hybrid TCP + WebSocket
 
-When `nano.WithHybridTransport(true)` is enabled, Nano peeks the initial bytes of each incoming connection:
+When `nano.WithHybridTransport()` is enabled, Nano peeks the initial bytes of each incoming connection:
 
 - Connections beginning with an HTTP upgrade request (`GET `) are routed automatically to the WebSocket upgrader at `WithWSPath`.
 - All other connections are handled directly by the raw TCP packet decoder.
 
 ```go
 nano.Listen(":24590",
-	nano.WithHybridTransport(true),
+	nano.WithHybridTransport(),
 	nano.WithWSPath("/nano"),
-	nano.WithCheckOriginFunc(func(r *http.Request) bool {
+	nano.WithCheckOrigin(func(r *http.Request) bool {
 		return r.Header.Get("Origin") == "https://game.example.com"
 	}),
-	nano.WithComponents(components),
+	nano.WithRegistry(registry),
 )
 ```
 
 ### Native TCP TLS & WSS
 
-Pass `nano.WithTLSConfig(certFile, keyFile)` to enable TLS 1.2+ on both raw TCP listeners and WebSocket (`wss://`) listeners:
+Pass `nano.WithTLS(certFile, keyFile)` to enable TLS 1.2+ on both raw TCP listeners and WebSocket (`wss://`) listeners:
 
 ```go
 nano.Listen(":3251",
-	nano.WithTLSConfig("/etc/certs/server.crt", "/etc/certs/server.key"),
-	nano.WithComponents(components),
+	nano.WithTLS("/etc/certs/server.crt", "/etc/certs/server.key"),
+	nano.WithRegistry(registry),
 )
 ```
 
@@ -57,7 +57,7 @@ nano.Listen(":3250",
 	nano.WithTransport(cluster.TransportFunc(func(addr string) (net.Listener, error) {
 		return kcp.ListenWithOptions(addr, nil, 10, 3)
 	})),
-	nano.WithComponents(components),
+	nano.WithRegistry(registry),
 )
 ```
 
@@ -78,17 +78,17 @@ nano.Listen(":3250",
 	nano.WithSingleSession("duplicate login"),
 	nano.WithWriteBacklog(128),
 	nano.WithWriteFlushInterval(10*time.Millisecond),
-	nano.WithComponents(components),
+	nano.WithRegistry(registry),
 )
 ```
 
 ### Guard Behavior Summary
 
-- **`WithMaxConnections(n)`**: Tracks live connections via `service.Connections`. Connections exceeding `n` are closed immediately before session allocation, and the counter decrements accurately on disconnect.
+- **`WithMaxConnections(n)`**: Tracks live connections via `session.Connections`. Connections exceeding `n` are closed immediately before session allocation, and the counter decrements accurately on disconnect.
 - **`WithHandshakeTimeout(d)`**: Applies a read deadline to newly accepted connections until `HandshakeAck` arrives, preventing slowloris / idle-socket exhaustion.
 - **`WithIPFilter(fn)`**: Runs immediately upon `Accept()`; returning `false` closes the socket before incrementing connection metrics or allocating a session.
-- **Frame Validation**: Incoming packets with invalid types (`< 0x01` or `> 0x05`) or declaring lengths larger than `codec.MaxPacketSize` (64 KiB) immediately disconnect the offending client.
-- **`WithWriteBacklog(n)`**: Bounds each session's outbound send queue (default `16`). Slow consumers fail fast with `cluster.ErrBufferExceed` rather than growing unbounded memory.
+- **Frame Validation**: Incoming packets with invalid types (`< 0x01` or `> 0x05`) or declaring lengths larger than `framing.MaxPacketSize` (64 KiB, `internal/framing`) immediately disconnect the offending client.
+- **`WithWriteBacklog(n)`**: Bounds each session's outbound send queue (default `16`). Slow consumers fail fast with `cluster.ErrSendBufferFull` rather than growing unbounded memory.
 - **`WithWriteFlushInterval(d)`**: Coalesces outbound TCP writes per session and flushes every `d` (or immediately when buffered bytes reach 64 KiB), cutting syscall overhead under high broadcast fan-out.
 
 ## Handshake Authentication & Version Enforcement
@@ -111,7 +111,7 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 			Message: "please update your client to 1.2.0+",
 		}
 	}
-	return map[string]any{"serverVersion": "0.9.0"}, nil
+	return map[string]any{"serverVersion": "0.12.0"}, nil
 })
 ```
 

@@ -10,7 +10,7 @@ order: 10
 Nano implements a compact, two-layer binary wire protocol compatible with existing Pomelo-family clients:
 
 1. **Packet layer**: Frames discrete packets over stream-oriented transports (TCP, TCP+TLS, WebSocket, WSS, or custom `cluster.Transport`), managing handshake negotiation, heartbeats, and server-initiated disconnects.
-2. **Message layer**: Encodes message types, request/response correlation IDs, optional dictionary-compressed route identifiers, and serialized application payloads (Protocol Buffers or JSON).
+2. **Message layer**: Encodes message types, request/response correlation IDs, optional dictionary-compressed route identifiers, and codec-encoded application payloads (Protocol Buffers via `codec.Protobuf()` or JSON via `codec.JSON()`).
 
 ![Nano Protocol Layers](images/data-trans.svg)
 
@@ -27,7 +27,7 @@ Every packet begins with a fixed 4-byte header followed by a variable-length pay
 | Field | Size | Encoding & Constraints |
 | --- | --- | --- |
 | `type` | 1 byte | Unsigned packet type (`0x01`–`0x05`). Any value outside this range causes the decoder to return `packet.ErrWrongPacketType` and close the connection. |
-| `length` | 3 bytes | Unsigned 24-bit big-endian payload length in bytes (`0 <= length <= 65536`). Exceeding `codec.MaxPacketSize` (64 KiB) closes the connection with `codec.ErrPacketSizeExceeded`. |
+| `length` | 3 bytes | Unsigned 24-bit big-endian payload length in bytes (`0 <= length <= 65536`). Exceeding `framing.MaxPacketSize` (64 KiB, `internal/framing`) closes the connection with `framing.ErrPacketSizeExceeded`. |
 | `body` | `length` bytes | Binary payload (empty when `length == 0`). |
 
 Packet types:
@@ -120,7 +120,7 @@ A `Heartbeat` (`0x03`) packet has an empty body (`length = 0`).
 
 - The server sends a `Heartbeat` packet every `Heartbeat` interval (`nano.WithHeartbeatInterval`, default `30s`).
 - Clients reply with `Heartbeat` (any incoming valid packet also refreshes the session's `lastAt` timestamp).
-- If no packet arrives for more than `2 * Heartbeat`, the server closes the connection and triggers `session.Lifetime.OnClosed`.
+- If no packet arrives for more than `2 * Heartbeat`, the server closes the connection and triggers `component.SessionCloser` (on each component's scheduler lane) and `session.Lifetime.OnClosed`.
 
 ### Kick Packet
 

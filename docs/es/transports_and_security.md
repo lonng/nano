@@ -7,44 +7,44 @@ order: 20
 
 # Transportes y seguridad
 
-Nano desacopla los listeners de transporte de cliente de su códec binario de paquetes y de su entorno de ejecución de componentes, permitiéndote atender clientes nativos TCP móviles o de escritorio, clientes WebSocket en navegador y transportes de flujo personalizados con exactamente los mismos manejadores en Go.
+Nano desacopla los listeners de transporte de cliente de su entramado binario de paquetes y de su entorno de ejecución de componentes, permitiéndote atender clientes nativos TCP móviles o de escritorio, clientes WebSocket en navegador y transportes de flujo personalizados con exactamente los mismos manejadores en Go.
 
 ## Transportes de cliente compatibles
 
 | Modo | Configuración | Caso de uso |
 | --- | --- | --- |
-| **TCP puro** (predeterminado) | `nano.WithWebSocket(false)` | Clientes nativos móviles, de escritorio y juegos en Unity/Unreal. |
-| **TCP nativo + TLS 1.2+** | `nano.WithTLSConfig(cert, key)` | Conexiones TCP cifradas que exigen TLS 1.2 como mínimo sin necesidad de un proxy sidecar. |
-| **WebSocket (WS / WSS)** | `nano.WithWebSocket(true)` + `nano.WithWSPath("/nano")` (+ `WithTLSConfig` para WSS) | Navegadores, HTML5, Cocos Creator y miniaplicaciones. |
-| **Híbrido TCP + WS en un solo puerto** | `nano.WithHybridTransport(true)` + `nano.WithWSPath("/nano")` | Atiende simultáneamente clientes TCP puro y WebSocket en un único puerto de escucha. |
+| **TCP puro** (predeterminado) | Predeterminado (omite `WithWebSocket` / `WithHybridTransport`) | Clientes nativos móviles, de escritorio y juegos en Unity/Unreal. |
+| **TCP nativo + TLS 1.2+** | `nano.WithTLS(cert, key)` | Conexiones TCP cifradas que exigen TLS 1.2 como mínimo sin necesidad de un proxy sidecar. |
+| **WebSocket (WS / WSS)** | `nano.WithWebSocket()` + `nano.WithWSPath("/nano")` (+ `nano.WithTLS` para WSS) | Navegadores, HTML5, Cocos Creator y miniaplicaciones. |
+| **Híbrido TCP + WS en un solo puerto** | `nano.WithHybridTransport()` + `nano.WithWSPath("/nano")` | Atiende simultáneamente clientes TCP puro y WebSocket en un único puerto de escucha. |
 | **`cluster.Transport` intercambiable** | `nano.WithTransport(t)` | Transportes de flujo personalizados como KCP, QUIC o sockets de dominio Unix. |
 
 ### Híbrido TCP + WebSocket en un solo puerto
 
-Cuando se activa `nano.WithHybridTransport(true)`, Nano inspecciona los primeros bytes de cada conexión entrante:
+Cuando se activa `nano.WithHybridTransport()`, Nano inspecciona los primeros bytes de cada conexión entrante:
 
 - Las conexiones que comienzan con una solicitud HTTP de actualización (`GET `) se redirigen automáticamente al actualizador WebSocket configurado en `WithWSPath`.
 - El resto de las conexiones son procesadas directamente por el decodificador de paquetes TCP puro.
 
 ```go
 nano.Listen(":24590",
-	nano.WithHybridTransport(true),
+	nano.WithHybridTransport(),
 	nano.WithWSPath("/nano"),
-	nano.WithCheckOriginFunc(func(r *http.Request) bool {
+	nano.WithCheckOrigin(func(r *http.Request) bool {
 		return r.Header.Get("Origin") == "https://game.example.com"
 	}),
-	nano.WithComponents(components),
+	nano.WithRegistry(registry),
 )
 ```
 
 ### TCP TLS nativo y WSS
 
-Pasa `nano.WithTLSConfig(certFile, keyFile)` para habilitar TLS 1.2+ tanto en listeners TCP puros como en listeners WebSocket (`wss://`):
+Pasa `nano.WithTLS(certFile, keyFile)` para habilitar TLS 1.2+ tanto en listeners TCP puros como en listeners WebSocket (`wss://`):
 
 ```go
 nano.Listen(":3251",
-	nano.WithTLSConfig("/etc/certs/server.crt", "/etc/certs/server.key"),
-	nano.WithComponents(components),
+	nano.WithTLS("/etc/certs/server.crt", "/etc/certs/server.key"),
+	nano.WithRegistry(registry),
 )
 ```
 
@@ -57,7 +57,7 @@ nano.Listen(":3250",
 	nano.WithTransport(cluster.TransportFunc(func(addr string) (net.Listener, error) {
 		return kcp.ListenWithOptions(addr, nil, 10, 3)
 	})),
-	nano.WithComponents(components),
+	nano.WithRegistry(registry),
 )
 ```
 
@@ -78,17 +78,17 @@ nano.Listen(":3250",
 	nano.WithSingleSession("duplicate login"),
 	nano.WithWriteBacklog(128),
 	nano.WithWriteFlushInterval(10*time.Millisecond),
-	nano.WithComponents(components),
+	nano.WithRegistry(registry),
 )
 ```
 
 ### Resumen del comportamiento de las protecciones
 
-- **`WithMaxConnections(n)`**: Contabiliza las conexiones activas mediante `service.Connections`. Las conexiones que superan `n` se cierran de inmediato antes de reservar una sesión, y el contador se decrementa con precisión al desconectarse.
+- **`WithMaxConnections(n)`**: Contabiliza las conexiones activas mediante `session.Connections`. Las conexiones que superan `n` se cierran de inmediato antes de reservar una sesión, y el contador se decrementa con precisión al desconectarse.
 - **`WithHandshakeTimeout(d)`**: Aplica un tiempo límite de lectura a las conexiones recién aceptadas hasta que llega `HandshakeAck`, evitando ataques slowloris y el agotamiento por sockets inactivos.
 - **`WithIPFilter(fn)`**: Se ejecuta inmediatamente tras `Accept()`; devolver `false` cierra el socket antes de incrementar las métricas de conexión o crear una sesión.
-- **Validación de tramas**: Los paquetes entrantes con tipos no válidos (`< 0x01` o `> 0x05`) o con longitudes declaradas mayores que `codec.MaxPacketSize` (64 KiB) desconectan de inmediato al cliente infractor.
-- **`WithWriteBacklog(n)`**: Acota la cola de envío saliente de cada sesión (`16` por defecto). Los consumidores lentos fallan rápidamente con `cluster.ErrBufferExceed` en lugar de consumir memoria de forma ilimitada.
+- **Validación de tramas**: Los paquetes entrantes con tipos no válidos (`< 0x01` o `> 0x05`) o con longitudes declaradas mayores que `framing.MaxPacketSize` (64 KiB, `internal/framing`) desconectan de inmediato al cliente infractor.
+- **`WithWriteBacklog(n)`**: Acota la cola de envío saliente de cada sesión (`16` por defecto). Los consumidores lentos fallan rápidamente con `cluster.ErrSendBufferFull` en lugar de consumir memoria de forma ilimitada.
 - **`WithWriteFlushInterval(d)`**: Agrupa (coalesce) las escrituras TCP salientes por sesión y las vacía cada `d` (o inmediatamente cuando los bytes en búfer alcanzan 64 KiB), reduciendo la sobrecarga de llamadas al sistema en escenarios de alta difusión masiva.
 
 ## Autenticación en el handshake y control de versiones
@@ -111,7 +111,7 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 			Message: "please update your client to 1.2.0+",
 		}
 	}
-	return map[string]any{"serverVersion": "0.9.0"}, nil
+	return map[string]any{"serverVersion": "0.12.0"}, nil
 })
 ```
 

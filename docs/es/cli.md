@@ -65,7 +65,7 @@ nano stats --watch 2s
 | --- | --- |
 | `nano init [flags] <dir>` | Inicializa un nuevo proyecto Nano a partir de una plantilla integrada o personalizada |
 | `nano template list` / `export` | Lista las plantillas integradas o exporta una para personalizarla localmente |
-| `nano add component [flags] <Name>` | Genera un componente de Nano (`component.Base` + manejador + prueba unitaria) |
+| `nano add component [flags] <Name>` | Genera un componente de Nano (`component.Base` + manejador de 3 argumentos + prueba unitaria con `nanotest`) |
 | `nano add node [flags] <name>` | Añade un punto de entrada `seed`, `edge` o `domain` y actualiza `nano.yaml` |
 | `nano dev [flags]` | Compila y ejecuta localmente la topología de `nano.yaml` con espera `/readyz` y recarga en caliente |
 | `nano stats [flags] [addr...]` | Consulta `/healthz`, `/readyz` y `/stats` en todos los nodos de `nano.yaml` o en direcciones explícitas |
@@ -82,9 +82,9 @@ Nano incluye tres plantillas integradas y verificadas en CI:
 
 | Plantilla | Modo | Qué incluye |
 | --- | --- | --- |
-| `unified` (predeterminada) | `unified` | Nodo **Unified** de un solo proceso híbrido TCP + WebSocket con middleware de registro, manejador unificado de errores, `/healthz`/`/readyz`/`/stats`, `nano.yaml`, `AGENTS.md` y pruebas unitarias basadas en `mock` |
-| `cluster` | `cluster` | Topología multinodo **Seed + Edge + dominio Room** con `node_id` único para cada nodo Edge, `Session.Sync`, `nano.yaml`, `Dockerfile`, `docker-compose.yml` y pruebas unitarias |
-| `ws-chat` | `unified` | Nodo Unified minimalista de chat por WebSocket con un cliente de depuración integrado para navegador |
+| `unified` (predeterminada) | `unified` | Nodo **Unified** de un solo proceso híbrido TCP + WebSocket con `nano.WithCodec`, `component.SessionCloser`, middleware de registro, manejador unificado de errores, `/healthz`/`/readyz`/`/stats`, `nano.yaml`, `AGENTS.md` y pruebas unitarias basadas en `nanotest` |
+| `cluster` | `cluster` | Topología multinodo **Seed + Edge + dominio Room** con `node_id` único para cada nodo Edge, sincronización automática de sesiones modificadas, `component.SessionCloser`, `nano.yaml`, `Dockerfile`, `docker-compose.yml` y pruebas unitarias basadas en `nanotest` |
+| `ws-chat` | `unified` | Nodo Unified minimalista de chat por WebSocket (`nano.WithComponent` + `codec.JSON()`) con un cliente de depuración integrado para navegador y pruebas con `nanotest` |
 
 ### Flags comunes
 
@@ -96,7 +96,7 @@ nano init --template ws-chat --no-ai ./quick-demo
 
 - `--template <name>`: Plantilla integrada (`unified`, `cluster`, `ws-chat`).
 - `--module <path>`: Ruta del módulo de Go escrita en `go.mod` y `nano.yaml` (por defecto usa el nombre del directorio).
-- `--serializer <json|protobuf>`: Serializador de carga útil predeterminado (`json` por defecto).
+- `--serializer <json|protobuf>`: Códec de carga útil predeterminado configurado mediante `nano.WithCodec(codec.JSON())` o `nano.WithCodec(codec.Protobuf())` (`json` por defecto en proyectos generados).
 - `--no-ai`: Omite la generación de un archivo `AGENTS.md` a nivel de proyecto.
 - `--template-dir <path>`: Renderiza desde un directorio de plantilla local personalizado en lugar de una plantilla integrada.
 - `--force`: Permite inicializar un proyecto dentro de un directorio no vacío.
@@ -157,7 +157,7 @@ nodes:
 
 ### `nano add component`
 
-Genera un componente listo para registrar que incrusta `component.Base`, junto con una prueba unitaria basada en `mock.NewNetworkEntity`:
+Genera un componente listo para registrar que incrusta `component.Base` con manejadores canónicos de 3 argumentos, junto con una prueba unitaria basada en `nanotest` (`nanotest.NewSession` y `nanotest.NewRequestContext`):
 
 ```bash
 nano add component MatchMaker
@@ -170,7 +170,7 @@ Flags opcionales: `--dir <path>` (`internal/service` por defecto), `--pkg <name>
 
 ### `nano add node`
 
-Genera `cmd/<name>/main.go` y añade el nodo a `nano.yaml` con puertos sin conflictos, las dependencias `depends_on` adecuadas y un `node_id` Snowflake incrementado automáticamente para los nodos Edge:
+Genera `cmd/<name>/main.go` (configurado con `nano.WithCodec`, `nano.WithRegistry` y `nano.WithNodeID` para nodos Edge) y añade el nodo a `nano.yaml` con puertos sin conflictos, las dependencias `depends_on` adecuadas y un `node_id` Snowflake incrementado automáticamente para los nodos Edge:
 
 ```bash
 nano add node --role domain chat
@@ -248,6 +248,7 @@ En modo de consulta única (sin `--watch`), `nano stats` termina con código de 
 
 ## Próximos pasos
 
-- Lee [Primeros pasos](./get_started.md) para profundizar en componentes, manejadores, sesiones y grupos.
-- Lee [Clúster distribuido](./clustering.md) para configurar el particionamiento (sharding), `Session.Call`, `Session.Sync` y `cluster.Discovery` intercambiable.
+- Lee [Primeros pasos](./get_started.md) para profundizar en componentes, manejadores de 3 argumentos, sesiones y grupos.
+- Lee [Patrones de diseño](./design_patterns.md) para aprender planificación en 4 niveles, `scheduler.Async`/`Result`, `scheduler.Actor` y `Session.Call` transparente a la ubicación.
+- Lee [Clúster distribuido](./clustering.md) para configurar el particionamiento (sharding), `Session.Call`, sincronización automática de sesiones modificadas (`Session.SyncIfDirty` / `Session.Sync`) y `cluster.Discovery` intercambiable.
 - Lee [Observabilidad y operaciones](./observability_and_operations.md) para sondas de Kubernetes y pruebas E2E en contenedores.

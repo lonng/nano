@@ -15,10 +15,10 @@ Nano は **Unified Node Architecture** を採用しています。すべての�
 
 | 役割 | 設定 | 責務 |
 | --- | --- | --- |
-| **Unified** | `nano.Listen(addr, nano.WithComponents(...))`（または弾力的なスケールアウト向けに `nano.WithSeed()` + `nano.WithClientAddr(...)` を追加） | 単一プロセス内でクライアントイングレスとすべてのドメインコンポーネントを実行します。デフォルトモードでは gRPC サーバーを起動せず、シリアライズオーバーヘッドゼロでローカルディスパッチします。 |
-| **Seed** | `nano.WithSeed()` | 組み込みクラスターコントロールプレーン。クラスターメンバーシップを管理し、`NewMember` / `DelMember` 更新をブロードキャストします。ピアのハートビートを監視し（`4 * Heartbeat` で除外）、Seed 再起動後のピア自動修復も処理します。ビジネストラフィックは一切運ばず、`nano.WithDiscovery` で完全に置き換えることも可能です。 |
+| **Unified** | `nano.Listen(addr, nano.WithRegistry(...))` / `nano.WithComponent(...)`（または弾力的なスケールアウト向けに `nano.WithSeed()` + `nano.WithClientAddr(...)` を追加） | 単一プロセス内でクライアントイングレスとすべてのドメインコンポーネントを実行します。デフォルトモードでは gRPC サーバーを起動せず、`s.Call` は RPC オーバーヘッドゼロで対象コンポーネントのスケジューラーレーンへローカルディスパッチします。 |
+| **Seed** | `nano.WithSeed()` | 組み込みクラスターコントロールプレーン。クラスターメンバーシップを管理し、`NewMember` / `DelMember` 更新をブロードキャストします。ピアのハートビートを監視し（`4 * Heartbeat` で除外、任意の `nano.WithOnMemberRemoved` フックを呼び出し）、Seed 再起動後のピア自動修復も処理します。ビジネストラフィックは一切運ばず、`nano.WithDiscovery` で完全に置き換えることも可能です。 |
 | **Edge** | `nano.WithSeedAddr(seed)`（または `nano.WithDiscovery`）+ `nano.WithClientAddr(addr)` | TCP、TLS、WebSocket、WSS、Hybrid、またはカスタム `cluster.Transport` のクライアント接続を終端するステートフルなトランスポートイングレス。ハンドシェイク／ハートビートを実行し、Snowflake セッション ID を割り当て、リモートルートを gRPC 経由で転送し、`HandleBatchPush` ブロードキャストをファンアウトします。 |
-| **Domain** | `nano.WithSeedAddr(seed)`（または `nano.WithDiscovery`）+ `nano.WithComponents(...)`（`ClientAddr` なし） | ステートフルまたはステートレスなドメインコンポーネント（`Room`、`Match`、`Inventory`、`Chat` など）をホストする内部クラスターノード。接続元の Edge ノード経由でクライアントへ透過的に応答・プッシュ・連携します。 |
+| **Domain** | `nano.WithSeedAddr(seed)`（または `nano.WithDiscovery`）+ `nano.WithRegistry(...)` / `nano.WithComponent(...)`（`ClientAddr` なし） | ステートフルまたはステートレスなドメインコンポーネント（`Room`、`Match`、`Inventory`、`Chat` など）をホストする内部クラスターノード。接続元の Edge ノード経由でクライアントへ透過的に応答・プッシュ・連携します。 |
 
 > [!IMPORTANT]
 > 複数の Edge ノードを稼働させる場合は、クラスター全体でセッション ID のグローバル一意性を保証するため、各 Edge に `nano.WithNodeID(id)` で一意な Snowflake ノード ID を割り当ててください。
@@ -26,7 +26,7 @@ Nano は **Unified Node Architecture** を採用しています。すべての�
 ## サポートされるデプロイトポロジー
 
 1. **Unified（単一プロセス・フルスタック）**: 1 つのプロセスでクライアント接続とすべてのドメインコンポーネントを gRPC オーバーヘッドゼロで処理します。ローカル開発、インディーゲーム、プロセス単位でシャード分割されたレルム構成に最適です。
-2. **Elastic Unified（単一プロセス開始・スケールアウト対応）**: `nano.WithSeed()` + `nano.WithClientAddr(addr)` + `nano.WithComponents(...)` を 1 プロセスに組み合わせます。初期は単一バイナリで稼働させ、トラフィック増加時にその `ServiceAddr` を向いた `Edge` や `Domain` ノードを後から追加接続できます。
+2. **Elastic Unified（単一プロセス開始・スケールアウト対応）**: `nano.WithSeed()` + `nano.WithClientAddr(addr)` + `nano.WithRegistry(...)`（または `nano.WithComponent(...)`）を 1 プロセスに組み合わせます。初期は単一バイナリで稼働させ、トラフィック増加時にその `ServiceAddr` を向いた `Edge` や `Domain` ノードを後から追加接続できます。
 3. **Seed Cluster（外部依存ゼロの 3 層クラスター）**: 専用の `Seed` コントロールプレーン + 水平スケールする `Edge` イングレス + 水平シャード化された `Domain` ノードが gRPC メッシュ上で直接通信します。
 4. **Discovery Mesh（クラウドネイティブ／Seed レスクラスター）**: 組み込みの `Seed` を完全に省略し、すべての `Edge` および `Domain` ノードに `nano.WithDiscovery(d)`（etcd、Consul、NATS、または Kubernetes Endpoints）を構成します。
 
@@ -47,7 +47,7 @@ nano.Listen("seed:24560",
 nano.Listen("room-1:24562",
 	nano.WithSeedAddr("seed:24560", 500*time.Millisecond),
 	nano.WithLabel("room-1"),
-	nano.WithComponents(roomComponents),
+	nano.WithComponent(&Room{}),
 	nano.WithHealthAddr(":28082"),
 )
 
@@ -55,15 +55,15 @@ nano.Listen("room-1:24562",
 nano.Listen("edge-1:24561",
 	nano.WithSeedAddr("seed:24560", 500*time.Millisecond),
 	nano.WithClientAddr(":24590"),
-	nano.WithHybridTransport(true),
+	nano.WithHybridTransport(),
 	nano.WithNodeID(1),
 	nano.WithLabel("edge-1"),
-	nano.WithComponents(edgeComponents),
+	nano.WithRegistry(edgeRegistry),
 	nano.WithHealthAddr(":28081"),
 )
 ```
 
-## セッション情報の正確なミラーリングと `Session.Sync()`
+## セッション情報の正確なミラーリングと自動 `Session.Sync()`
 
 Edge ノードがクライアントからのリクエストや通知を Domain ノードへ転送する際、Nano は Domain 側の `*session.Session` にクライアント本来の識別情報をミラーリングします。
 
@@ -71,28 +71,29 @@ Edge ノードがクライアントからのリクエストや通知を Domain �
 - `s.UID()` にはバインド済みのユーザー ID が反映されます。
 - `s.RemoteAddr()` は実際のクライアントのネットワークアドレスを返します（`0.0.0.0:0` にはなりません）。
 
-Domain ノード上で UID をバインド（`s.Bind(uid)`）した場合や、接続元の Edge ノードへ永続化したいセッション KV 状態（`s.Set("tier", "vip")`）を更新した場合は、**`s.Sync()`** を呼び出してください。
+Domain ハンドラー内で UID をバインド（`s.Bind(uid)`）したり、セッションのキーバリュー状態を更新（`s.Set`、`s.Delete`、`s.Restore`、`s.Clear`）したりすると、セッション自身がダーティとしてマークされ、ハンドラーの完了後に Nano が自動的に **`s.SyncIfDirty()`** を呼び出して変更を接続元の Edge ノードへ永続化します。手動で **`s.Sync()`** を呼び出す必要があるのは、ハンドラー途中で即座に同期したい場合（たとえば下流の呼び出し前）や、タイマー／非同期コールバック内から変更を行った場合だけです。
 
 ```go
-func (r *Room) Join(s *session.Session, req *JoinReq) error {
+func (r *Room) Join(ctx context.Context, s *session.Session, req *JoinReq) (*JoinResp, error) {
 	if err := s.Bind(req.UID); err != nil {
-		return err
+		return nil, err
 	}
 	s.Set("room", req.Room)
-	if err := s.Sync(); err != nil {
-		return err
-	}
-	return s.Response(&JoinResp{UID: s.UID()})
+	// このハンドラーの完了後、Nano が自動的に s.SyncIfDirty() を呼び出します。
+	return &JoinResp{UID: s.UID()}, nil
 }
 ```
 
-## セッションスコープのサービス間 RPC：`Session.Call` と `Session.RPC`
+## ロケーション透過な呼び出しと通知：`Session.Call` と `Session.Notify`
 
-Nano におけるノード間呼び出しはすべて `*session.Session` に紐付けられており、ユーザー所有権、ルーティングアフィニティ、ライフサイクルのクリーンアップが一貫して維持されます。
+Nano におけるサービス間呼び出しはすべて `*session.Session` に紐付けられており、対象コンポーネントが同一プロセス上にあってもリモート Domain ノード上にあっても、ユーザー所有権、ルーティングアフィニティ、ライフサイクルのクリーンアップが一貫して維持されます。
 
 ### 同期リクエスト・レスポンス（`s.Call`）
 
-別サービス（Edge → Domain または Domain → Domain）から型付きレスポンスや構造化されたリモートエラーを取得したい場合は、`s.Call(ctx, route, req, &resp)` を使用します。
+別コンポーネント（Unified プロセス内、Edge → Domain、または Domain → Domain）から型付きレスポンスや構造化されたエラーを取得したい場合は、`s.Call(ctx, route, req, &resp)` を使用します。
+
+- **ローカルターゲット**: 対象コンポーネントに設定されたスケジューラーレーンへディスパッチし（すでに同一レーン上にいる場合は自己デッドロックを避けるためインライン実行します）、リモート呼び出しと同じ直列分離を維持します。
+- **リモートターゲット**: このセッションの ID、バインド済み UID、スティッキールーターに紐付けて gRPC 経由で転送します。
 
 ```go
 var resp ComputeResp
@@ -102,13 +103,13 @@ if err != nil {
 }
 ```
 
-### ファイア・アンド・フォーゲット通知（`s.RPC`）
+### ファイア・アンド・フォーゲット通知（`s.Notify`）
 
-レスポンスペイロードが不要な非同期通知には `s.RPC(route, payload)` を使用します。ルーティングエラーやトランスポートエラーは呼び出し元へ直接返されます。
+レスポンスペイロードが不要な非同期通知には `s.Notify(route, payload)` を使用します。ルーティングエラーやトランスポートエラーは呼び出し元へ直接返されます。
 
 ```go
-if err := s.RPC("audit.RecordLogin", &LoginEvent{UID: s.UID()}); err != nil {
-	log.Printf("audit RPC failed: %v", err)
+if err := s.Notify("audit.RecordLogin", &LoginEvent{UID: s.UID()}); err != nil {
+	log.Printf("audit notify failed: %v", err)
 }
 ```
 
@@ -153,9 +154,9 @@ Domain コンポーネントが `group.Broadcast(route, v)` または `group.Mul
 
 ## 障害復旧と適切なクリーンアップ
 
-- **Domain クラッシュ時のフェイルオーバー**: Domain ノードからのハートビートが `4 * Heartbeat` のあいだ途絶えると、Seed ノードはそのノードを除外し、すべてのピアへ `DelMember` をブロードキャストします。各 Edge は停止したアドレスを指す `s.Router()` 内の古いスティッキーバインディングを自動無効化し、稼働中のクライアントセッションが生存している Domain ノードへ透過的に再ルーティングされるようにします。
+- **Domain クラッシュ時のフェイルオーバー**: Domain ノードからのハートビートが `4 * Heartbeat` のあいだ途絶えると、Seed ノードはそのノードを除外し（`nano.WithOnMemberRemoved` フックが設定されていれば呼び出し）、すべてのピアへ `DelMember` をブロードキャストします。各 Edge は停止したアドレスを指す `s.Router()` 内の古いスティッキーバインディングを自動無効化し、稼働中のクライアントセッションが生存している Domain ノードへ透過的に再ルーティングされるようにします。
 - **Seed 再起動時の自己修復**: 稼働中の Edge および Domain ピアは定期的なハートビート送信を継続しており、再起動された Seed ノードへ自動的に再登録されるため、アクティブなクライアント接続が切断されることはありません。
-- **カスケードする `SessionClosed`**: クライアントが切断したとき、または Edge が `SIGTERM` を受信して `Node.Shutdown()` を実行したとき、Nano はそのセッションが実際に経由した Domain ノードにのみ `SessionClosed` を配信します。さらに各 Domain ノードは `s.Router()` 内の下流ピアへ `SessionClosed` をカスケード伝播させるため、マルチホップ呼び出しチェーンでもセッションリークが一切発生しません。
+- **カスケードする `SessionClosed` と同一レーンクリーンアップ**: クライアントが切断したとき、または Edge が `SIGTERM` を受信して `Node.Shutdown()` を実行したとき、Nano はそのセッションが実際に経由した Domain ノードにのみ `SessionClosed` を配信します。さらに各 Domain ノードは `s.Router()` 内の下流ピアへ `SessionClosed` をカスケード伝播させるため、マルチホップ呼び出しチェーンでもセッションリークが一切発生しません。各ノード上では `component.SessionCloser` を実装するコンポーネントがメッセージハンドラーとまったく同じ直列スケジューラーレーン上で `OnSessionClosed(s *session.Session)` を受け取るため、セッション単位の状態をレースフリーにクリーンアップできます。
 
 ## プラガブルなサービスディスカバリー（`cluster.Discovery`）
 

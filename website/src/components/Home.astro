@@ -16,12 +16,13 @@ const startHref = localeDocHref(locale, 'get_started');
 const standaloneSnippet = `package main
 
 import (
+	"context"
 	"net/http"
 	"strings"
 
 	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/codec"
 	"github.com/nano-ecosystem/nano/component"
-	"github.com/nano-ecosystem/nano/serialize/json"
 	"github.com/nano-ecosystem/nano/session"
 )
 
@@ -30,49 +31,52 @@ type Room struct {
 	group *nano.Group
 }
 
-func (r *Room) Join(s *session.Session, _ []byte) error {
-	_ = s.Bind(s.ID())
-	_ = r.group.Add(s)
-	return s.Response(map[string]any{"members": r.group.Count()})
+func (r *Room) OnSessionClosed(s *session.Session) {
+	_ = r.group.Leave(s)
 }
 
-func (r *Room) Message(_ *session.Session, msg *UserMessage) error {
+func (r *Room) Join(_ context.Context, s *session.Session, _ []byte) (*JoinResp, error) {
+	_ = s.Bind(s.ID())
+	_ = r.group.Add(s)
+	return &JoinResp{Members: r.group.Count()}, nil
+}
+
+func (r *Room) Message(_ context.Context, _ *session.Session, msg *UserMessage) error {
 	return r.group.Broadcast("onMessage", msg)
 }
 
 func main() {
-	comps := &component.Components{}
-	comps.Register(&Room{group: nano.NewGroup("room")},
-		component.WithName("room"),
-		component.WithNameFunc(strings.ToLower),
-	)
-
 	nano.Listen(":3250",
-		nano.WithHybridTransport(true), // TCP + WebSocket on one port
+		nano.WithHybridTransport(), // TCP + WebSocket on one port
 		nano.WithWSPath("/nano"),
-		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
-		nano.WithSerializer(json.NewSerializer()),
+		nano.WithCheckOrigin(func(_ *http.Request) bool { return true }),
+		nano.WithCodec(codec.JSON()),
 		nano.WithHealthAddr(":18080"),
-		nano.WithComponents(comps),
+		nano.WithComponent(&Room{group: nano.NewGroup("room")},
+			component.WithName("room"),
+			component.WithNameFunc(strings.ToLower),
+			component.WithDedicatedScheduler(),
+		),
 	)
 }`;
 
-const clusterSnippet = `// Domain service handler: bind UID, sync state back to Edge,
-// and invoke another service with typed Session.Call.
-func (r *Room) Join(s *session.Session, req *JoinReq) error {
+const clusterSnippet = `// Domain service handler (e.g. with component.WithUIDScheduler()):
+// bind UID, sync state back to Edge, and invoke another service via Session.Call.
+func (r *Room) Join(ctx context.Context, s *session.Session, req *JoinReq) (*JoinResp, error) {
 	if err := s.Bind(req.UID); err != nil {
-		return err
+		return nil, err
 	}
 	s.Set("room", req.Room)
-	if err := s.Sync(); err != nil {
-		return err
+	if err := s.Sync(); err != nil { // dirty state also auto-syncs on return via SyncIfDirty
+		return nil, err
 	}
 
 	var profile ProfileResp
-	if err := s.Call(context.Background(), "profile.Load", &ProfileReq{UID: s.UID()}, &profile); err != nil {
-		return err
+	if err := s.Call(ctx, "profile.Load", &ProfileReq{UID: s.UID()}, &profile); err != nil {
+		return nil, err
 	}
-	return r.group.Broadcast("onJoined", &JoinedPush{UID: s.UID(), Name: profile.Name})
+	_ = r.group.Broadcast("onJoined", &JoinedPush{UID: s.UID(), Name: profile.Name})
+	return &JoinResp{Name: profile.Name}, nil
 }`;
 
 const jsonLd = JSON.stringify({

@@ -3,37 +3,32 @@ package main
 import (
 	"log"
 	"net/http"
-	"os"
 
 	"github.com/nano-ecosystem/nano"
 	"github.com/nano-ecosystem/nano/codec"
 	"github.com/nano-ecosystem/nano/component"
 	"github.com/nano-ecosystem/nano/examples/demo/tadpole/logic"
-	"github.com/urfave/cli"
+	"github.com/spf13/cobra"
 )
 
 func main() {
-	app := cli.NewApp()
-	app.Name = "tadpole"
-	app.Author = "Nano Authors"
-	app.Version = "0.0.1"
-	app.Copyright = "Nano Authors"
-	app.Usage = "Real-time multiplayer tadpole demo"
-	app.Flags = []cli.Flag{
-		cli.StringFlag{
-			Name:  "addr",
-			Value: ":23456",
-			Usage: "Game server listen address",
+	var addr string
+	cmd := &cobra.Command{
+		Use:     "tadpole",
+		Version: "0.0.1",
+		Short:   "Real-time multiplayer tadpole demo",
+		RunE: func(_ *cobra.Command, _ []string) error {
+			return serve(addr)
 		},
 	}
-	app.Action = serve
+	cmd.Flags().StringVar(&addr, "addr", ":23456", "Game server listen address")
 
-	if err := app.Run(os.Args); err != nil {
+	if err := cmd.Execute(); err != nil {
 		log.Fatal(err)
 	}
 }
 
-func serve(ctx *cli.Context) error {
+func serve(addr string) error {
 	components := component.NewRegistry()
 	components.Register(logic.NewManager())
 	components.Register(logic.NewWorld())
@@ -48,6 +43,6 @@ func serve(ctx *cli.Context) error {
 	log.SetFlags(log.LstdFlags | log.Llongfile)
 	http.Handle("/static/", http.StripPrefix("/static/", http.FileServer(http.Dir("static"))))
 
-	nano.Listen(ctx.String("addr"), options...)
+	nano.Listen(addr, options...)
 	return nil
 }

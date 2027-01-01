@@ -10,7 +10,7 @@ order: 10
 Nano 实现了一套紧凑的双层二进制通信协议，兼容现有 Pomelo 生态客户端：
 
 1. **Packet 封包层**：在面向流的传输层（TCP、TCP+TLS、WebSocket、WSS 或自定义 `cluster.Transport`）之上划分独立的数据包边界，并负责握手协商、心跳保活与服务端主动断开连接。
-2. **Message 消息层**：编码消息类型、请求/响应关联 ID、可选的字典压缩路由以及序列化后的业务载荷（Protocol Buffers 或 JSON）。
+2. **Message 消息层**：编码消息类型、请求/响应关联 ID、可选的字典压缩路由以及经编解码器编码的业务载荷（通过 `codec.Protobuf()` 使用 Protocol Buffers 或通过 `codec.JSON()` 使用 JSON）。
 
 ![Nano 协议分层](../images/data-trans.svg)
 
@@ -26,8 +26,8 @@ Nano 实现了一套紧凑的双层二进制通信协议，兼容现有 Pomelo �
 
 | 字段 | 大小 | 编码与约束 |
 | --- | --- | --- |
-| `type` | 1 字节 | 无符号包类型（`0x01`–`0x05`）。任何超出该范围的值都会触发 `packet.ErrWrongPacketType` 并断开连接。 |
-| `length` | 3 字节 | 无符号 24 位大端序包体字节长度（`0 <= length <= 65536`）。超过 `codec.MaxPacketSize`（64 KiB）将返回 `codec.ErrPacketSizeExceeded` 并断开连接。 |
+| `type` | 1 字节 | 无符号包类型（`0x01`–`0x05`）。任何超出该范围的值都会触发解码器返回 `packet.ErrWrongPacketType` 并断开连接。 |
+| `length` | 3 字节 | 无符号 24 位大端序包体字节长度（`0 <= length <= 65536`）。超过 `framing.MaxPacketSize`（64 KiB，`internal/framing`）将返回 `framing.ErrPacketSizeExceeded` 并断开连接。 |
 | `body` | `length` 字节 | 二进制载荷（当 `length == 0` 时为空）。 |
 
 包类型定义如下：
@@ -120,11 +120,11 @@ Nano 实现了一套紧凑的双层二进制通信协议，兼容现有 Pomelo �
 
 - 服务端每隔一个 `Heartbeat` 周期（由 `nano.WithHeartbeatInterval` 配置，默认 `30s`）下发一次 `Heartbeat` 包。
 - 客户端回复 `Heartbeat`（此外，任何合法的上行包都会刷新会话的 `lastAt` 活跃时间）。
-- 若超过 `2 * Heartbeat` 未收到任何数据包，服务端将判定连接超时并关闭会话，同时触发 `session.Lifetime.OnClosed`。
+- 若超过 `2 * Heartbeat` 未收到任何数据包，服务端将判定连接超时并关闭会话，同时触发 `component.SessionCloser`（在各组件自身的调度车道上）与 `session.Lifetime.OnClosed`。
 
 ### Kick 踢出包
 
-调用 `s.Kick(reason)`（或因重复登录触发 `nano.WithSingleSession`）时，Nano 会在关闭连接前尽最大努力向客户端发送一个 `Kick`（`0x05`）包。
+调用 `s.Kick(reason)`（或因重复绑定 UID 触发 `nano.WithSingleSession`）时，Nano 会在关闭连接前尽最大努力向客户端发送一个 `Kick`（`0x05`）包。
 
 - 当 `reason` 非空时，包体为 UTF-8 JSON：
 

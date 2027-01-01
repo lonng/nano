@@ -4,10 +4,10 @@ This project is built on [Nano](https://github.com/nano-ecosystem/nano) (`{{.Mod
 
 ## Key Rules
 
-- **Concurrency & scheduling**: Choose a component-bound scheduler (`component.WithDedicatedScheduler()`, `component.WithUIDScheduler()`, `component.WithKeyedScheduler(fn)`, or `component.WithConcurrent()`). Never block a serial lane directly; offload blocking I/O via `nano.Async` / `scheduler.Async` (`*scheduler.Result[T]`) and resume with `.Then(...)` or `.Await(ctx)`.
+- **Concurrency & scheduling**: Choose a component-bound scheduler (`component.WithDedicatedScheduler()`, `component.WithUIDScheduler()`, `component.WithKeyedScheduler(fn)`, or `component.WithConcurrent()`). Never block a serial lane directly; offload blocking I/O via `scheduler.Async` (`*scheduler.Result[T]`) and resume with `.Then(...)` or `.Await(ctx)`.
 - **Valid handler signatures**: Component handlers take 3 standard arguments and optionally return a typed response: `func (*T) Method(ctx context.Context, s *session.Session, req *Req) (*Resp, error)` (auto-responds using the immutable `MID` in `ctx`) or `func (*T) Method(ctx context.Context, s *session.Session, req *Req) error` (Notify or explicit `s.Respond(ctx, resp)`).
 - **Clean up sessions**: Implement `component.SessionCloser` (`OnSessionClosed(s *session.Session)`) so disconnect cleanup automatically runs on your component's scheduler lane without locks or data races.
-- **Cluster state & transparent calls**: On `Domain` nodes, `s.Bind(uid)` and `s.Set(k, v)` auto-sync back to the originating `Edge` node after the handler completes (or call `s.Sync()` eagerly). Use `nano.Call[Resp](ctx, s, "Svc.Method", req)` / `s.Call(ctx, ...)` for location-transparent local or cross-node RPC. Assign a distinct `nano.WithNodeID(id)` to every `Edge` node.
+- **Cluster state & transparent calls**: On `Domain` nodes, `s.Bind(uid)` and `s.Set(k, v)` auto-sync back to the originating `Edge` node after the handler completes (or call `s.Sync()` eagerly). Use `s.Call(ctx, "Svc.Method", req, &resp)` for location-transparent local or cross-node RPC. Assign a distinct `nano.WithNodeID(id)` to every `Edge` node.
 
 ## Useful Commands
 

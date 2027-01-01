@@ -10,7 +10,7 @@ order: 10
 Nano implementa un protocolo binario compacto de dos capas compatible con los clientes existentes de la familia Pomelo:
 
 1. **Capa de paquetes**: Delimita paquetes discretos sobre transportes orientados a flujo (TCP, TCP+TLS, WebSocket, WSS o `cluster.Transport` personalizado), gestionando la negociación de handshake, los heartbeats y las desconexiones iniciadas por el servidor.
-2. **Capa de mensajes**: Codifica tipos de mensaje, IDs de correlación solicitud/respuesta, identificadores de ruta opcionalmente comprimidos por diccionario y cargas útiles serializadas de aplicación (Protocol Buffers o JSON).
+2. **Capa de mensajes**: Codifica tipos de mensaje, IDs de correlación solicitud/respuesta, identificadores de ruta opcionalmente comprimidos por diccionario y cargas útiles de aplicación codificadas mediante códec (Protocol Buffers con `codec.Protobuf()` o JSON con `codec.JSON()`).
 
 ![Capas del protocolo de Nano](../images/data-trans.svg)
 
@@ -27,7 +27,7 @@ Cada paquete comienza con una cabecera fija de 4 bytes seguida de un cuerpo de l
 | Campo | Tamaño | Codificación y restricciones |
 | --- | --- | --- |
 | `type` | 1 byte | Tipo de paquete sin signo (`0x01`–`0x05`). Cualquier valor fuera de este rango hace que el decodificador devuelva `packet.ErrWrongPacketType` y cierre la conexión. |
-| `length` | 3 bytes | Longitud de la carga útil en bytes como entero sin signo de 24 bits en big-endian (`0 <= length <= 65536`). Superar `codec.MaxPacketSize` (64 KiB) cierra la conexión con `codec.ErrPacketSizeExceeded`. |
+| `length` | 3 bytes | Longitud de la carga útil en bytes como entero sin signo de 24 bits en big-endian (`0 <= length <= 65536`). Superar `framing.MaxPacketSize` (64 KiB, `internal/framing`) cierra la conexión con `framing.ErrPacketSizeExceeded`. |
 | `body` | `length` bytes | Carga útil binaria (vacía cuando `length == 0`). |
 
 Tipos de paquete:
@@ -120,7 +120,7 @@ Un paquete `Heartbeat` (`0x03`) tiene un cuerpo vacío (`length = 0`).
 
 - El servidor envía un paquete `Heartbeat` cada intervalo `Heartbeat` (`nano.WithHeartbeatInterval`, `30s` por defecto).
 - Los clientes responden con `Heartbeat` (cualquier paquete entrante válido también actualiza la marca de tiempo `lastAt` de la sesión).
-- Si no llega ningún paquete durante más de `2 * Heartbeat`, el servidor cierra la conexión y dispara `session.Lifetime.OnClosed`.
+- Si no llega ningún paquete durante más de `2 * Heartbeat`, el servidor cierra la conexión y dispara `component.SessionCloser` (en el carril del planificador de cada componente) y `session.Lifetime.OnClosed`.
 
 ### Paquete Kick
 

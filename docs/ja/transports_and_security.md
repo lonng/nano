@@ -7,44 +7,44 @@ order: 20
 
 # トランスポートとセキュリティ
 
-Nano はクライアント向けトランスポートリスナーをバイナリパケットコーデックおよびコンポーネントランタイムから分離しています。これにより、ネイティブモバイル／デスクトップの TCP クライアント、ブラウザの WebSocket クライアント、カスタムストリームトランスポートのすべてを同一の Go ハンドラーで処理できます。
+Nano はクライアント向けトランスポートリスナーをバイナリパケットフレーミングおよびコンポーネントランタイムから分離しています。これにより、ネイティブモバイル／デスクトップの TCP クライアント、ブラウザの WebSocket クライアント、カスタムストリームトランスポートのすべてを同一の Go ハンドラーで処理できます。
 
 ## サポートされているクライアントトランスポート
 
 | モード | 設定 | ユースケース |
 | --- | --- | --- |
-| **生 TCP**（デフォルト） | `nano.WithWebSocket(false)` | ネイティブモバイル、デスクトップ、Unity/Unreal ゲームクライアント。 |
-| **ネイティブ TCP + TLS 1.2+** | `nano.WithTLSConfig(cert, key)` | サイドカープロキシなしで最小 TLS 1.2 を強制する暗号化 TCP 接続。 |
-| **WebSocket（WS / WSS）** | `nano.WithWebSocket(true)` + `nano.WithWSPath("/nano")`（WSS は `WithTLSConfig` を併用） | ブラウザ、HTML5、Cocos Creator、ミニプログラムクライアント。 |
-| **Hybrid 単一ポート TCP + WS** | `nano.WithHybridTransport(true)` + `nano.WithWSPath("/nano")` | 単一のリッスンポートで生 TCP と WebSocket の両クライアントを同時収容。 |
+| **生 TCP**（デフォルト） | デフォルト（`WithWebSocket` / `WithHybridTransport` を省略） | ネイティブモバイル、デスクトップ、Unity/Unreal ゲームクライアント。 |
+| **ネイティブ TCP + TLS 1.2+** | `nano.WithTLS(cert, key)` | サイドカープロキシなしで最小 TLS 1.2 を強制する暗号化 TCP 接続。 |
+| **WebSocket（WS / WSS）** | `nano.WithWebSocket()` + `nano.WithWSPath("/nano")`（WSS は `nano.WithTLS` を併用） | ブラウザ、HTML5、Cocos Creator、ミニプログラムクライアント。 |
+| **Hybrid 単一ポート TCP + WS** | `nano.WithHybridTransport()` + `nano.WithWSPath("/nano")` | 単一のリッスンポートで生 TCP と WebSocket の両クライアントを同時収容。 |
 | **プラガブル `cluster.Transport`** | `nano.WithTransport(t)` | KCP、QUIC、Unix ドメインソケットなどのカスタムストリームトランスポート。 |
 
 ### 単一ポート Hybrid TCP + WebSocket
 
-`nano.WithHybridTransport(true)` を有効にすると、Nano は着信接続の先頭バイトを先読み（peek）して自動振り分けします。
+`nano.WithHybridTransport()` を有効にすると、Nano は着信接続の先頭バイトを先読み（peek）して自動振り分けします。
 
 - HTTP アップグレードリクエスト（`GET `）で始まる接続は、`WithWSPath` で指定された WebSocket アップグレーダーへ自動的にルーティングされます。
 - それ以外の接続は、生 TCP パケットデコーダーで直接処理されます。
 
 ```go
 nano.Listen(":24590",
-	nano.WithHybridTransport(true),
+	nano.WithHybridTransport(),
 	nano.WithWSPath("/nano"),
-	nano.WithCheckOriginFunc(func(r *http.Request) bool {
+	nano.WithCheckOrigin(func(r *http.Request) bool {
 		return r.Header.Get("Origin") == "https://game.example.com"
 	}),
-	nano.WithComponents(components),
+	nano.WithRegistry(registry),
 )
 ```
 
 ### ネイティブ TCP TLS と WSS
 
-`nano.WithTLSConfig(certFile, keyFile)` を指定すると、生 TCP リスナーおよび WebSocket（`wss://`）リスナーの両方で TLS 1.2+ が有効になります。
+`nano.WithTLS(certFile, keyFile)` を指定すると、生 TCP リスナーおよび WebSocket（`wss://`）リスナーの両方で TLS 1.2+ が有効になります。
 
 ```go
 nano.Listen(":3251",
-	nano.WithTLSConfig("/etc/certs/server.crt", "/etc/certs/server.key"),
-	nano.WithComponents(components),
+	nano.WithTLS("/etc/certs/server.crt", "/etc/certs/server.key"),
+	nano.WithRegistry(registry),
 )
 ```
 
@@ -57,7 +57,7 @@ nano.Listen(":3250",
 	nano.WithTransport(cluster.TransportFunc(func(addr string) (net.Listener, error) {
 		return kcp.ListenWithOptions(addr, nil, 10, 3)
 	})),
-	nano.WithComponents(components),
+	nano.WithRegistry(registry),
 )
 ```
 
@@ -78,17 +78,17 @@ nano.Listen(":3250",
 	nano.WithSingleSession("duplicate login"),
 	nano.WithWriteBacklog(128),
 	nano.WithWriteFlushInterval(10*time.Millisecond),
-	nano.WithComponents(components),
+	nano.WithRegistry(registry),
 )
 ```
 
 ### 保護機能の挙動まとめ
 
-- **`WithMaxConnections(n)`**: `service.Connections` を通じてアクティブ接続数を追跡します。`n` を超える接続はセッションを割り当てる前に即座にクローズされ、切断時にカウンターが正確にデクリメントされます。
+- **`WithMaxConnections(n)`**: `session.Connections` を通じてアクティブ接続数を追跡します。`n` を超える接続はセッションを割り当てる前に即座にクローズされ、切断時にカウンターが正確にデクリメントされます。
 - **`WithHandshakeTimeout(d)`**: 新規に Accept された接続に対し、`HandshakeAck` が届くまでの読み取りデッドラインを適用し、Slowloris 攻撃やアイドルソケット枯渇を防ぎます。
 - **`WithIPFilter(fn)`**: `Accept()` 直後に実行されます。`false` を返した場合、接続メトリクスのインクリメントやセッション割り当てを行う前にソケットを閉じます。
-- **フレーム検証**: 無効な種別（`< 0x01` または `> 0x05`）や `codec.MaxPacketSize`（64 KiB）を超える長さを持つ受信パケットは、即座に該当クライアントを切断します。
-- **`WithWriteBacklog(n)`**: 各セッションの送信キュー容量に上限を設けます（デフォルト `16`）。処理が遅いコンシューマーに対してメモリを無制限に消費するのではなく、`cluster.ErrBufferExceed` で早期に失敗させます。
+- **フレーム検証**: 無効な種別（`< 0x01` または `> 0x05`）や `framing.MaxPacketSize`（64 KiB、`internal/framing`）を超える長さを持つ受信パケットは、即座に該当クライアントを切断します。
+- **`WithWriteBacklog(n)`**: 各セッションの送信キュー容量に上限を設けます（デフォルト `16`）。処理が遅いコンシューマーに対してメモリを無制限に消費するのではなく、`cluster.ErrSendBufferFull` で早期に失敗させます。
 - **`WithWriteFlushInterval(d)`**: セッションごとの TCP 書き込みを結合（コアレッシング）し、`d` 間隔（またはバッファが 64 KiB に達した時点で即座）にフラッシュすることで、大規模ブロードキャスト時のシステムコール負荷を削減します。
 
 ## ハンドシェイク認証とバージョン強制
@@ -111,7 +111,7 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 			Message: "please update your client to 1.2.0+",
 		}
 	}
-	return map[string]any{"serverVersion": "0.9.0"}, nil
+	return map[string]any{"serverVersion": "0.12.0"}, nil
 })
 ```
 

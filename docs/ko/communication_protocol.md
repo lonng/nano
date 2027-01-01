@@ -10,7 +10,7 @@ order: 10
 Nano는 기존 Pomelo 계열 클라이언트와 호환되는 간결한 2계층 바이너리 와이어 프로토콜을 구현합니다.
 
 1. **패킷 계층 (Packet Layer)**: 스트림 지향 전송 계층(TCP, TCP+TLS, WebSocket, WSS 또는 사용자 정의 `cluster.Transport`) 위에서 개별 패킷을 프레이밍하고, 핸드셰이크 협상, 하트비트, 서버 주도 연결 종료를 관리합니다.
-2. **메시지 계층 (Message Layer)**: 메시지 유형, 요청/응답 상관관계 ID, 선택적 사전 압축 라우트 식별자, 그리고 직렬화된 애플리케이션 페이로드(Protocol Buffers 또는 JSON)를 인코딩합니다.
+2. **메시지 계층 (Message Layer)**: 메시지 유형, 요청/응답 상관관계 ID, 선택적 사전 압축 라우트 식별자, 그리고 코덱으로 인코딩된 애플리케이션 페이로드(`codec.Protobuf()` 기반 Protocol Buffers 또는 `codec.JSON()` 기반 JSON)를 인코딩합니다.
 
 ![Nano 프로토콜 계층](../images/data-trans.svg)
 
@@ -27,7 +27,7 @@ Nano는 기존 Pomelo 계열 클라이언트와 호환되는 간결한 2계층 �
 | 필드 | 크기 | 인코딩 및 제약 조건 |
 | --- | --- | --- |
 | `type` | 1바이트 | 부호 없는 패킷 유형(`0x01`–`0x05`). 이 범위를 벗어나는 값이 수신되면 디코더가 `packet.ErrWrongPacketType`을 반환하고 연결을 종료합니다. |
-| `length` | 3바이트 | 부호 없는 24비트 빅 엔디언(big-endian) 페이로드 바이트 길이(`0 <= length <= 65536`). `codec.MaxPacketSize`(64 KiB)를 초과하면 `codec.ErrPacketSizeExceeded` 오류와 함께 연결을 종료합니다. |
+| `length` | 3바이트 | 부호 없는 24비트 빅 엔디언(big-endian) 페이로드 바이트 길이(`0 <= length <= 65536`). `framing.MaxPacketSize`(64 KiB, `internal/framing`)를 초과하면 `framing.ErrPacketSizeExceeded` 오류와 함께 연결을 종료합니다. |
 | `body` | `length` 바이트 | 바이너리 페이로드(`length == 0`인 경우 비어 있음). |
 
 패킷 유형:
@@ -120,7 +120,7 @@ Nano는 기존 Pomelo 계열 클라이언트와 호환되는 간결한 2계층 �
 
 - 서버는 `Heartbeat` 간격(`nano.WithHeartbeatInterval`, 기본값 `30s`)마다 `Heartbeat` 패킷을 전송합니다.
 - 클라이언트는 `Heartbeat`로 응답합니다(유효한 패킷이 수신되면 세션의 `lastAt` 타임스탬프도 함께 갱신됩니다).
-- `2 * Heartbeat` 시간을 초과하여 아무 패킷도 도착하지 않으면 서버가 연결을 닫고 `session.Lifetime.OnClosed`를 호출합니다.
+- `2 * Heartbeat` 시간을 초과하여 아무 패킷도 도착하지 않으면 서버가 연결을 닫고 (각 컴포넌트의 스케줄러 레인에서) `component.SessionCloser`와 `session.Lifetime.OnClosed`를 호출합니다.
 
 ### Kick 패킷
 

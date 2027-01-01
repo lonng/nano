@@ -10,7 +10,7 @@ order: 10
 Nano は、既存の Pomelo 系クライアントと互換性のあるコンパクトな 2 層バイナリワイヤプロトコルを実装しています。
 
 1. **パケット層（Packet Layer）**: ストリーム指向のトランスポート（TCP、TCP+TLS、WebSocket、WSS、またはカスタム `cluster.Transport`）上で離散パケットをフレーミングし、ハンドシェイクネゴシエーション、ハートビート、サーバー主導の切断を管理します。
-2. **メッセージ層（Message Layer）**: メッセージ種別、リクエスト／レスポンスの相関 ID、任意の辞書圧縮ルート識別子、シリアライズされたアプリケーションペイロード（Protocol Buffers または JSON）をエンコードします。
+2. **メッセージ層（Message Layer）**: メッセージ種別、リクエスト／レスポンスの相関 ID、任意の辞書圧縮ルート識別子、コーデックでエンコードされたアプリケーションペイロード（`codec.Protobuf()` による Protocol Buffers または `codec.JSON()` による JSON）をエンコードします。
 
 ![Nano プロトコル層](../images/data-trans.svg)
 
@@ -27,7 +27,7 @@ Nano は、既存の Pomelo 系クライアントと互換性のあるコンパ�
 | フィールド | サイズ | エンコーディングと制約 |
 | --- | --- | --- |
 | `type` | 1 バイト | 符号なしパケット種別（`0x01`–`0x05`）。この範囲外の値を受信するとデコーダーは `packet.ErrWrongPacketType` を返して接続を閉じます。 |
-| `length` | 3 バイト | 符号なし 24 ビット・ビッグエンディアンのペイロード長（バイト単位、`0 <= length <= 65536`）。`codec.MaxPacketSize`（64 KiB）を超えると `codec.ErrPacketSizeExceeded` で接続を閉じます。 |
+| `length` | 3 バイト | 符号なし 24 ビット・ビッグエンディアンのペイロード長（バイト単位、`0 <= length <= 65536`）。`framing.MaxPacketSize`（64 KiB、`internal/framing`）を超えると `framing.ErrPacketSizeExceeded` で接続を閉じます。 |
 | `body` | `length` バイト | バイナリペイロード（`length == 0` の場合は空）。 |
 
 パケット種別一覧：
@@ -120,7 +120,7 @@ Nano は、既存の Pomelo 系クライアントと互換性のあるコンパ�
 
 - サーバーは `Heartbeat` 間隔（`nano.WithHeartbeatInterval`、デフォルト `30s`）ごとに `Heartbeat` パケットを送信します。
 - クライアントは `Heartbeat` で応答します（任意の有効な受信パケットでもセッションの `lastAt` タイムスタンプが更新されます）。
-- `2 * Heartbeat` を超えてパケットが 1 つも届かない場合、サーバーは接続を閉じ、`session.Lifetime.OnClosed` を発火させます。
+- `2 * Heartbeat` を超えてパケットが 1 つも届かない場合、サーバーは接続を閉じ、（各コンポーネントのスケジューラーレーン上で）`component.SessionCloser` および `session.Lifetime.OnClosed` を発火させます。
 
 ### Kick パケット
 

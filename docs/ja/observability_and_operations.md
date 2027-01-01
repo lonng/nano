@@ -59,7 +59,7 @@ nano.WithMetrics(&cluster.MetricsHooks{
 })
 ```
 
-また、グローバルスケジューラーのバックプレッシャーは `scheduler.QueueLen()` で、現在の接続数は `service.Connections.Count()` でいつでも取得できます。再利用可能な Prometheus や OpenTelemetry のエクスポータープラグインは [Nano Ecosystem](https://github.com/nano-ecosystem) 組織で提供されます。
+また、グローバルスケジューラーのバックプレッシャーは `scheduler.QueueLen()` で、現在の接続数は `session.Connections.Count()` でいつでも取得できます。再利用可能な Prometheus や OpenTelemetry のエクスポータープラグインは [Nano Ecosystem](https://github.com/nano-ecosystem) 組織で提供されます。
 
 ## グレースフルシャットダウンのシーケンス
 
@@ -68,9 +68,9 @@ Nano プロセスが `SIGINT`、`SIGQUIT`、`SIGTERM` を受信したとき（�
 1. `ready = false` に設定し、`/readyz` が即座に `503 Service Unavailable` を返すようにして、ロードバランサーからの新規トラフィック流入を止めます。
 2. 各コンポーネントの `BeforeShutdown()` および `Shutdown()` フックを登録の逆順で実行します。
 3. クラスターのハートビート goroutine を停止します。
-4. Edge／Unified ノードでは、アクティブなクライアントセッションをドレインし、経由済みのすべての Domain ノードへ `SessionClosed` を配信したうえでクライアント接続を閉じます。
+4. Edge／Unified ノードでは、アクティブなクライアントセッションをドレインし、経由済みのすべての Domain ノードへ `SessionClosed` を配信（同一レーンでの `component.SessionCloser` クリーンアップを発火）したうえでクライアント接続を閉じます。
 5. Seed ノード（または外部の `cluster.Discovery`）から自ノードの登録を解除します。
-6. アウトバウンド gRPC 接続プール、クライアントリスナー、HTTP ヘルスサーバーをクローズし、`grpc.Server.GracefulStop()` を呼び出します。
+6. アウトバウンド gRPC 接続プール、クライアントリスナー、HTTP ヘルスサーバーをクローズし、`grpc.Server.GracefulStop()` を呼び出し、`scheduler.Close()` と併せて各コンポーネントのスケジューラーレーンをドレインします。
 
 ## Kubernetes デプロイメント例
 

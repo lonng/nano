@@ -19,7 +19,7 @@
 [license-badge]: https://img.shields.io/badge/license-MIT-blue.svg
 [license-url]: ../../LICENSE
 
-Nano は、Go 向けの軽量かつ高性能なゲームサーバーネットワーキングフレームワークです。クリーンなコンポーネントアーキテクチャ、コンパクトなバイナリワイヤプロトコル、単一 goroutine によるロジックスケジューリング、そして組み込みの gRPC クラスタリングを備えており、定型的なネットワーク処理に煩わされることなくゲームプレイやアプリケーションロジックの開発に集中できます。
+Nano は、Go 向けの軽量かつ高性能なゲームサーバーネットワーキングフレームワークです。クリーンなコンポーネントアーキテクチャ、コンパクトなバイナリワイヤプロトコル、自然に安全なコードを書ける（Pit-of-Success）コンポーネント単位の並行処理モデル、そして組み込みの gRPC クラスタリングを備えており、定型的なネットワーク処理に煩わされることなくゲームプレイやアプリケーションロジックの開発に集中できます。
 
 完全なドキュメントはオンラインの **[nanogg.dev](https://nanogg.dev)**、または本リポジトリの [`docs/`](./get_started.md) にて 6 言語で公開しています。
 
@@ -29,25 +29,28 @@ Nano は、リアルタイムマルチプレイヤーゲーム、ソーシャル
 
 ## 主な機能
 
-- **コンポーネントベースのアーキテクチャ**: ライフサイクルフック（`Init`、`AfterInit`、`BeforeShutdown`、`Shutdown`）、アラウンド型のミドルウェア（`WithMiddleware`）、統一エラーハンドリング（`WithErrorHandler`）、リフレクションによる自動ルート検出を備え、再利用可能なコンポーネント単位でハンドラーを整理できます。
-- **逐次ロジックスケジューリング**: デフォルトではすべてのハンドラーとタイマーを単一のメインロジック goroutine 上で逐次実行し、ゲームロジック内のロック競合を排除します。並列処理が必要なワークロード向けには、コンポーネント単位の `scheduler.LocalScheduler` ルーティングや `scheduler.KeyedQueue` も選択できます。
-- **柔軟なトランスポートと接続ガバナンス**: 生 TCP（平文・TLS）、WebSocket（WS/WSS）、単一ポートでの TCP+WebSocket 多重化（`WithHybridTransport`）、プラガブルな `cluster.Transport`（KCP/QUIC 対応）、接続数制限（`WithMaxConnections`）、ハンドシェイクタイムアウト、IP フィルタリングを標準サポートしています。
-- **Unified Node Architecture と組み込みクラスタリング**: すべての役割を RPC ゼロの単一 **Unified** プロセス内で実行することも、gRPC 経由で **Seed**（またはプラガブルな `cluster.Discovery`）、**Edge**、**Domain** ノードへ水平スケールすることもできます。スティッキーセッションルーティング、セッション同期（`s.Sync`）、セッションスコープのリクエスト・レスポンス型 RPC（`s.Call`）、クロスエッジ一括プッシュ、サーバー主導の切断（`s.Kick`）を備えています。
+- **コンポーネントベースのアーキテクチャ**: ライフサイクルフック（`Init`、`AfterInit`、`BeforeShutdown`、`Shutdown`）、同一レーンでの切断クリーンアップ（`component.SessionCloser`）、コンテキスト対応のアラウンド型ミドルウェア（`WithMiddleware`）、統一エラーハンドリング（`WithErrorHandler`）、正規の 3 引数リフレクションによる自動ルート検出を備え、再利用可能なコンポーネント単位でハンドラーを整理できます。
+- **Pit-of-Success な並行処理と 4 層スケジューリング**: デフォルトでは再起動可能な単一のメインロジック goroutine（`scheduler.Global()`）上でハンドラーを逐次実行し、ゲームロジック内のロック競合を排除します。スケールが必要なコンポーネントでは、専用レーン（`component.WithDedicatedScheduler()`）、キー単位の直列レーン（`component.WithKeyedScheduler`、`WithUIDScheduler`、`WithSessionScheduler`）、あるいはステートレス並列実行（`component.WithConcurrent()`）を選択でき、その基盤を `scheduler.Async`/`Result`、`scheduler.KeyedQueue[K]`、`scheduler.Actor[K, S]` が支えます。
+- **柔軟なトランスポートと接続ガバナンス**: 生 TCP（平文・`WithTLS` による TLS）、WebSocket（`WithWebSocket`）、単一ポートでの TCP+WebSocket 多重化（`WithHybridTransport`）、プラガブルな `cluster.Transport`（KCP/QUIC 対応）、接続数制限（`WithMaxConnections`）、ハンドシェイクタイムアウト、IP フィルタリングを標準サポートしています。
+- **Unified Node Architecture と組み込みクラスタリング**: すべての役割を RPC ゼロの単一 **Unified** プロセス内で実行することも、gRPC 経由で **Seed**（またはプラガブルな `cluster.Discovery`）、**Edge**、**Domain** ノードへ水平スケールすることもできます。ロケーション透過な `s.Call`、ファイア・アンド・フォーゲットの `s.Notify`、自動ダーティセッション同期（`s.SyncIfDirty` / `s.Sync`）、スティッキーセッションルーティング、クロスエッジ一括プッシュ、サーバー主導の切断（`s.Kick`）を備えています。
 - **公式 CLI（`nano`）**: Cobra（`spf13/cobra`）ベースでシェル補完も内蔵。Unified／クラスタープロジェクトのスキャフォールド（`nano init`）、コンポーネントやノードの生成（`nano add`）、`/readyz` 待機とホットリロード付きのローカルマルチノード起動（`nano dev`）、リアルタイム `/stats` 検査（`nano stats`）をサポートします。
-- **プラガブルなシリアライズ、パイプライン、オブザーバビリティ**: Protocol Buffers（デフォルト）と JSON のシリアライザー、バージョン管理対応のルート辞書圧縮、結合マルチキャスト／ブロードキャスト向けセッショングループ、インバウンド／アウトバウンドパイプライン、メトリクスフック（`WithMetrics`）、`/healthz`・`/readyz`・`/stats` プローブ（`WithHealthAddr`）を標準搭載しています。
+- **プラガブルなコーデック、パイプライン、オブザーバビリティ**: `nano.WithCodec` による Protocol Buffers（`codec.Protobuf()`、デフォルト）と JSON（`codec.JSON()`）、バージョン管理対応のルート辞書圧縮、結合マルチキャスト／ブロードキャスト向けセッショングループ、コンテキスト対応のインバウンド／アウトバウンドパイプライン、メトリクスフック（`WithMetrics`）、`/healthz`・`/readyz`・`/stats` プローブ（`WithHealthAddr`）を標準搭載しています。
 
 ## アーキテクチャ概要
 
-Nano は、トランスポートフレーミング、メッセージパイプライン、単一 goroutine でのコンポーネント実行、そしてオプションの gRPC クラスタールーティングを明確に分離しています。
+Nano は、トランスポートフレーミング、メッセージパイプライン、コンポーネント単位のスケジューリング、そしてオプションの gRPC クラスタールーティングを明確に分離しています。
 
 ![Nano アーキテクチャ](../../media/architecture.svg)
 
-Nano サーバーは 1 つ以上の[コンポーネント](./get_started.md#コンポーネント)で構成されます。各コンポーネントは `<Component>.<Handler>` 形式のルートでアドレス指定されるハンドラーメソッドを公開します。クライアントからリクエストまたは通知が届くと、Nano はパケットをデコードし、インバウンドパイプラインフックを実行したうえでペイロードをハンドラーの引数型にデシリアライズし、ローカルスケジューラーへディスパッチするか gRPC 経由でリモート Domain ノードへ転送します。
+Nano サーバーは 1 つ以上の[コンポーネント](./get_started.md#コンポーネント)で構成されます。各コンポーネントは `<Component>.<Handler>` 形式のルートでアドレス指定されるハンドラーメソッドを公開します。クライアントからリクエストまたは通知が届くと、Nano はパケットをデコードし、インバウンドパイプラインフックを実行したうえで、設定された `codec.Codec` でペイロードをアンマーシャルし、対象コンポーネントのスケジューラーレーンへディスパッチするか gRPC 経由でリモート Domain ノードへ転送します。
 
-- `*session.Session`: 接続中のクライアントを表し、接続ごとの状態を保持します。
-- `*PayloadType` または `[]byte`: デシリアライズ済みのリクエストペイロード、または生のワイヤバイト列。
+ハンドラーは正規の 3 引数 Go シグネチャを使用します：
 
-ハンドラー内からは、`s.Response(payload)` で呼び出し元へ返信し、`s.Push("eventName", payload)` でサーバー主導のイベントをプッシュできます。また、`s.Call(ctx, "Service.Method", req, &resp)` や `s.RPC("Service.Method", payload)` でセッションスコープのリモートサービスを呼び出したり、`s.Kick("reason")` でクライアントを適切に切断したりできます。
+- `ctx context.Context`: `*session.Session`、不変のリクエストメッセージ ID（`session.MIDFromContext`）、ルート（`session.RouteFromContext`）、およびアクティブな `scheduler.Scheduler` を保持し、セッションが閉じると自動的にキャンセルされます。
+- `s *session.Session`: 接続中のクライアントを表し、スレッドセーフな接続ごとの状態を保持します。
+- `req *PayloadType` または `raw []byte`: デシリアライズ済みのリクエストペイロード、または生のワイヤバイト列。
+
+ハンドラーから `(*Resp, error)` を返すと `ctx` 内の不変メッセージ ID を使って自動的に返信され、明示的に返信したい場合は `s.Respond(ctx, payload)` を呼び出します。サーバー主導のイベントは `s.Push("eventName", payload)` でプッシュでき、ローカルまたはリモートサービスは `s.Call(ctx, "Service.Method", req, &resp)` や `s.Notify("Service.Method", payload)` で透過的に呼び出せます。クライアントの切断は `s.Kick("reason")` で適切に行えます。
 
 ## 動作要件
 
@@ -77,12 +80,13 @@ cd mygame && go mod tidy && nano dev
 package main
 
 import (
+	"context"
 	"net/http"
 	"strings"
 
 	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/codec"
 	"github.com/nano-ecosystem/nano/component"
-	"github.com/nano-ecosystem/nano/serialize/json"
 	"github.com/nano-ecosystem/nano/session"
 )
 
@@ -107,68 +111,62 @@ func NewRoom() *Room {
 	return &Room{group: nano.NewGroup("room")}
 }
 
-func (r *Room) AfterInit() {
-	session.Lifetime.OnClosed(func(s *session.Session) {
-		_ = r.group.Leave(s)
-	})
+// OnSessionClosed はクライアント切断時に Room 自身のスケジューラーレーン上で実行されます。
+func (r *Room) OnSessionClosed(s *session.Session) {
+	_ = r.group.Leave(s)
 }
 
-func (r *Room) Join(s *session.Session, _ []byte) error {
+func (r *Room) Join(_ context.Context, s *session.Session, _ []byte) (*JoinResponse, error) {
 	if err := s.Bind(s.ID()); err != nil {
-		return err
+		return nil, err
 	}
 	if err := r.group.Add(s); err != nil {
-		return err
+		return nil, err
 	}
-	return s.Response(&JoinResponse{Result: "success"})
+	return &JoinResponse{Result: "success"}, nil
 }
 
-func (r *Room) Message(_ *session.Session, msg *UserMessage) error {
+func (r *Room) Message(_ context.Context, _ *session.Session, msg *UserMessage) error {
 	return r.group.Broadcast("onMessage", msg)
 }
 
 func main() {
-	components := &component.Components{}
-	components.Register(
-		NewRoom(),
-		component.WithName("room"),
-		component.WithNameFunc(strings.ToLower),
-	)
-
 	nano.Listen(":3250",
-		nano.WithWebSocket(true),
+		nano.WithWebSocket(),
 		nano.WithWSPath("/nano"),
-		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
-		nano.WithSerializer(json.NewSerializer()),
-		nano.WithComponents(components),
+		nano.WithCheckOrigin(func(_ *http.Request) bool { return true }),
+		nano.WithCodec(codec.JSON()),
+		nano.WithComponent(
+			NewRoom(),
+			component.WithName("room"),
+			component.WithNameFunc(strings.ToLower),
+		),
 	)
 }
 ```
 
 ### 非同期処理の扱い方
 
-データベースクエリや外部 HTTP 呼び出しといったブロッキング I/O は、メインロジック goroutine 上で実行しないでください。時間のかかる処理は別の goroutine で実行し、状態の更新だけを `scheduler.PushTask` でスケジューラーへ戻します。
+データベースクエリや外部 HTTP 呼び出しといったブロッキング I/O は、直列スケジューラーレーンの外で実行します。`scheduler.Async` で非同期処理を起動し、`.Then(...)` で**呼び出し元と完全に同じスケジューラーレーン**に復帰できます。手動の goroutine 管理、ミューテックス、MID の控えは一切不要です。
 
 ```go
-func (m *PlayerManager) Login(s *session.Session, req *LoginRequest) error {
-	go func() {
-		player, err := db.QueryPlayer(req.PlayerID)
-		scheduler.PushTask(func() {
-			if err != nil {
-				_ = s.Response(&LoginResponse{Error: err.Error()})
-				return
-			}
-			m.players[player.ID] = player
-			_ = s.Push("Player.LoginSuccess", &LoginResponse{Player: player})
-		})
-	}()
+func (m *PlayerManager) Login(ctx context.Context, s *session.Session, req *LoginRequest) error {
+	scheduler.Async(ctx, func(ctx context.Context) (*Player, error) {
+		return db.QueryPlayer(ctx, req.PlayerID)
+	}).Then(func(player *Player, err error) error {
+		if err != nil {
+			return err // このレーン上の nano.WithErrorHandler へ自動的に渡されます
+		}
+		m.players[player.ID] = player
+		return s.Respond(ctx, &LoginResponse{Player: player})
+	})
 	return nil
 }
 ```
 
 ### 分散クラスタリング
 
-Nano は **Unified Node Architecture**（`Unified`、`Seed`、`Edge`、`Domain`）を実装しています。単一の Unified プロセスから始めて、コンポーネントハンドラーを書き換えることなく、ステートフルな **Edge** イングレスノードと **Domain** サービスノードを gRPC 越しに分離して水平スケールできます。
+Nano は **Unified Node Architecture**（`Unified`、`Seed`、`Edge`、`Domain`）を実装しています。単一の Unified プロセスから始めて、コンポーネントハンドラーを書き換えることなく、ステートフルな **Edge** イングレスノードと **Domain** サービスノードを gRPC 越しに分離して水平スケールできます。`s.Call` はローカルのレーン上へのディスパッチとリモートへの gRPC 転送を透過的に切り替え、セッションの変更はハンドラー復帰時に自動的に Edge へ同期されます。
 
 すぐに実行できる構成例については、[分散チャットクラスターサンプル](../../examples/cluster)および[カスタムリモートサービスルーティングサンプル](../../examples/customroute)をご覧ください。
 
@@ -176,15 +174,14 @@ Nano は **Unified Node Architecture**（`Unified`、`Seed`、`Edge`、`Domain`�
 
 | パッケージ | 責務 |
 | --- | --- |
-| `nano` | サーバーのエントリポイント（`Listen`、`Shutdown`）、関数型 `Option`、セッション `Group` |
-| `cluster` | クラスター `Node` のライフサイクル、TCP/WebSocket ハンドラー、gRPC メンバーシップ、接続プール |
-| `component` | コンポーネントのライフサイクルインターフェースとリフレクションベースのハンドラー検出 |
-| `session` | クライアントセッションの状態管理、UID バインド、スティッキーサービスルーター、切断フック |
-| `scheduler` | 単一 goroutine タスクキュー、タイマー、`LocalScheduler` 拡張ポイント |
-| `pipeline` | 組み合わせ可能なインバウンド／アウトバウンドメッセージインターセプター |
-| `serialize` | プラガブルな `Serializer` インターフェースと `protobuf` / `json` 実装 |
-| `service` | 接続数カウントと分散 Snowflake セッション ID 生成 |
-| `mock` | ハンドラーのユニットテスト向けインメモリ `NetworkEntity` テストダブル |
+| `nano` | サーバーのエントリポイント（`Listen`、`Shutdown`）、関数型 `Option`、`Logger`、セッション `Group` |
+| `cluster` | クラスター `Node` のライフサイクル、TCP/WebSocket/Hybrid ハンドラー、gRPC メンバーシップ、接続プール |
+| `component` | コンポーネントのライフサイクル（`Base`、`SessionCloser`）、`Registry`、4 層スケジューラーオプション、ハンドラー検出 |
+| `session` | クライアントセッションの状態管理、UID バインド、不変リクエストコンテキスト、自動ダーティ同期、Snowflake `Connections`、スティッキールーター、切断フック |
+| `scheduler` | 再起動可能なグローバルスケジューラー（`Run`、`Post`）、タイマー（`Every`、`After`、`Repeat`、`ScheduleCondition`）、`Lane`、`KeyedQueue[K]`、`Actor[K, S]`、`Async`/`Result` |
+| `pipeline` | コンテキスト対応の組み合わせ可能なインバウンド／アウトバウンドインターセプター（`HandlerFunc`）とアラウンド型 `Middleware` |
+| `codec` | 組み込みの `Protobuf()`（デフォルト）および `JSON()` 実装を備えたプラガブルな `Codec` インターフェース |
+| `nanotest` | ハンドラーのユニットテスト向けのスレッドセーフなインメモリ `NetworkEntity`、`NewSession`、`NewRequestContext` |
 | `cmd/nano` | Cobra ベースの公式 `nano` CLI（`init`、`add`、`dev`、`stats`、`proto`、`template`、`doctor`、`completion`） |
 
 ## ドキュメント
@@ -193,15 +190,15 @@ Nano は **Unified Node Architecture**（`Unified`、`Seed`、`Edge`、`Domain`�
 
 | ガイド | 内容 |
 | --- | --- |
-| [はじめに（Getting Started）](./get_started.md) | コア概念、コンポーネント、ハンドラー、セッション、グループ、チャットサーバー構築チュートリアル |
+| [はじめに（Getting Started）](./get_started.md) | コア概念、3 引数ハンドラー、コンポーネント、セッション、グループ、チャットサーバー構築チュートリアル |
 | [Nano CLI](./cli.md) | プロジェクト生成（`init`）、ジェネレーター（`add`）、ローカルクラスターオーケストレーター（`dev`）、`stats`、`doctor` |
-| [設計パターン](./design_patterns.md) | 単一 goroutine スケジューリング、非同期 I/O、`LocalScheduler`、`KeyedQueue`、ミドルウェアとパイプライン |
+| [設計パターン](./design_patterns.md) | Pit-of-Success 並行処理、4 層スケジューリング、`Async`/`Result`、`Actor`、`SessionCloser`、ロケーション透過な `s.Call` |
 | [通信プロトコル](./communication_protocol.md) | パケットフレーミング、ハンドシェイクネゴシエーション（`user`、`500`/`501`、`dictVersion`）、ハートビート、`Kick` |
 | [ルート圧縮](./route_compression.md) | 2 バイト辞書ルートコードと SHA-256 `dictVersion` による再接続キャッシュ |
-| [分散クラスタリング](./clustering.md) | Unified Node Architecture（`Unified`/`Seed`/`Edge`/`Domain`）、`Session.Sync`、`Session.Call`、カスタムシャーディング、バッチプッシュ、`Discovery` |
+| [分散クラスタリング](./clustering.md) | Unified Node Architecture（`Unified`/`Seed`/`Edge`/`Domain`）、自動ダーティ同期、`Session.Call`、カスタムシャーディング、バッチプッシュ、`Discovery` |
 | [トランスポートとセキュリティ](./transports_and_security.md) | TCP、ネイティブ TCP TLS 1.2+、WS/WSS、Hybrid TCP+WS、カスタム `Transport`、接続ガバナンス、`SingleSession` |
 | [オブザーバビリティと運用](./observability_and_operations.md) | `MetricsHooks`、`/healthz`・`/readyz`・`/stats`、Kubernetes デプロイ、グレースフルシャットダウン、E2E テスト |
-| [設定リファレンス](./configuration_reference.md) | すべての `nano.Option`、`component.Option`、`session`、`scheduler` API の完全リファレンス |
+| [設定リファレンス](./configuration_reference.md) | すべての `nano.Option`、`component.Option`、`session`、`scheduler`、`codec`、`pipeline`、`nanotest` API の完全リファレンス |
 | [API リファレンス (pkg.go.dev)](https://pkg.go.dev/github.com/nano-ecosystem/nano) | 自動生成された Go パッケージドキュメント |
 
 ## クライアント SDK とサンプル
@@ -213,7 +210,7 @@ Nano は **Unified Node Architecture**（`Unified`、`Seed`、`Edge`、`Domain`�
 
 ### エコシステムとサードパーティプラグイン
 
-公式のサードパーティプラグインや外部連携（etcd / Consul / NATS / Kubernetes 向け `cluster.Discovery` バックエンド、KCP / QUIC などのカスタム `cluster.Transport` アダプター、Prometheus / OpenTelemetry 向け `cluster.Metrics` エクスポーター、カスタムシリアライザー）およびクライアント SDK は **[Nano Ecosystem](https://github.com/nano-ecosystem)** 組織でメンテナンスされており、コアライブラリ `github.com/nano-ecosystem/nano` の軽量性と最小依存性を保っています。
+公式のサードパーティプラグインや外部連携（etcd / Consul / NATS / Kubernetes 向け `cluster.Discovery` バックエンド、KCP / QUIC などのカスタム `cluster.Transport` アダプター、Prometheus / OpenTelemetry 向け `cluster.Metrics` エクスポーター、カスタムコーデック）およびクライアント SDK は **[Nano Ecosystem](https://github.com/nano-ecosystem)** 組織でメンテナンスされており、コアライブラリ `github.com/nano-ecosystem/nano` の軽量性と最小依存性を保っています。
 
 ### サンプル集
 
