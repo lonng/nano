@@ -102,9 +102,16 @@ func (g *Group) Members() []int64 {
 	return members
 }
 
+var groupTargetPool = sync.Pool{
+	New: func() any {
+		s := make([]*session.Session, 0, 64)
+		return &s
+	},
+}
+
 // pushToSessions delivers pre-serialized data on route to targets, coalescing
 // sessions backed by a session.BatchPusher that share the same edge key into a
-// single batch RPC per gate.
+// single batch RPC per edge.
 func pushToSessions(targets []*session.Session, route string, data []byte) []error {
 	type batchBucket struct {
 		pusher session.BatchPusher
@@ -114,6 +121,7 @@ func pushToSessions(targets []*session.Session, route string, data []byte) []err
 	var (
 		errs    []error
 		buckets map[string]*batchBucket
+		boxed   any = data // box once outside the per-session loop
 	)
 
 	for _, s := range targets {
@@ -133,7 +141,7 @@ func pushToSessions(targets []*session.Session, route string, data []byte) []err
 			}
 		}
 
-		if pushErr := s.Push(route, data); pushErr != nil {
+		if pushErr := s.Push(route, boxed); pushErr != nil {
 			log.Println(fmt.Sprintf("Session push failed, ID=%d, UID=%d, Error=%s", s.ID(), s.UID(), pushErr.Error()))
 			errs = append(errs, pushErr)
 		}
@@ -141,7 +149,7 @@ func pushToSessions(targets []*session.Session, route string, data []byte) []err
 
 	for key, b := range buckets {
 		if err := b.pusher.BatchPush(b.sids, route, data); err != nil {
-			log.Println(fmt.Sprintf("Batch push failed, Gate=%s, Count=%d, Error=%s", key, len(b.sids), err.Error()))
+			log.Println(fmt.Sprintf("Batch push failed, Edge=%s, Count=%d, Error=%s", key, len(b.sids), err.Error()))
 			errs = append(errs, err)
 		}
 	}
@@ -165,8 +173,10 @@ func (g *Group) Multicast(route string, v any, filter SessionFilter) error {
 		log.Println(fmt.Sprintf("Multicast %s, Data=%+v", route, v))
 	}
 
+	tp := groupTargetPool.Get().(*[]*session.Session)
+	targets := (*tp)[:0]
+
 	g.mu.RLock()
-	targets := make([]*session.Session, 0, len(g.sessions))
 	for _, s := range g.sessions {
 		if filter(s) {
 			targets = append(targets, s)
@@ -175,6 +185,9 @@ func (g *Group) Multicast(route string, v any, filter SessionFilter) error {
 	g.mu.RUnlock()
 
 	_ = pushToSessions(targets, route, data)
+	clear(targets)
+	*tp = targets[:0]
+	groupTargetPool.Put(tp)
 	return nil
 }
 
@@ -194,14 +207,23 @@ func (g *Group) Broadcast(route string, v any) error {
 		log.Println(fmt.Sprintf("Broadcast %s, Data=%+v", route, v))
 	}
 
+	tp := groupTargetPool.Get().(*[]*session.Session)
+	targets := (*tp)[:0]
+
 	g.mu.RLock()
-	targets := make([]*session.Session, 0, len(g.sessions))
 	for _, s := range g.sessions {
 		targets = append(targets, s)
 	}
 	g.mu.RUnlock()
 
-	return errors.Join(pushToSessions(targets, route, data)...)
+	errs := pushToSessions(targets, route, data)
+	clear(targets)
+	*tp = targets[:0]
+	groupTargetPool.Put(tp)
+	if len(errs) == 0 {
+		return nil
+	}
+	return errors.Join(errs...)
 }
 
 // Contains reports whether a session bound to uid belongs to the group.

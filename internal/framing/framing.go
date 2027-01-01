@@ -88,8 +88,30 @@ func (c *Decoder) Decode(data []byte) ([]*packet.Packet, error) {
 		}
 	}
 
-	for c.size <= c.buf.Len() {
+	// Fast path: single complete packet in the buffer (most common case on TCP/WS).
+	if c.size == c.buf.Len() {
 		p := &packet.Packet{Type: packet.Type(c.typ), Length: c.size, Data: c.buf.Next(c.size)}
+		c.size = -1
+		return []*packet.Packet{p}, nil
+	}
+
+	var (
+		chunk   []packet.Packet
+		chunkIx int
+	)
+	for c.size <= c.buf.Len() {
+		if chunkIx >= len(chunk) {
+			chunk = make([]packet.Packet, 16)
+			chunkIx = 0
+		}
+		p := &chunk[chunkIx]
+		chunkIx++
+		p.Type = packet.Type(c.typ)
+		p.Length = c.size
+		p.Data = c.buf.Next(c.size)
+		if packets == nil {
+			packets = make([]*packet.Packet, 0, 16)
+		}
 		packets = append(packets, p)
 
 		if c.buf.Len() < HeadLength {
@@ -117,30 +139,25 @@ func Encode(typ packet.Type, data []byte) ([]byte, error) {
 		return nil, packet.ErrWrongPacketType
 	}
 
-	p := &packet.Packet{Type: typ, Length: len(data)}
-	buf := make([]byte, p.Length+HeadLength)
-	buf[0] = byte(p.Type)
-
-	copy(buf[1:HeadLength], intToBytes(p.Length))
+	length := len(data)
+	buf := make([]byte, length+HeadLength)
+	buf[0] = byte(typ)
+	buf[1] = byte((length >> 16) & 0xFF)
+	buf[2] = byte((length >> 8) & 0xFF)
+	buf[3] = byte(length & 0xFF)
 	copy(buf[HeadLength:], data)
 
 	return buf, nil
 }
 
-// bytesToInt decodes a big-endian byte slice into an int.
+// bytesToInt decodes a 3-byte big-endian slice into an int.
 func bytesToInt(b []byte) int {
+	if len(b) == 3 {
+		return int(b[0])<<16 | int(b[1])<<8 | int(b[2])
+	}
 	result := 0
 	for _, v := range b {
 		result = result<<8 + int(v)
 	}
 	return result
-}
-
-// intToBytes encodes a 24-bit integer into a 3-byte big-endian slice.
-func intToBytes(n int) []byte {
-	buf := make([]byte, 3)
-	buf[0] = byte((n >> 16) & 0xFF)
-	buf[1] = byte((n >> 8) & 0xFF)
-	buf[2] = byte(n & 0xFF)
-	return buf
 }

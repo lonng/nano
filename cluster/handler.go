@@ -645,6 +645,20 @@ func decodeCallReply(data []byte, resp any) error {
 	return env.Codec.Unmarshal(data, resp)
 }
 
+func asyncErrorHandler(cbCtx context.Context, sess *session.Session, route string, err error) {
+	if errHandler := env.ErrorHandler; errHandler != nil {
+		errHandler(cbCtx, sess, route, err)
+	} else {
+		log.Println(fmt.Sprintf("Service %s async error: %+v", route, err))
+	}
+}
+
+func callAsyncErrorHandler(cbCtx context.Context, sess *session.Session, route string, err error) {
+	if errHandler := env.ErrorHandler; errHandler != nil {
+		errHandler(cbCtx, sess, route, err)
+	}
+}
+
 func (h *Handler) invokeLocalCall(ctx context.Context, targetSched scheduler.Scheduler, handler *component.Handler, s *session.Session, msg *message.Message) ([]byte, error) {
 	if pipe := h.pipeline; pipe != nil {
 		if err := pipe.Inbound().Process(ctx, s, msg); err != nil {
@@ -652,12 +666,12 @@ func (h *Handler) invokeLocalCall(ctx context.Context, targetSched scheduler.Sch
 		}
 	}
 
-	var data any
+	var dataVal reflect.Value
 	if handler.IsRawArg {
-		data = msg.Data
+		dataVal = reflect.ValueOf(msg.Data)
 	} else {
-		data = reflect.New(handler.Type.Elem()).Interface()
-		if err := env.Codec.Unmarshal(msg.Data, data); err != nil {
+		dataVal = reflect.New(handler.Type.Elem())
+		if err := env.Codec.Unmarshal(msg.Data, dataVal.Interface()); err != nil {
 			return nil, err
 		}
 	}
@@ -667,11 +681,11 @@ func (h *Handler) invokeLocalCall(ctx context.Context, targetSched scheduler.Sch
 	if parentCtx == nil {
 		parentCtx = s.Context()
 	}
-	reqCtx := session.WithCallContext(parentCtx, s, msg.Route, targetSched, func(cbCtx context.Context, sess *session.Session, route string, err error) {
-		if errHandler := env.ErrorHandler; errHandler != nil {
-			errHandler(cbCtx, sess, route, err)
-		}
-	}, func(v any) error {
+	var errCb session.ErrorHandler
+	if env.ErrorHandler != nil {
+		errCb = callAsyncErrorHandler
+	}
+	reqCtx := session.WithCallContext(parentCtx, s, msg.Route, targetSched, errCb, func(v any) error {
 		encoded, encErr := message.Serialize(v)
 		if encErr != nil {
 			return encErr
@@ -680,7 +694,7 @@ func (h *Handler) invokeLocalCall(ctx context.Context, targetSched scheduler.Sch
 		return nil
 	})
 
-	args := []reflect.Value{handler.Receiver, reflect.ValueOf(reqCtx), reflect.ValueOf(s), reflect.ValueOf(data)}
+	args := [4]reflect.Value{handler.Receiver, reflect.ValueOf(reqCtx), reflect.ValueOf(s), dataVal}
 
 	var (
 		returnedResp any
@@ -694,15 +708,18 @@ func (h *Handler) invokeLocalCall(ctx context.Context, targetSched scheduler.Sch
 			}
 		}()
 
+		if mws := h.middlewares; len(mws) == 0 {
+			returnedResp, callErr = extractHandlerResult(handler, handler.Method.Func.Call(args[:]))
+			return
+		}
+
 		invoke := func(c context.Context, sess *session.Session, m *message.Message) error {
-			respVal, err := extractHandlerResult(handler, handler.Method.Func.Call(args))
+			respVal, err := extractHandlerResult(handler, handler.Method.Func.Call(args[:]))
 			returnedResp = respVal
 			return err
 		}
-		if mws := h.middlewares; len(mws) > 0 {
-			for i := len(mws) - 1; i >= 0; i-- {
-				invoke = mws[i](invoke)
-			}
+		for i := len(h.middlewares) - 1; i >= 0; i-- {
+			invoke = h.middlewares[i](invoke)
 		}
 		callErr = invoke(reqCtx, s, msg)
 	}()
@@ -873,7 +890,7 @@ func (h *Handler) handleWS(conn *websocket.Conn) {
 }
 
 func (h *Handler) localProcess(handler *component.Handler, lastMid uint64, s *session.Session, msg *message.Message) {
-	index := strings.LastIndex(msg.Route, ".")
+	index := strings.LastIndexByte(msg.Route, '.')
 	if index < 0 {
 		log.Println(fmt.Sprintf("nano/handler: invalid route %s", msg.Route))
 		return
@@ -885,13 +902,7 @@ func (h *Handler) localProcess(handler *component.Handler, lastMid uint64, s *se
 		targetSched = svc.ResolveScheduler(s)
 	}
 
-	reqCtx := session.WithRequestContext(s.Context(), s, lastMid, msg.Route, targetSched, func(cbCtx context.Context, sess *session.Session, route string, err error) {
-		if errHandler := env.ErrorHandler; errHandler != nil {
-			errHandler(cbCtx, sess, route, err)
-		} else {
-			log.Println(fmt.Sprintf("Service %s async error: %+v", route, err))
-		}
-	})
+	reqCtx := session.WithRequestContext(s.Context(), s, lastMid, msg.Route, targetSched, asyncErrorHandler)
 
 	if pipe := h.pipeline; pipe != nil {
 		if err := pipe.Inbound().Process(reqCtx, s, msg); err != nil {
@@ -901,11 +912,16 @@ func (h *Handler) localProcess(handler *component.Handler, lastMid uint64, s *se
 	}
 
 	payload := msg.Data
-	var data any
+	var (
+		dataVal reflect.Value
+		data    any
+	)
 	if handler.IsRawArg {
 		data = payload
+		dataVal = reflect.ValueOf(payload)
 	} else {
-		data = reflect.New(handler.Type.Elem()).Interface()
+		dataVal = reflect.New(handler.Type.Elem())
+		data = dataVal.Interface()
 		if err := env.Codec.Unmarshal(payload, data); err != nil {
 			log.Println(fmt.Sprintf("Failed to deserialize into %T: %+v (%v)", data, err, payload))
 			return
@@ -916,14 +932,17 @@ func (h *Handler) localProcess(handler *component.Handler, lastMid uint64, s *se
 		log.Println(fmt.Sprintf("UID=%d, Message={%s}, Data=%+v", s.UID(), msg.String(), data))
 	}
 
-	args := []reflect.Value{handler.Receiver, reflect.ValueOf(reqCtx), reflect.ValueOf(s), reflect.ValueOf(data)}
+	args := [4]reflect.Value{handler.Receiver, reflect.ValueOf(reqCtx), reflect.ValueOf(s), dataVal}
 	task := func() {
 		var (
 			returnedResp any
 			callErr      error
+			start        time.Time
 		)
 		panicked := false
-		start := time.Now()
+		if h.metrics != nil {
+			start = time.Now()
+		}
 		func() {
 			defer func() {
 				if r := recover(); r != nil {
@@ -933,15 +952,18 @@ func (h *Handler) localProcess(handler *component.Handler, lastMid uint64, s *se
 				}
 			}()
 
+			if mws := h.middlewares; len(mws) == 0 {
+				returnedResp, callErr = extractHandlerResult(handler, handler.Method.Func.Call(args[:]))
+				return
+			}
+
 			invoke := func(c context.Context, sess *session.Session, m *message.Message) error {
-				respVal, err := extractHandlerResult(handler, handler.Method.Func.Call(args))
+				respVal, err := extractHandlerResult(handler, handler.Method.Func.Call(args[:]))
 				returnedResp = respVal
 				return err
 			}
-			if mws := h.middlewares; len(mws) > 0 {
-				for i := len(mws) - 1; i >= 0; i-- {
-					invoke = mws[i](invoke)
-				}
+			for i := len(h.middlewares) - 1; i >= 0; i-- {
+				invoke = h.middlewares[i](invoke)
 			}
 			callErr = invoke(reqCtx, s, msg)
 		}()

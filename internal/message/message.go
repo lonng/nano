@@ -150,11 +150,10 @@ func Encode(m *Message) ([]byte, error) {
 
 	if routable(m.Type) {
 		if compressed {
-			buf = append(buf, byte((code>>8)&0xFF))
-			buf = append(buf, byte(code&0xFF))
+			buf = append(buf, byte((code>>8)&0xFF), byte(code&0xFF))
 		} else {
 			buf = append(buf, byte(len(m.Route)))
-			buf = append(buf, []byte(m.Route)...)
+			buf = append(buf, m.Route...)
 		}
 	}
 

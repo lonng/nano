@@ -42,11 +42,28 @@ type keyedTask struct {
 	ctx       context.Context
 	fn        func()
 	done      chan struct{}
+	trackDone bool
 	cancelled atomic.Bool
+}
+
+var keyedTaskPool = sync.Pool{
+	New: func() any {
+		return &keyedTask{
+			done: make(chan struct{}, 1),
+		}
+	},
 }
 
 type keyLane struct {
 	tasks []*keyedTask
+}
+
+var keyLanePool = sync.Pool{
+	New: func() any {
+		return &keyLane{
+			tasks: make([]*keyedTask, 0, 8),
+		}
+	},
 }
 
 // KeyedQueue executes tasks sequentially per key while allowing tasks with
@@ -102,6 +119,10 @@ func (q *KeyedQueue[K]) Submit(ctx context.Context, key K, fn func()) error {
 
 	select {
 	case <-task.done:
+		task.ctx = nil
+		task.fn = nil
+		task.trackDone = false
+		keyedTaskPool.Put(task)
 		return nil
 	case <-ctx.Done():
 		task.cancelled.Store(true)
@@ -116,17 +137,16 @@ func (q *KeyedQueue[K]) push(ctx context.Context, key K, fn func(), trackDone bo
 		return nil, ErrKeyedQueueClosed
 	}
 
-	task := &keyedTask{
-		ctx: ctx,
-		fn:  fn,
-	}
-	if trackDone {
-		task.done = make(chan struct{})
-	}
+	task := keyedTaskPool.Get().(*keyedTask)
+	task.ctx = ctx
+	task.fn = fn
+	task.trackDone = trackDone
+	task.cancelled.Store(false)
 
 	lane, exists := q.lanes[key]
 	if !exists {
-		lane = &keyLane{}
+		lane = keyLanePool.Get().(*keyLane)
+		lane.tasks = lane.tasks[:0]
 		q.lanes[key] = lane
 		q.wg.Add(1)
 		go q.runLane(key, lane)
@@ -145,18 +165,29 @@ func (q *KeyedQueue[K]) runLane(key K, lane *keyLane) {
 		if len(lane.tasks) == 0 {
 			delete(q.lanes, key)
 			q.mu.Unlock()
+			lane.tasks = lane.tasks[:0]
+			if cap(lane.tasks) <= 256 {
+				keyLanePool.Put(lane)
+			}
 			return
 		}
 		task := lane.tasks[0]
 		lane.tasks[0] = nil
 		lane.tasks = lane.tasks[1:]
+		if len(lane.tasks) == 0 && cap(lane.tasks) <= 256 {
+			lane.tasks = lane.tasks[:0]
+		}
 		q.mu.Unlock()
 
 		if !task.cancelled.Load() && task.ctx.Err() == nil {
 			q.execSafe(key, task.fn)
 		}
-		if task.done != nil {
-			close(task.done)
+		if task.trackDone {
+			task.done <- struct{}{}
+		} else {
+			task.ctx = nil
+			task.fn = nil
+			keyedTaskPool.Put(task)
 		}
 	}
 }
@@ -189,6 +220,9 @@ type KeyedLane[K comparable] struct {
 func (l KeyedLane[K]) LaneID() string {
 	if l.queue == nil {
 		return ""
+	}
+	if s, ok := any(l.key).(string); ok {
+		return l.queue.id + ":" + s
 	}
 	return fmt.Sprintf("%s:%v", l.queue.id, l.key)
 }

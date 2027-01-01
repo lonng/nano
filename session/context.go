@@ -70,7 +70,9 @@ func WithRequestContext(
 		session: s,
 		mid:     mid,
 		route:   route,
-		replied: &atomic.Bool{},
+	}
+	if mid != 0 {
+		meta.replied = &atomic.Bool{}
 	}
 	return attachRequestMeta(parent, meta, sched, onError)
 }
