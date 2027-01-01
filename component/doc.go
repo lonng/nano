@@ -18,6 +18,35 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-// Package component defines the lifecycle contract and reflection-based handler
-// discovery mechanism for Nano service components.
+// Package component defines the lifecycle contract, scheduler isolation
+// options, and reflection-based handler discovery for Nano services.
+//
+// # Component Lifecycle
+//
+// Embed [Base] in any exported struct to satisfy [Component] with no-op
+// defaults, then override [Component.Init], [Component.AfterInit],
+// [Component.BeforeShutdown], or [Component.Shutdown] as needed. Implement
+// [SessionCloser] to receive disconnect notifications on the component's own
+// scheduler lane without manual locking.
+//
+// # Handler Discovery
+//
+// Exported methods on a registered component become RPC/request handlers when
+// they match one of the canonical 3-argument signatures:
+//
+//	func (*Comp) Method(ctx context.Context, s *session.Session, req *Req) (*Resp, error)
+//	func (*Comp) Method(ctx context.Context, s *session.Session, req *Req) error
+//	func (*Comp) Method(ctx context.Context, s *session.Session, raw []byte) ([]byte, error)
+//	func (*Comp) Method(ctx context.Context, s *session.Session, raw []byte) error
+//
+// # Scheduler Binding
+//
+// Pass a scheduler [Option] when registering a component in [Registry] or via
+// nano.WithComponent:
+//   - Default: Nano's global single-goroutine scheduler ([scheduler.Global]).
+//   - [WithDedicatedScheduler]: a dedicated single-goroutine [scheduler.Lane].
+//   - [WithKeyedScheduler], [WithUIDScheduler], [WithSessionScheduler]: a
+//     [scheduler.KeyedQueue] serializing per entity/UID/session key.
+//   - [WithConcurrent]: per-request goroutines for stateless I/O components.
+//   - [WithSchedulerResolver]: custom per-session scheduler resolver.
 package component

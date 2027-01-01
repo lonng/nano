@@ -18,10 +18,6 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-// Package scheduler executes message handler tasks and periodic timers
-// sequentially on Nano's main logic goroutine, and provides dedicated serial
-// Lanes, per-key KeyedQueues, typed lock-free Actor state containers, and
-// generic Result futures for race-free concurrent programming.
 package scheduler
 
 import (

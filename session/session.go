@@ -18,8 +18,6 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-// Package session manages client session state, user ID bindings, remote
-// service routing, request contexts, Snowflake IDs, and lifecycle callbacks.
 package session
 
 import (

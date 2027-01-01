@@ -103,7 +103,7 @@ func (g *Group) Members() []int64 {
 }
 
 // pushToSessions delivers pre-serialized data on route to targets, coalescing
-// sessions backed by a session.BatchPusher that share the same gate key into a
+// sessions backed by a session.BatchPusher that share the same edge key into a
 // single batch RPC per gate.
 func pushToSessions(targets []*session.Session, route string, data []byte) []error {
 	type batchBucket struct {

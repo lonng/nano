@@ -18,8 +18,6 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-// Package nanotest provides concurrency-safe in-memory test doubles for unit
-// testing Nano components and handlers without opening network sockets.
 package nanotest
 
 import (
