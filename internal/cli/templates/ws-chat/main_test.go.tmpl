@@ -1,0 +1,27 @@
+package main
+
+import (
+	"testing"
+
+	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/mock"
+	"github.com/nano-ecosystem/nano/serialize/json"
+	"github.com/nano-ecosystem/nano/session"
+)
+
+func TestRoomChat(t *testing.T) {
+	nano.WithSerializer(json.NewSerializer())(nil)
+	room := NewRoom()
+	entity := mock.NewNetworkEntity()
+	s := session.New(entity)
+
+	if err := room.Join(s, nil); err != nil {
+		t.Fatalf("Join failed: %v", err)
+	}
+	if err := room.Message(s, &UserMessage{Name: "bob", Content: "hi"}); err != nil {
+		t.Fatalf("Message failed: %v", err)
+	}
+	if entity.FindResponseByRoute("onMessage") == nil {
+		t.Fatal("expected broadcast push on onMessage")
+	}
+}

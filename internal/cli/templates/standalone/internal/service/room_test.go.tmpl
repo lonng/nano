@@ -1,0 +1,32 @@
+package service
+
+import (
+	"testing"
+
+	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/mock"
+	"github.com/nano-ecosystem/nano/serialize/json"
+	"github.com/nano-ecosystem/nano/session"
+)
+
+func TestRoomJoinAndMessage(t *testing.T) {
+	nano.WithSerializer(json.NewSerializer())(nil)
+	room := NewRoom()
+	entity := mock.NewNetworkEntity()
+	s := session.New(entity)
+
+	if err := room.Join(s, nil); err != nil {
+		t.Fatalf("Join failed: %v", err)
+	}
+	resp, ok := entity.LastResponse().(*JoinResponse)
+	if !ok || resp.Result != "ok" || resp.Members != 1 {
+		t.Fatalf("unexpected Join response: %#v", entity.LastResponse())
+	}
+
+	if err := room.Message(s, &ChatMessage{Name: "alice", Content: "hello"}); err != nil {
+		t.Fatalf("Message failed: %v", err)
+	}
+	if pushed := entity.FindResponseByRoute("onMessage"); pushed == nil {
+		t.Fatal("expected broadcast push on route onMessage")
+	}
+}

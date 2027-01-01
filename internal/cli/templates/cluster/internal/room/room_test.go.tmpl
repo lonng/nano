@@ -1,0 +1,35 @@
+package room
+
+import (
+	"testing"
+
+	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/mock"
+	"github.com/nano-ecosystem/nano/serialize/json"
+	"github.com/nano-ecosystem/nano/session"
+)
+
+func TestServiceJoinAndSay(t *testing.T) {
+	nano.WithSerializer(json.NewSerializer())(nil)
+	svc := NewService()
+	entity := mock.NewNetworkEntity()
+	s := session.New(entity)
+
+	if err := svc.Join(s, &JoinRequest{UID: 1001, Room: "alpha"}); err != nil {
+		t.Fatalf("Join failed: %v", err)
+	}
+	if s.UID() != 1001 || s.String("room") != "alpha" {
+		t.Fatalf("unexpected session state: uid=%d room=%q", s.UID(), s.String("room"))
+	}
+	resp, ok := entity.LastResponse().(*JoinResponse)
+	if !ok || resp.Result != "ok" || resp.Members != 1 {
+		t.Fatalf("unexpected response: %#v", entity.LastResponse())
+	}
+
+	if err := svc.Say(s, &BroadcastMessage{Content: "hello cluster"}); err != nil {
+		t.Fatalf("Say failed: %v", err)
+	}
+	if pushed := entity.FindResponseByRoute("onSay"); pushed == nil {
+		t.Fatal("expected broadcast push on route onSay")
+	}
+}

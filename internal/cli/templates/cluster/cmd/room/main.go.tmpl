@@ -1,0 +1,54 @@
+package main
+
+import (
+	"flag"
+	"log"
+	"os"
+	"strings"
+	"time"
+
+	"{{.Module}}/internal/room"
+	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/component"
+{{- if .IsJSON}}
+	"github.com/nano-ecosystem/nano/serialize/json"
+{{- else}}
+	"github.com/nano-ecosystem/nano/serialize/protobuf"
+{{- end}}
+)
+
+func envOr(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
+
+func main() {
+	serviceAddr := flag.String("service", envOr("NANO_SERVICE_ADDR", "127.0.0.1:24562"), "Backend gRPC service address")
+	coordinatorAddr := flag.String("coordinator", envOr("NANO_COORDINATOR_ADDR", "127.0.0.1:24560"), "Coordinator advertise address")
+	healthAddr := flag.String("health", envOr("NANO_HEALTH_ADDR", "127.0.0.1:28082"), "HTTP diagnostics address")
+	label := flag.String("label", envOr("NANO_LABEL", "room-1"), "Node label")
+	flag.Parse()
+
+	comps := &component.Components{}
+	comps.Register(
+		room.NewService(),
+		component.WithName("room"),
+		component.WithNameFunc(strings.ToLower),
+	)
+
+	log.Printf("Starting backend %s (service=%s, coordinator=%s)", *label, *serviceAddr, *coordinatorAddr)
+	nano.Listen(*serviceAddr,
+		nano.WithAdvertiseAddr(*coordinatorAddr),
+		nano.WithComponents(comps),
+{{- if .IsJSON}}
+		nano.WithSerializer(json.NewSerializer()),
+{{- else}}
+		nano.WithSerializer(protobuf.NewSerializer()),
+{{- end}}
+		nano.WithLabel(*label),
+		nano.WithRPCTimeout(5*time.Second),
+		nano.WithHealthAddr(*healthAddr),
+	)
+}

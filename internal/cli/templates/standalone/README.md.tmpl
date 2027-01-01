@@ -1,0 +1,16 @@
+# {{.ProjectName}}
+
+A standalone Hybrid TCP + WebSocket server built with [Nano](https://nanogg.dev).
+
+## Quick Start
+
+```bash
+go mod tidy
+go test -race -count=1 ./...
+nano dev
+```
+
+Health & runtime stats endpoints:
+- `http://127.0.0.1:18080/healthz`
+- `http://127.0.0.1:18080/readyz`
+- `http://127.0.0.1:18080/stats` (or run `nano stats`)

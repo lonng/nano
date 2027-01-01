@@ -1,0 +1,32 @@
+package main
+
+import (
+	"flag"
+	"log"
+	"os"
+	"time"
+
+	"github.com/nano-ecosystem/nano"
+)
+
+func envOr(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
+
+func main() {
+	serviceAddr := flag.String("service", envOr("NANO_SERVICE_ADDR", "127.0.0.1:24560"), "Coordinator gRPC service address")
+	healthAddr := flag.String("health", envOr("NANO_HEALTH_ADDR", "127.0.0.1:28080"), "HTTP diagnostics address")
+	label := flag.String("label", envOr("NANO_LABEL", "coordinator"), "Node label")
+	flag.Parse()
+
+	log.Printf("Starting coordinator %s (service=%s, health=%s)", *label, *serviceAddr, *healthAddr)
+	nano.Listen(*serviceAddr,
+		nano.WithCoordinator(),
+		nano.WithLabel(*label),
+		nano.WithHeartbeatInterval(5*time.Second),
+		nano.WithHealthAddr(*healthAddr),
+	)
+}

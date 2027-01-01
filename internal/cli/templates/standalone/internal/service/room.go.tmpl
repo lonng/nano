@@ -1,0 +1,62 @@
+package service
+
+import (
+	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/component"
+	"github.com/nano-ecosystem/nano/session"
+)
+
+// Room manages connected lobby sessions and broadcasts messages.
+type Room struct {
+	component.Base
+	group *nano.Group
+}
+
+// JoinResponse is returned to clients after joining the room.
+type JoinResponse struct {
+	Code    int    `json:"code"`
+	UID     int64  `json:"uid"`
+	Members int    `json:"members"`
+	Result  string `json:"result"`
+}
+
+// ChatMessage is sent by clients and broadcast to all members in the room.
+type ChatMessage struct {
+	Name    string `json:"name"`
+	Content string `json:"content"`
+}
+
+// NewRoom creates a new Room component.
+func NewRoom() *Room {
+	return &Room{
+		group: nano.NewGroup("lobby"),
+	}
+}
+
+// AfterInit registers cleanup hooks for disconnected sessions.
+func (r *Room) AfterInit() {
+	session.Lifetime.OnClosed(func(s *session.Session) {
+		_ = r.group.Leave(s)
+	})
+}
+
+// Join binds the session ID as UID and adds the caller to the lobby group.
+func (r *Room) Join(s *session.Session, _ []byte) error {
+	if err := s.Bind(s.ID()); err != nil {
+		return err
+	}
+	if err := r.group.Add(s); err != nil {
+		return err
+	}
+	return s.Response(&JoinResponse{
+		Code:    0,
+		UID:     s.UID(),
+		Members: r.group.Count(),
+		Result:  "ok",
+	})
+}
+
+// Message broadcasts a chat message to all members in the room.
+func (r *Room) Message(_ *session.Session, msg *ChatMessage) error {
+	return r.group.Broadcast("onMessage", msg)
+}

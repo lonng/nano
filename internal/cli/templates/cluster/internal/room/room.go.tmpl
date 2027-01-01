@@ -1,0 +1,79 @@
+package room
+
+import (
+	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/component"
+	"github.com/nano-ecosystem/nano/session"
+)
+
+// Service hosts stateful room logic on backend cluster nodes.
+type Service struct {
+	component.Base
+	group *nano.Group
+}
+
+// JoinRequest carries client join parameters.
+type JoinRequest struct {
+	UID  int64  `json:"uid"`
+	Room string `json:"room"`
+}
+
+// JoinResponse reports join status back to the caller.
+type JoinResponse struct {
+	UID     int64  `json:"uid"`
+	Members int    `json:"members"`
+	Result  string `json:"result"`
+}
+
+// BroadcastMessage is broadcast across all gates holding sessions in the room.
+type BroadcastMessage struct {
+	UID     int64  `json:"uid"`
+	Content string `json:"content"`
+}
+
+// NewService creates a new room backend component.
+func NewService() *Service {
+	return &Service{
+		group: nano.NewGroup("default-room"),
+	}
+}
+
+// AfterInit cleans up mirrored sessions when gates report client disconnects.
+func (svc *Service) AfterInit() {
+	session.Lifetime.OnClosed(func(s *session.Session) {
+		_ = svc.group.Leave(s)
+	})
+}
+
+// Join binds the UID, synchronizes session metadata back to the originating
+// gate via s.Sync(), and adds the session to the room group.
+func (svc *Service) Join(s *session.Session, req *JoinRequest) error {
+	uid := req.UID
+	if uid < 1 {
+		uid = s.ID()
+	}
+	if err := s.Bind(uid); err != nil {
+		return err
+	}
+	if req.Room != "" {
+		s.Set("room", req.Room)
+	}
+	if err := s.Sync(); err != nil {
+		return err
+	}
+	if err := svc.group.Add(s); err != nil {
+		return err
+	}
+	return s.Response(&JoinResponse{
+		UID:     s.UID(),
+		Members: svc.group.Count(),
+		Result:  "ok",
+	})
+}
+
+// Say broadcasts a message to all sessions in the room (automatically
+// coalesced per gate via HandleBatchPush).
+func (svc *Service) Say(s *session.Session, msg *BroadcastMessage) error {
+	msg.UID = s.UID()
+	return svc.group.Broadcast("onSay", msg)
+}

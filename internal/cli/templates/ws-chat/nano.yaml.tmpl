@@ -1,0 +1,11 @@
+name: {{.ProjectName}}
+module: {{.Module}}
+mode: standalone
+serializer: json
+
+nodes:
+  - name: {{.ProjectName}}
+    role: standalone
+    cmd: .
+    client_addr: 127.0.0.1:3250
+    health_addr: 127.0.0.1:18080
