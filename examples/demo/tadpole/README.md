@@ -1,6 +1,6 @@
 # Tadpole Demo
 
-A real-time multiplayer browser demo built with [Nano](https://github.com/lonng/nano), inspired by [Rumpetroll](http://rumpetroll.com/).
+A real-time multiplayer browser demo built with [Nano](https://github.com/nano-ecosystem/nano), inspired by [Rumpetroll](http://rumpetroll.com/).
 
 ## Running the Demo
 

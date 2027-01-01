@@ -23,7 +23,7 @@ package cluster
 import (
 	"context"
 
-	"github.com/lonng/nano/cluster/clusterpb"
+	"github.com/nano-ecosystem/nano/cluster/clusterpb"
 )
 
 // Discovery abstracts cluster service registration and dynamic peer discovery

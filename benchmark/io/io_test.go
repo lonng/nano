@@ -31,11 +31,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lonng/nano"
-	"github.com/lonng/nano/benchmark/testdata"
-	"github.com/lonng/nano/component"
-	"github.com/lonng/nano/serialize/protobuf"
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/benchmark/testdata"
+	"github.com/nano-ecosystem/nano/component"
+	"github.com/nano-ecosystem/nano/serialize/protobuf"
+	"github.com/nano-ecosystem/nano/session"
 )
 
 const (

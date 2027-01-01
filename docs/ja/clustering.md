@@ -161,4 +161,4 @@ type Discovery interface {
 
 `WithDiscovery` を設定すると、各ノードは実装したディスカバリーバックエンドへ直接登録され、`onAdd` / `onRemove` コールバックに応じてスティッキールートの自動無効化を含めて動的に追従します。
 
-公式およびコミュニティによるサードパーティ製ディスカバリープラグイン（etcd、Consul、NATS、Kubernetes）は [Nano Ecosystem](https://github.com/nano-ecosystem) 組織で提供されており、コアの `lonng/nano` に外部レジストリ依存を持ち込まない設計になっています。
+公式およびコミュニティによるサードパーティ製ディスカバリープラグイン（etcd、Consul、NATS、Kubernetes）は [Nano Ecosystem](https://github.com/nano-ecosystem) 組織で提供されており、コアの `nano-ecosystem/nano` に外部レジストリ依存を持ち込まない設計になっています。

@@ -2,9 +2,9 @@ export const SITE_URL = 'https://nanogg.dev';
 export const SITE_TITLE = 'Nano';
 export const SITE_DESCRIPTION =
   'Lightweight, high-performance Go game server networking framework with single-goroutine scheduling, binary wire protocol, and built-in gRPC clustering.';
-export const REPO_URL = 'https://github.com/lonng/nano';
+export const REPO_URL = 'https://github.com/nano-ecosystem/nano';
 export const ECOSYSTEM_URL = 'https://github.com/nano-ecosystem';
-export const PKG_URL = 'https://pkg.go.dev/github.com/lonng/nano';
+export const PKG_URL = 'https://pkg.go.dev/github.com/nano-ecosystem/nano';
 export const DISCORD_URL = 'https://discord.gg/eHEDrBH5PV';
 export const REDDIT_URL = 'https://www.reddit.com/r/nanolabs/';
 export const EDIT_BASE = `${REPO_URL}/edit/main/`;

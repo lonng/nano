@@ -15,7 +15,7 @@ function escapeAttr(str = '') {
   return str.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-export function remarkDocLinks({ base = '/', repo = 'https://github.com/lonng/nano' } = {}) {
+export function remarkDocLinks({ base = '/', repo = 'https://github.com/nano-ecosystem/nano' } = {}) {
   const prefix = base.replace(/\/+$/, '');
 
   return (tree, file) => {

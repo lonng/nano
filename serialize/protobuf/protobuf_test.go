@@ -24,7 +24,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/lonng/nano/benchmark/testdata"
+	"github.com/nano-ecosystem/nano/benchmark/testdata"
 	"google.golang.org/protobuf/proto"
 )
 

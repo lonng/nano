@@ -28,7 +28,7 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/lonng/nano/internal/log"
+	"github.com/nano-ecosystem/nano/internal/log"
 )
 
 // ErrKeyedQueueClosed is returned when submitting work to a closed KeyedQueue.

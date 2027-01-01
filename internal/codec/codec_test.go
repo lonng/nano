@@ -25,7 +25,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/lonng/nano/internal/packet"
+	"github.com/nano-ecosystem/nano/internal/packet"
 )
 
 func TestPack(t *testing.T) {

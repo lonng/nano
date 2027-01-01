@@ -161,4 +161,4 @@ type Discovery interface {
 
 Cuando se configura `WithDiscovery`, los nodos se registran directamente en tu implementación de descubrimiento y reaccionan dinámicamente a los callbacks `onAdd` y `onRemove` con invalidación automática de rutas persistentes.
 
-Los plugins oficiales y comunitarios de descubrimiento de terceros (etcd, Consul, NATS, Kubernetes) se alojan en la organización [Nano Ecosystem](https://github.com/nano-ecosystem) para mantener el núcleo `lonng/nano` libre de dependencias de registros externos.
+Los plugins oficiales y comunitarios de descubrimiento de terceros (etcd, Consul, NATS, Kubernetes) se alojan en la organización [Nano Ecosystem](https://github.com/nano-ecosystem) para mantener el núcleo `nano-ecosystem/nano` libre de dependencias de registros externos.

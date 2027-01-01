@@ -24,7 +24,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano/session"
 )
 
 type samplePayload struct {

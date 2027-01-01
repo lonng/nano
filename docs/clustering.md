@@ -161,4 +161,4 @@ type Discovery interface {
 
 When `WithDiscovery` is configured, nodes register directly with your discovery implementation and react dynamically to `onAdd` and `onRemove` callbacks with automatic sticky-route invalidation.
 
-Community and official third-party discovery plugins (etcd, Consul, NATS, Kubernetes) are hosted under the [Nano Ecosystem](https://github.com/nano-ecosystem) organization to keep core `lonng/nano` free of external registry dependencies.
+Community and official third-party discovery plugins (etcd, Consul, NATS, Kubernetes) are hosted under the [Nano Ecosystem](https://github.com/nano-ecosystem) organization to keep core `nano-ecosystem/nano` free of external registry dependencies.

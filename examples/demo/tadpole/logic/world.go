@@ -4,10 +4,10 @@ import (
 	"log"
 
 	"github.com/google/uuid"
-	"github.com/lonng/nano"
-	"github.com/lonng/nano/component"
-	"github.com/lonng/nano/examples/demo/tadpole/logic/protocol"
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/component"
+	"github.com/nano-ecosystem/nano/examples/demo/tadpole/logic/protocol"
+	"github.com/nano-ecosystem/nano/session"
 )
 
 // World manages all tadpoles currently in the shared game world.

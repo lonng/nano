@@ -25,12 +25,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lonng/nano/benchmark/io"
-	"github.com/lonng/nano/benchmark/testdata"
-	"github.com/lonng/nano/cluster"
-	"github.com/lonng/nano/component"
-	"github.com/lonng/nano/scheduler"
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano/benchmark/io"
+	"github.com/nano-ecosystem/nano/benchmark/testdata"
+	"github.com/nano-ecosystem/nano/cluster"
+	"github.com/nano-ecosystem/nano/component"
+	"github.com/nano-ecosystem/nano/scheduler"
+	"github.com/nano-ecosystem/nano/session"
 )
 
 type (

@@ -3,9 +3,9 @@ package onegate
 import (
 	"fmt"
 
-	"github.com/lonng/nano/component"
-	"github.com/lonng/nano/examples/cluster/protocol"
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano/component"
+	"github.com/nano-ecosystem/nano/examples/cluster/protocol"
+	"github.com/nano-ecosystem/nano/session"
 )
 
 // RegisterService registers clients on the gate node and forwards them to a

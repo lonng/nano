@@ -8,12 +8,12 @@
 
 [English](../../README.md) | **简体中文** | [繁體中文](../zh-TW/README.md) | [日本語](../ja/README.md) | [한국어](../ko/README.md) | [Español](../es/README.md)
 
-[ci-badge]: https://github.com/lonng/nano/actions/workflows/go.yml/badge.svg?branch=main
-[ci-url]: https://github.com/lonng/nano/actions/workflows/go.yml
-[pkg-badge]: https://pkg.go.dev/badge/github.com/lonng/nano.svg
-[pkg-url]: https://pkg.go.dev/github.com/lonng/nano
-[report-badge]: https://goreportcard.com/badge/github.com/lonng/nano
-[report-url]: https://goreportcard.com/report/github.com/lonng/nano
+[ci-badge]: https://github.com/nano-ecosystem/nano/actions/workflows/go.yml/badge.svg?branch=main
+[ci-url]: https://github.com/nano-ecosystem/nano/actions/workflows/go.yml
+[pkg-badge]: https://pkg.go.dev/badge/github.com/nano-ecosystem/nano.svg
+[pkg-url]: https://pkg.go.dev/github.com/nano-ecosystem/nano
+[report-badge]: https://goreportcard.com/badge/github.com/nano-ecosystem/nano
+[report-url]: https://goreportcard.com/report/github.com/nano-ecosystem/nano
 [site-badge]: https://img.shields.io/badge/docs-nanogg.dev-0d9488.svg
 [site-url]: https://nanogg.dev
 [license-badge]: https://img.shields.io/badge/license-MIT-blue.svg
@@ -55,7 +55,7 @@ Nano 将传输层分帧、消息拦截管道、单协程组件执行引擎与可
 ## 安装
 
 ```bash
-go get github.com/lonng/nano
+go get github.com/nano-ecosystem/nano
 ```
 
 ## 快速上手
@@ -67,10 +67,10 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/lonng/nano"
-	"github.com/lonng/nano/component"
-	"github.com/lonng/nano/serialize/json"
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/component"
+	"github.com/nano-ecosystem/nano/serialize/json"
+	"github.com/nano-ecosystem/nano/session"
 )
 
 type (
@@ -187,7 +187,7 @@ Nano 原生支持多节点集群部署。Gate 网关节点负责承载客户端 
 | [传输层与安全](./transports_and_security.md) | TCP、原生 TCP TLS 1.2+、WS/WSS、单端口混合传输、自定义 `Transport`、连接治理与 `SingleSession` |
 | [可观测性与运维](./observability_and_operations.md) | `MetricsHooks`、`/healthz`/`/readyz`/`/stats`、Kubernetes 部署、优雅退出与 E2E 测试 |
 | [配置参考](./configuration_reference.md) | 完整的 `nano.Option`、`component.Option`、`session` 与 `scheduler` API 参考 |
-| [API 参考（pkg.go.dev）](https://pkg.go.dev/github.com/lonng/nano) | 自动生成的 Go 包文档 |
+| [API 参考（pkg.go.dev）](https://pkg.go.dev/github.com/nano-ecosystem/nano) | 自动生成的 Go 包文档 |
 
 ## 客户端 SDK 与示例项目
 
@@ -198,7 +198,7 @@ Nano 原生支持多节点集群部署。Gate 网关节点负责承载客户端 
 
 ### 生态与第三方插件
 
-官方第三方插件、外部集成（如基于 etcd / Consul / NATS / Kubernetes 的 `cluster.Discovery` 服务发现插件、KCP / QUIC 等自定义 `cluster.Transport` 传输插件、Prometheus / OpenTelemetry `cluster.Metrics` 导出器以及扩展序列化器）和客户端 SDK 统一维护在 **[Nano Ecosystem](https://github.com/nano-ecosystem)** 组织下，以确保核心库 `github.com/lonng/nano` 始终保持轻量与极简依赖。
+官方第三方插件、外部集成（如基于 etcd / Consul / NATS / Kubernetes 的 `cluster.Discovery` 服务发现插件、KCP / QUIC 等自定义 `cluster.Transport` 传输插件、Prometheus / OpenTelemetry `cluster.Metrics` 导出器以及扩展序列化器）和客户端 SDK 统一维护在 **[Nano Ecosystem](https://github.com/nano-ecosystem)** 组织下，以确保核心库 `github.com/nano-ecosystem/nano` 始终保持轻量与极简依赖。
 
 ### 示例项目
 
@@ -206,7 +206,7 @@ Nano 原生支持多节点集群部署。Gate 网关节点负责承载客户端 
 - [小蝌蚪实时互动 Demo](../../examples/demo/tadpole) — 实时多人浏览器互动示例
 - [分布式集群聊天室](../../examples/cluster) — 多节点 Master、Gate 与 Chat 服务协作示例
 - [自定义远端服务路由](../../examples/customerroute) — 自定义后端分片路由选择示例
-- [Nano 麻将服务器](https://github.com/lonng/nanoserver) — 真实生产级多人棋牌游戏后端
+- [Nano 麻将服务器](https://github.com/nano-ecosystem/nanoserver) — 真实生产级多人棋牌游戏后端
 
 ## 开发指南
 
@@ -265,7 +265,7 @@ go test -v -tags benchmark ./benchmark/io
 Nano 为使用框架的应用开发者以及参与仓库建设的贡献者均提供了原生 AI 友好支持：
 
 - **仓库级 AI 指南**：[AGENTS.md](../../AGENTS.md)（由 [CLAUDE.md](../../CLAUDE.md) 自动引入，并同步提供 [.github/copilot-instructions.md](../../.github/copilot-instructions.md)）
-- **Agent Skills（`skills/`）**：浏览 [Skills 目录](../../skills/README.md) 或执行 `npx skills add lonng/nano` 一键安装（涵盖 Nano 应用与集群开发，以及符合规范的 PR、Issue、E2E 测试与多语言文档协作）
+- **Agent Skills（`skills/`）**：浏览 [Skills 目录](../../skills/README.md) 或执行 `npx skills add nano-ecosystem/nano` 一键安装（涵盖 Nano 应用与集群开发，以及符合规范的 PR、Issue、E2E 测试与多语言文档协作）
 - **机器可读站点端点**：[nanogg.dev/llms.txt](https://nanogg.dev/llms.txt)、[nanogg.dev/agents.md](https://nanogg.dev/agents.md) 与 [nanogg.dev/skills.json](https://nanogg.dev/skills.json)
 
 ## 参与贡献

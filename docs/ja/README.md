@@ -8,12 +8,12 @@
 
 [English](../../README.md) | [简体中文](../zh-CN/README.md) | [繁體中文](../zh-TW/README.md) | **日本語** | [한국어](../ko/README.md) | [Español](../es/README.md)
 
-[ci-badge]: https://github.com/lonng/nano/actions/workflows/go.yml/badge.svg?branch=main
-[ci-url]: https://github.com/lonng/nano/actions/workflows/go.yml
-[pkg-badge]: https://pkg.go.dev/badge/github.com/lonng/nano.svg
-[pkg-url]: https://pkg.go.dev/github.com/lonng/nano
-[report-badge]: https://goreportcard.com/badge/github.com/lonng/nano
-[report-url]: https://goreportcard.com/report/github.com/lonng/nano
+[ci-badge]: https://github.com/nano-ecosystem/nano/actions/workflows/go.yml/badge.svg?branch=main
+[ci-url]: https://github.com/nano-ecosystem/nano/actions/workflows/go.yml
+[pkg-badge]: https://pkg.go.dev/badge/github.com/nano-ecosystem/nano.svg
+[pkg-url]: https://pkg.go.dev/github.com/nano-ecosystem/nano
+[report-badge]: https://goreportcard.com/badge/github.com/nano-ecosystem/nano
+[report-url]: https://goreportcard.com/report/github.com/nano-ecosystem/nano
 [site-badge]: https://img.shields.io/badge/docs-nanogg.dev-0d9488.svg
 [site-url]: https://nanogg.dev
 [license-badge]: https://img.shields.io/badge/license-MIT-blue.svg
@@ -55,7 +55,7 @@ Nano サーバーは 1 つ以上の[コンポーネント](./get_started.md#コ�
 ## インストール
 
 ```bash
-go get github.com/lonng/nano
+go get github.com/nano-ecosystem/nano
 ```
 
 ## クイックスタート
@@ -67,10 +67,10 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/lonng/nano"
-	"github.com/lonng/nano/component"
-	"github.com/lonng/nano/serialize/json"
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/component"
+	"github.com/nano-ecosystem/nano/serialize/json"
+	"github.com/nano-ecosystem/nano/session"
 )
 
 type (
@@ -187,7 +187,7 @@ Nano はマルチノードクラスターを標準でサポートしています
 | [トランスポートとセキュリティ](./transports_and_security.md) | TCP、ネイティブ TCP TLS 1.2+、WS/WSS、Hybrid TCP+WS、カスタム `Transport`、接続ガバナンス、`SingleSession` |
 | [オブザーバビリティと運用](./observability_and_operations.md) | `MetricsHooks`、`/healthz`・`/readyz`・`/stats`、Kubernetes デプロイ、グレースフルシャットダウン、E2E テスト |
 | [設定リファレンス](./configuration_reference.md) | すべての `nano.Option`、`component.Option`、`session`、`scheduler` API の完全リファレンス |
-| [API リファレンス (pkg.go.dev)](https://pkg.go.dev/github.com/lonng/nano) | 自動生成された Go パッケージドキュメント |
+| [API リファレンス (pkg.go.dev)](https://pkg.go.dev/github.com/nano-ecosystem/nano) | 自動生成された Go パッケージドキュメント |
 
 ## クライアント SDK とサンプル
 
@@ -198,7 +198,7 @@ Nano はマルチノードクラスターを標準でサポートしています
 
 ### エコシステムとサードパーティプラグイン
 
-公式のサードパーティプラグインや外部連携（etcd / Consul / NATS / Kubernetes 向け `cluster.Discovery` バックエンド、KCP / QUIC などのカスタム `cluster.Transport` アダプター、Prometheus / OpenTelemetry 向け `cluster.Metrics` エクスポーター、カスタムシリアライザー）およびクライアント SDK は **[Nano Ecosystem](https://github.com/nano-ecosystem)** 組織でメンテナンスされており、コアライブラリ `github.com/lonng/nano` の軽量性と最小依存性を保っています。
+公式のサードパーティプラグインや外部連携（etcd / Consul / NATS / Kubernetes 向け `cluster.Discovery` バックエンド、KCP / QUIC などのカスタム `cluster.Transport` アダプター、Prometheus / OpenTelemetry 向け `cluster.Metrics` エクスポーター、カスタムシリアライザー）およびクライアント SDK は **[Nano Ecosystem](https://github.com/nano-ecosystem)** 組織でメンテナンスされており、コアライブラリ `github.com/nano-ecosystem/nano` の軽量性と最小依存性を保っています。
 
 ### サンプル集
 
@@ -206,7 +206,7 @@ Nano はマルチノードクラスターを標準でサポートしています
 - [Tadpole デモ](../../examples/demo/tadpole) — ブラウザ向けリアルタイムマルチプレイヤーデモ
 - [分散クラスターチャット](../../examples/cluster) — Master、Gate、Chat サービスによるマルチノード構成
 - [カスタムリモートサービスルーティング](../../examples/customerroute) — カスタムバックエンドシャード選択
-- [Nano 麻雀サーバー](https://github.com/lonng/nanoserver) — 実践的なマルチプレイヤーゲームサーバー実装
+- [Nano 麻雀サーバー](https://github.com/nano-ecosystem/nanoserver) — 実践的なマルチプレイヤーゲームサーバー実装
 
 ## 開発
 
@@ -265,7 +265,7 @@ go test -v -tags benchmark ./benchmark/io
 Nano はフレームワークを利用するアプリケーション開発者とリポジトリへのコントリビューターの双方に向けて、AI エージェントフレンドリーな構成を備えています：
 
 - **リポジトリ指針**：[AGENTS.md](../../AGENTS.md)（[CLAUDE.md](../../CLAUDE.md) から自動読み込みされ、[.github/copilot-instructions.md](../../.github/copilot-instructions.md) とも整合）
-- **Agent Skills（`skills/`）**：[スキルカタログ](../../skills/README.md) を参照するか `npx skills add lonng/nano` で導入できます（Nano アプリ・クラスター開発から、PR・Issue 作成、E2E テスト、6 言語ドキュメント同期まで網羅）
+- **Agent Skills（`skills/`）**：[スキルカタログ](../../skills/README.md) を参照するか `npx skills add nano-ecosystem/nano` で導入できます（Nano アプリ・クラスター開発から、PR・Issue 作成、E2E テスト、6 言語ドキュメント同期まで網羅）
 - **機械可読エンドポイント**：[nanogg.dev/llms.txt](https://nanogg.dev/llms.txt)、[nanogg.dev/agents.md](https://nanogg.dev/agents.md)、[nanogg.dev/skills.json](https://nanogg.dev/skills.json)
 
 ## コントリビュート

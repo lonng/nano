@@ -3,10 +3,10 @@ package tworoom
 import (
 	"log"
 
-	"github.com/lonng/nano"
-	"github.com/lonng/nano/component"
-	"github.com/lonng/nano/examples/cluster/protocol"
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/component"
+	"github.com/nano-ecosystem/nano/examples/cluster/protocol"
+	"github.com/nano-ecosystem/nano/session"
 )
 
 // ChatRoomService manages a single chat room shard in the custom routing demo.

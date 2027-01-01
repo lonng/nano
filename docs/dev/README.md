@@ -1,6 +1,6 @@
 # Nano Contributor Engineering References
 
-This directory holds on-demand engineering references for human contributors and AI coding agents working **on `github.com/lonng/nano` itself**.
+This directory holds on-demand engineering references for human contributors and AI coding agents working **on `github.com/nano-ecosystem/nano` itself**.
 
 User-facing guides live in the top-level [`docs/`](../get_started.md) directory (published to [nanogg.dev](https://nanogg.dev) in six languages). Files under `docs/dev/` are intentionally excluded from the user-facing documentation site so contributor internals stay separate from application guides.
 

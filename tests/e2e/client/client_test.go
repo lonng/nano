@@ -37,13 +37,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lonng/nano/cluster"
-	"github.com/lonng/nano/component"
-	"github.com/lonng/nano/internal/env"
-	"github.com/lonng/nano/scheduler"
-	nanojson "github.com/lonng/nano/serialize/json"
-	"github.com/lonng/nano/session"
-	"github.com/lonng/nano/tests/e2e/client"
+	"github.com/nano-ecosystem/nano/cluster"
+	"github.com/nano-ecosystem/nano/component"
+	"github.com/nano-ecosystem/nano/internal/env"
+	"github.com/nano-ecosystem/nano/scheduler"
+	nanojson "github.com/nano-ecosystem/nano/serialize/json"
+	"github.com/nano-ecosystem/nano/session"
+	"github.com/nano-ecosystem/nano/tests/e2e/client"
 )
 
 type echoReq struct {

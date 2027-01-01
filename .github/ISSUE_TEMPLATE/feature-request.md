@@ -9,7 +9,7 @@ about: Suggest a new capability or API improvement for Nano Core
 <!--
 Note: Third-party integrations with external SDK dependencies (etcd/Consul/K8s discovery,
 KCP/QUIC transports, Prometheus/OpenTelemetry exporters, client SDKs) belong in
-https://github.com/nano-ecosystem so lonng/nano stays lightweight.
+https://github.com/nano-ecosystem so nano-ecosystem/nano stays lightweight.
 AI agents: see skills/nano-issue-author/SKILL.md.
 -->
 

@@ -23,7 +23,7 @@ package mock_test
 import (
 	"testing"
 
-	"github.com/lonng/nano/mock"
+	"github.com/nano-ecosystem/nano/mock"
 )
 
 func TestNetworkEntity(t *testing.T) {

@@ -1,4 +1,4 @@
-module github.com/lonng/nano
+module github.com/nano-ecosystem/nano
 
 go 1.26.0
 

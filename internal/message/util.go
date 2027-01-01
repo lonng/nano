@@ -20,7 +20,7 @@
 
 package message
 
-import "github.com/lonng/nano/internal/env"
+import "github.com/nano-ecosystem/nano/internal/env"
 
 // Serialize returns v unchanged when it is already a []byte; otherwise it
 // marshals v using the active serializer configured in env.Serializer.

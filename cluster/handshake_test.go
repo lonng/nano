@@ -27,11 +27,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lonng/nano/internal/codec"
-	"github.com/lonng/nano/internal/env"
-	"github.com/lonng/nano/internal/message"
-	"github.com/lonng/nano/internal/packet"
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano/internal/codec"
+	"github.com/nano-ecosystem/nano/internal/env"
+	"github.com/nano-ecosystem/nano/internal/message"
+	"github.com/nano-ecosystem/nano/internal/packet"
+	"github.com/nano-ecosystem/nano/session"
 )
 
 func exchangeHandshake(t *testing.T, h *LocalHandler, payload []byte) (map[string]any, func()) {

@@ -8,12 +8,12 @@
 
 [English](../../README.md) | [简体中文](../zh-CN/README.md) | [繁體中文](../zh-TW/README.md) | [日本語](../ja/README.md) | **한국어** | [Español](../es/README.md)
 
-[ci-badge]: https://github.com/lonng/nano/actions/workflows/go.yml/badge.svg?branch=main
-[ci-url]: https://github.com/lonng/nano/actions/workflows/go.yml
-[pkg-badge]: https://pkg.go.dev/badge/github.com/lonng/nano.svg
-[pkg-url]: https://pkg.go.dev/github.com/lonng/nano
-[report-badge]: https://goreportcard.com/badge/github.com/lonng/nano
-[report-url]: https://goreportcard.com/report/github.com/lonng/nano
+[ci-badge]: https://github.com/nano-ecosystem/nano/actions/workflows/go.yml/badge.svg?branch=main
+[ci-url]: https://github.com/nano-ecosystem/nano/actions/workflows/go.yml
+[pkg-badge]: https://pkg.go.dev/badge/github.com/nano-ecosystem/nano.svg
+[pkg-url]: https://pkg.go.dev/github.com/nano-ecosystem/nano
+[report-badge]: https://goreportcard.com/badge/github.com/nano-ecosystem/nano
+[report-url]: https://goreportcard.com/report/github.com/nano-ecosystem/nano
 [site-badge]: https://img.shields.io/badge/docs-nanogg.dev-0d9488.svg
 [site-url]: https://nanogg.dev
 [license-badge]: https://img.shields.io/badge/license-MIT-blue.svg
@@ -55,7 +55,7 @@ Nano 서버는 하나 이상의 [컴포넌트](./get_started.md#컴포넌트)로
 ## 설치
 
 ```bash
-go get github.com/lonng/nano
+go get github.com/nano-ecosystem/nano
 ```
 
 ## 빠른 시작
@@ -67,10 +67,10 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/lonng/nano"
-	"github.com/lonng/nano/component"
-	"github.com/lonng/nano/serialize/json"
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/component"
+	"github.com/nano-ecosystem/nano/serialize/json"
+	"github.com/nano-ecosystem/nano/session"
 )
 
 type (
@@ -187,7 +187,7 @@ Nano는 멀티 노드 클러스터를 기본으로 지원합니다. Gate 노드�
 | [전송 계층 및 보안](./transports_and_security.md) | TCP, 네이티브 TCP TLS 1.2+, WS/WSS, 하이브리드 TCP+WS, 사용자 정의 `Transport`, 거버넌스 및 `SingleSession` |
 | [관측 가능성 및 운영](./observability_and_operations.md) | `MetricsHooks`, `/healthz`/`/readyz`/`/stats`, Kubernetes 배포, 우아한 종료 및 E2E 테스트 |
 | [설정 레퍼런스](./configuration_reference.md) | 모든 `nano.Option`, `component.Option`, `session`, `scheduler` API 전체 레퍼런스 |
-| [API 레퍼런스 (pkg.go.dev)](https://pkg.go.dev/github.com/lonng/nano) | 자동 생성된 Go 패키지 문서 |
+| [API 레퍼런스 (pkg.go.dev)](https://pkg.go.dev/github.com/nano-ecosystem/nano) | 자동 생성된 Go 패키지 문서 |
 
 ## 클라이언트 SDK 및 예제
 
@@ -198,7 +198,7 @@ Nano는 멀티 노드 클러스터를 기본으로 지원합니다. Gate 노드�
 
 ### 에코시스템 및 서드파티 플러그인
 
-공식 서드파티 플러그인과 외부 연동(etcd / Consul / NATS / Kubernetes용 `cluster.Discovery` 백엔드, KCP / QUIC 등 커스텀 `cluster.Transport` 어댑터, Prometheus / OpenTelemetry `cluster.Metrics` 익스포터, 커스텀 직렬화기) 및 클라이언트 SDK는 **[Nano Ecosystem](https://github.com/nano-ecosystem)** 조직에서 관리됩니다. 이를 통해 코어 라이브러리 `github.com/lonng/nano`는 가볍고 최소한의 의존성을 유지합니다.
+공식 서드파티 플러그인과 외부 연동(etcd / Consul / NATS / Kubernetes용 `cluster.Discovery` 백엔드, KCP / QUIC 등 커스텀 `cluster.Transport` 어댑터, Prometheus / OpenTelemetry `cluster.Metrics` 익스포터, 커스텀 직렬화기) 및 클라이언트 SDK는 **[Nano Ecosystem](https://github.com/nano-ecosystem)** 조직에서 관리됩니다. 이를 통해 코어 라이브러리 `github.com/nano-ecosystem/nano`는 가볍고 최소한의 의존성을 유지합니다.
 
 ### 예제
 
@@ -206,7 +206,7 @@ Nano는 멀티 노드 클러스터를 기본으로 지원합니다. Gate 노드�
 - [Tadpole 데모](../../examples/demo/tadpole) — 실시간 멀티플레이어 브라우저 데모
 - [분산 클러스터 채팅](../../examples/cluster) — 멀티 노드 Master, Gate, Chat 서비스 구성
 - [사용자 정의 원격 서비스 라우팅](../../examples/customerroute) — 백엔드 샤드 직접 선택 예제
-- [Nano 마작 서버](https://github.com/lonng/nanoserver) — 실무 수준의 멀티플레이어 게임 서버 구현체
+- [Nano 마작 서버](https://github.com/nano-ecosystem/nanoserver) — 실무 수준의 멀티플레이어 게임 서버 구현체
 
 ## 개발
 
@@ -265,7 +265,7 @@ go test -v -tags benchmark ./benchmark/io
 Nano는 프레임워크로 서비스를 개발하는 사용자와 저장소에 기여하는 개발자 모두를 위해 AI 에이전트 친화적인 구성을 제공합니다:
 
 - **저장소 지침**: [AGENTS.md](../../AGENTS.md) ([CLAUDE.md](../../CLAUDE.md)에서 자동 로드되며 [.github/copilot-instructions.md](../../.github/copilot-instructions.md)와 동기화됨)
-- **Agent Skills (`skills/`)**: [스킬 카탈로그](../../skills/README.md)를 확인하거나 `npx skills add lonng/nano`로 설치할 수 있습니다 (Nano 앱/클러스터 개발은 물론 PR, Issue, E2E 테스트, 6개 언어 문서 동기화까지 지원)
+- **Agent Skills (`skills/`)**: [스킬 카탈로그](../../skills/README.md)를 확인하거나 `npx skills add nano-ecosystem/nano`로 설치할 수 있습니다 (Nano 앱/클러스터 개발은 물론 PR, Issue, E2E 테스트, 6개 언어 문서 동기화까지 지원)
 - **기계 판독용 웹 엔드포인트**: [nanogg.dev/llms.txt](https://nanogg.dev/llms.txt), [nanogg.dev/agents.md](https://nanogg.dev/agents.md), [nanogg.dev/skills.json](https://nanogg.dev/skills.json)
 
 ## 기여하기

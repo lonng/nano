@@ -27,9 +27,9 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/lonng/nano/serialize"
-	"github.com/lonng/nano/serialize/protobuf"
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano/serialize"
+	"github.com/nano-ecosystem/nano/serialize/protobuf"
+	"github.com/nano-ecosystem/nano/session"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 )

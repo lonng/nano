@@ -25,12 +25,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/lonng/nano/component"
-	"github.com/lonng/nano/internal/env"
-	"github.com/lonng/nano/internal/message"
-	"github.com/lonng/nano/mock"
-	"github.com/lonng/nano/scheduler"
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano/component"
+	"github.com/nano-ecosystem/nano/internal/env"
+	"github.com/nano-ecosystem/nano/internal/message"
+	"github.com/nano-ecosystem/nano/mock"
+	"github.com/nano-ecosystem/nano/scheduler"
+	"github.com/nano-ecosystem/nano/session"
 )
 
 type inlineScheduler struct{}

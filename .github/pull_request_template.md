@@ -1,7 +1,7 @@
 <!--
 Thank you for contributing to Nano!
 Please read CONTRIBUTING.md before opening a pull request:
-https://github.com/lonng/nano/blob/main/CONTRIBUTING.md
+https://github.com/nano-ecosystem/nano/blob/main/CONTRIBUTING.md
 
 AI coding agents: follow skills/nano-pr-author/SKILL.md and AGENTS.md.
 -->

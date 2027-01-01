@@ -21,7 +21,7 @@ Each of these 8 files must exist in `docs/` (English) and in all 5 localized dir
 - Inside `docs/<guide>.md`, links to sibling guides use `./<guide>.md` and images use `./images/<file>.svg`.
 - Inside `docs/<locale>/README.md`, links to localized guides use `./<guide>.md`, English root uses `../../README.md`, and `media/` uses `../../media/<file>.svg`.
 - Inside `docs/<locale>/<guide>.md`, links to images use `../images/<file>.svg`.
-- Never use absolute `github.com/lonng/nano/blob/main/...` links for intra-doc links when a relative path works (relative links are rewritten cleanly by the Astro site and checked by `bun run test`).
+- Never use absolute `github.com/nano-ecosystem/nano/blob/main/...` links for intra-doc links when a relative path works (relative links are rewritten cleanly by the Astro site and checked by `bun run test`).
 
 ## Pre-PR Docs Checklist
 

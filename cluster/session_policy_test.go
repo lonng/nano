@@ -26,11 +26,11 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/lonng/nano/internal/env"
-	"github.com/lonng/nano/internal/message"
-	"github.com/lonng/nano/mock"
-	"github.com/lonng/nano/pipeline"
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano/internal/env"
+	"github.com/nano-ecosystem/nano/internal/message"
+	"github.com/nano-ecosystem/nano/mock"
+	"github.com/nano-ecosystem/nano/pipeline"
+	"github.com/nano-ecosystem/nano/session"
 )
 
 func TestAgentConfigurableWriteBacklog(t *testing.T) {

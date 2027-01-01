@@ -26,10 +26,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/lonng/nano/component"
-	"github.com/lonng/nano/internal/codec"
-	"github.com/lonng/nano/internal/packet"
-	"github.com/lonng/nano/mock"
+	"github.com/nano-ecosystem/nano/component"
+	"github.com/nano-ecosystem/nano/internal/codec"
+	"github.com/nano-ecosystem/nano/internal/packet"
+	"github.com/nano-ecosystem/nano/mock"
 )
 
 func TestCustomPluggableTransport(t *testing.T) {

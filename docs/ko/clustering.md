@@ -161,4 +161,4 @@ type Discovery interface {
 
 `WithDiscovery`가 설정되면 각 노드는 사용자 정의 디스커버리 구현체에 직접 등록하며, 고정 라우트 자동 무효화 기능과 함께 `onAdd` 및 `onRemove` 콜백에 동적으로 반응합니다.
 
-공식 및 커뮤니티 서드파티 서비스 디스커버리 플러그인(etcd, Consul, NATS, Kubernetes)은 코어 `lonng/nano`에 외부 레지스트리 의존성을 추가하지 않도록 [Nano Ecosystem](https://github.com/nano-ecosystem) 조직에서 관리됩니다.
+공식 및 커뮤니티 서드파티 서비스 디스커버리 플러그인(etcd, Consul, NATS, Kubernetes)은 코어 `nano-ecosystem/nano`에 외부 레지스트리 의존성을 추가하지 않도록 [Nano Ecosystem](https://github.com/nano-ecosystem) 조직에서 관리됩니다.

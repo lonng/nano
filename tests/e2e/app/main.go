@@ -47,14 +47,14 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/lonng/nano"
-	"github.com/lonng/nano/cluster"
-	"github.com/lonng/nano/cluster/clusterpb"
-	"github.com/lonng/nano/component"
-	"github.com/lonng/nano/pipeline"
-	"github.com/lonng/nano/scheduler"
-	nanojson "github.com/lonng/nano/serialize/json"
-	"github.com/lonng/nano/session"
+	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/cluster"
+	"github.com/nano-ecosystem/nano/cluster/clusterpb"
+	"github.com/nano-ecosystem/nano/component"
+	"github.com/nano-ecosystem/nano/pipeline"
+	"github.com/nano-ecosystem/nano/scheduler"
+	nanojson "github.com/nano-ecosystem/nano/serialize/json"
+	"github.com/nano-ecosystem/nano/session"
 )
 
 type config struct {

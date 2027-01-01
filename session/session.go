@@ -31,7 +31,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/lonng/nano/service"
+	"github.com/nano-ecosystem/nano/service"
 )
 
 // NetworkEntity abstracts the underlying client or cluster network connection
