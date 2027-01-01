@@ -4,9 +4,9 @@ This document maps every directory and package in `github.com/nano-ecosystem/nan
 
 ## Core vs Ecosystem Scope Boundary
 
-Nano intentionally keeps `go.mod` minimal (Go standard library + `google.golang.org/grpc` + `google.golang.org/protobuf` + `github.com/gorilla/websocket`):
+Nano intentionally keeps `go.mod` minimal (Go standard library + `google.golang.org/grpc` + `google.golang.org/protobuf` + `github.com/gorilla/websocket`, plus `github.com/spf13/cobra` scoped exclusively to `cmd/nano` and `internal/cli`):
 
-- **In `github.com/nano-ecosystem/nano` (Core)**: Wire protocol, transports (TCP, TLS, WebSocket, Hybrid TCP+WS, `cluster.Transport` interface), single-goroutine scheduler, `LocalScheduler`, `KeyedQueue`, component reflection & lifecycle, session & group management, Unified Node Architecture (`Unified` / `Seed` / `Edge` / `Domain`) + gRPC clustering, `cluster.Discovery` / `cluster.Metrics` extension interfaces, protobuf/JSON serializers, and the zero-dependency `nano` CLI (`cmd/nano`, `internal/cli`).
+- **In `github.com/nano-ecosystem/nano` (Core)**: Wire protocol, transports (TCP, TLS, WebSocket, Hybrid TCP+WS, `cluster.Transport` interface), single-goroutine scheduler, `LocalScheduler`, `KeyedQueue`, component reflection & lifecycle, session & group management, Unified Node Architecture (`Unified` / `Seed` / `Edge` / `Domain`) + gRPC clustering, `cluster.Discovery` / `cluster.Metrics` extension interfaces, protobuf/JSON serializers, and the official Cobra-powered `nano` CLI (`cmd/nano`, `internal/cli`).
 - **In [`github.com/nano-ecosystem`](https://github.com/nano-ecosystem) (Ecosystem & Plugins)**: Third-party client SDKs (`nano-websocket-client`, `nano-egret-client`, .NET/Unity/TypeScript SDKs), external-dependency `cluster.Discovery` backends (etcd, Consul, NATS, Kubernetes), alternative `cluster.Transport` plugins (KCP, QUIC), `cluster.Metrics` exporters (Prometheus, OpenTelemetry), and extra `serialize.Serializer` implementations.
 
 Do **not** add heavy external SDK dependencies (etcd, Consul, Prometheus, OpenTelemetry, Redis, etc.) to `nano-ecosystem/nano`'s `go.mod`. Expose clean interfaces in Core and place concrete third-party adapters in `nano-ecosystem`.
@@ -27,7 +27,7 @@ Do **not** add heavy external SDK dependencies (etcd, Consul, Prometheus, OpenTe
 | `serialize` | `Serializer` interface plus built-in `serialize/protobuf` (default) and `serialize/json` |
 | `service` | Global connection counter and Snowflake session ID generator (`Connections`, `ResetNodeID`) |
 | `mock` | In-memory `NetworkEntity` test double (`mock.NewNetworkEntity`) for fast handler unit tests |
-| `cmd/nano` | Entrypoint for the official zero-dependency `nano` CLI |
+| `cmd/nano` | Entrypoint for the official Cobra-powered `nano` CLI |
 
 ### Internal Packages (`internal/`)
 
@@ -39,7 +39,7 @@ Do **not** add heavy external SDK dependencies (etcd, Consul, Prometheus, OpenTe
 | `internal/env` | Process-wide runtime configuration defaults mutated by `nano.With*` options before `Listen` |
 | `internal/log` | Pluggable `Logger` interface and default standard-library logger |
 | `internal/runtime` | Current running `cluster.Node` handle used internally during node operations |
-| `internal/cli` | Zero-dependency `nano` CLI implementation (`init`, `template`, `add`, `dev`, `stats`, `proto`, `doctor`, `version`, `nano.yaml` manifest parser/validator, embedded project templates) |
+| `internal/cli` | Cobra-powered `nano` CLI implementation (`init`, `template`, `add`, `dev`, `stats`, `proto`, `doctor`, `version`, `completion`, `nano.yaml` manifest parser/validator, embedded project templates) |
 
 ## Examples, Benchmarks & Tests
 

@@ -40,6 +40,42 @@ func TestCLIVersionHelpAndUnknownCommand(t *testing.T) {
 	if !strings.Contains(errBuf.String(), "unknown command") {
 		t.Fatalf("expected unknown command stderr, got %q", errBuf.String())
 	}
+
+	// Verify Cobra built-in shell completion works.
+	out.Reset()
+	errBuf.Reset()
+	if code := app.Run([]string{"completion", "bash"}); code != 0 {
+		t.Fatalf("completion bash exit = %d, want 0 (stderr=%q)", code, errBuf.String())
+	}
+	if !strings.Contains(out.String(), "__start_nano") {
+		t.Fatalf("expected bash completion script output")
+	}
+}
+
+func TestCobraFlagsAfterPositionalArgs(t *testing.T) {
+	dir := t.TempDir()
+	proj := filepath.Join(dir, "mygame")
+
+	var out, errBuf bytes.Buffer
+	app := &App{Stdout: &out, Stderr: &errBuf, WorkDir: dir}
+	// Cobra/pflag supports flags placed after positional arguments and short flags.
+	if code := app.Run([]string{"init", proj, "-t", "cluster", "-m", "example.com/mygame"}); code != 0 {
+		t.Fatalf("init with trailing/short flags failed: code=%d stderr=%s", code, errBuf.String())
+	}
+
+	projApp := &App{Stdout: &out, Stderr: &errBuf, WorkDir: proj}
+	out.Reset()
+	errBuf.Reset()
+	if code := projApp.Run([]string{"add", "node", "edge-2", "-r", "edge"}); code != 0 {
+		t.Fatalf("add node with trailing/short flags failed: code=%d stderr=%s", code, errBuf.String())
+	}
+	m, err := LoadManifest(filepath.Join(proj, ManifestFilename))
+	if err != nil {
+		t.Fatalf("LoadManifest failed: %v", err)
+	}
+	if len(m.Nodes) != 4 {
+		t.Fatalf("expected 4 nodes after add node, got %d", len(m.Nodes))
+	}
 }
 
 func TestCLIDoctor(t *testing.T) {

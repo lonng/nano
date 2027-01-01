@@ -22,13 +22,14 @@ package cli
 
 import (
 	"encoding/json"
-	"flag"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/spf13/cobra"
 )
 
 // DoctorCheck captures the outcome of a single environment diagnostic check.
@@ -47,50 +48,52 @@ type DoctorReport struct {
 	Checks  []DoctorCheck `json:"checks"`
 }
 
-func (a *App) runDoctor(args []string) int {
-	fs := flag.NewFlagSet("doctor", flag.ContinueOnError)
-	fs.SetOutput(a.Stderr)
-	jsonOut := fs.Bool("json", false, "output diagnostic report as JSON")
-	if err := fs.Parse(args); err != nil {
-		if err == flag.ErrHelp {
-			return 0
-		}
-		return 2
-	}
+func (a *App) newDoctorCmd() *cobra.Command {
+	var jsonOut bool
 
-	report := a.collectDoctorReport()
+	cmd := &cobra.Command{
+		Use:   "doctor",
+		Short: "Check local Go, protobuf, Docker, and Nano project prerequisites",
+		Args:  cobra.NoArgs,
+		RunE: func(_ *cobra.Command, _ []string) error {
+			report := a.collectDoctorReport()
 
-	if *jsonOut {
-		enc := json.NewEncoder(a.Stdout)
-		enc.SetIndent("", "  ")
-		_ = enc.Encode(report)
-	} else {
-		_, _ = fmt.Fprintf(a.Stdout, "Nano Environment Doctor (%s)\n\n", report.WorkDir)
-		for _, c := range report.Checks {
-			icon := "[OK]  "
-			switch c.Status {
-			case "warn":
-				icon = "[WARN]"
-			case "fail":
-				icon = "[FAIL]"
+			if jsonOut {
+				enc := json.NewEncoder(a.Stdout)
+				enc.SetIndent("", "  ")
+				_ = enc.Encode(report)
+			} else {
+				_, _ = fmt.Fprintf(a.Stdout, "Nano Environment Doctor (%s)\n\n", report.WorkDir)
+				for _, c := range report.Checks {
+					icon := "[OK]  "
+					switch c.Status {
+					case "warn":
+						icon = "[WARN]"
+					case "fail":
+						icon = "[FAIL]"
+					}
+					_, _ = fmt.Fprintf(a.Stdout, "  %s %-18s %s\n", icon, c.Name, c.Detail)
+					if c.Hint != "" && c.Status != "ok" {
+						_, _ = fmt.Fprintf(a.Stdout, "         hint: %s\n", c.Hint)
+					}
+				}
+				_, _ = fmt.Fprintln(a.Stdout)
+				if report.OK {
+					_, _ = fmt.Fprintln(a.Stdout, "All required checks passed.")
+				} else {
+					_, _ = fmt.Fprintln(a.Stdout, "One or more required checks failed.")
+				}
 			}
-			_, _ = fmt.Fprintf(a.Stdout, "  %s %-18s %s\n", icon, c.Name, c.Detail)
-			if c.Hint != "" && c.Status != "ok" {
-				_, _ = fmt.Fprintf(a.Stdout, "         hint: %s\n", c.Hint)
+
+			if !report.OK {
+				return silentExit(1)
 			}
-		}
-		_, _ = fmt.Fprintln(a.Stdout)
-		if report.OK {
-			_, _ = fmt.Fprintln(a.Stdout, "All required checks passed.")
-		} else {
-			_, _ = fmt.Fprintln(a.Stdout, "One or more required checks failed.")
-		}
+			return nil
+		},
 	}
 
-	if !report.OK {
-		return 1
-	}
-	return 0
+	cmd.Flags().BoolVar(&jsonOut, "json", false, "Output diagnostic report as JSON")
+	return cmd
 }
 
 func (a *App) collectDoctorReport() DoctorReport {

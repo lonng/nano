@@ -1,13 +1,13 @@
 ---
 title: "Nano CLI"
-description: "외부 의존성이 없는 공식 nano CLI로 Unified 또는 멀티 노드 Nano 프로젝트를 스캐폴딩하고, 컴포넌트와 클러스터 노드를 생성하며, 핫 리로드로 로컬 토폴로지를 오케스트레이션하고 실시간 /stats를 점검합니다."
+description: "Cobra 기반 공식 nano CLI로 Unified 또는 멀티 노드 Nano 프로젝트를 스캐폴딩하고, 컴포넌트와 클러스터 노드를 생성하며, 핫 리로드로 로컬 토폴로지를 오케스트레이션하고 실시간 /stats를 점검합니다."
 group: start
 order: 15
 ---
 
 # Nano CLI (`nano`)
 
-공식 **`nano`** 커맨드라인 도구는 `github.com/nano-ecosystem/nano`(`cmd/nano`) 내부에 **외부 의존성이 전혀 없이** 포함되어 있습니다. 새 프로젝트 스캐폴딩, 컴포넌트 및 클러스터 노드(`unified`, `seed`, `edge`, `domain`) 추가, `.proto` 파일 컴파일, 핫 리로드를 지원하는 로컬 멀티 노드 토폴로지 실행, 실시간 `/healthz`, `/readyz`, `/stats` 엔드포인트 점검 작업을 간소화합니다.
+공식 **`nano`** 커맨드라인 도구는 `github.com/nano-ecosystem/nano`(`cmd/nano`) 내부에 포함되어 있으며 **[Cobra](https://github.com/spf13/cobra)**(`spf13/cobra`)를 기반으로 구축되었습니다. 새 프로젝트 스캐폴딩, 컴포넌트 및 클러스터 노드(`unified`, `seed`, `edge`, `domain`) 추가, `.proto` 파일 컴파일, 핫 리로드를 지원하는 로컬 멀티 노드 토폴로지 실행, 실시간 `/healthz`, `/readyz`, `/stats` 엔드포인트 점검 및 셸 자동 완성 생성을 간소화합니다.
 
 ## 설치
 
@@ -56,8 +56,8 @@ nano dev
 nano stats --watch 2s
 ```
 
-> [!NOTE]
-> `nano`는 Go 표준 `flag` 파서를 사용하므로 플래그는 반드시 위치 인자 **앞에** 전달해야 합니다(예: `nano init --template cluster mygame`, `nano add node --role edge edge-2`).
+> [!TIP]
+> Cobra(`spf13/cobra`) 기반의 `nano`는 POSIX 스타일 단축 플래그(`-t`, `-m`, `-r`, `-f`, `-w`), 위치 인자 앞뒤 어디서나 자유로운 플래그 배치(예: `nano init mygame -t cluster -m github.com/acme/mygame`), 하위 명령별 `--help`, 그리고 `nano completion bash|zsh|fish|powershell` 셸 자동 완성을 지원합니다.
 
 ## 명령어 레퍼런스
 
@@ -72,6 +72,7 @@ nano stats --watch 2s
 | `nano proto [flags]` | `protoc`로 `.proto` 정의를 컴파일합니다(`protoc-gen-go` + 선택적 `protoc-gen-go-grpc`) |
 | `nano doctor [--json]` | Go 버전, `protoc` 플러그인, Docker Compose 및 `nano.yaml` 유효성을 점검합니다 |
 | `nano version [--json]` | CLI 버전, Go 런타임, 플랫폼, 커밋 및 빌드 타임스탬프를 출력합니다 |
+| `nano completion <shell>` | `bash`, `zsh`, `fish` 또는 `powershell`용 셸 자동 완성 스크립트를 생성합니다 |
 
 ---
 

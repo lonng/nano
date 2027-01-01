@@ -1,13 +1,13 @@
 ---
 title: Nano CLI
-description: "依存関係ゼロの nano CLI を使って、Unified やマルチノードの Nano プロジェクト生成、コンポーネントやクラスターノードの追加、ホットリロード付きローカル起動、/stats のリアルタイム診断を行います。"
+description: "Cobra ベースの公式 nano CLI を使って、Unified やマルチノードの Nano プロジェクト生成、コンポーネントやクラスターノードの追加、ホットリロード付きローカル起動、/stats のリアルタイム診断を行います。"
 group: start
 order: 15
 ---
 
 # Nano CLI（`nano`）
 
-公式の **`nano`** コマンドラインツールは `github.com/nano-ecosystem/nano`（`cmd/nano`）に同梱されており、**外部依存ゼロ**で動作します。新規プロジェクトのスキャフォールド、コンポーネントやクラスターノード（`unified`、`seed`、`edge`、`domain`）の追加、`.proto` ファイルのコンパイル、ホットリロード付きのローカルマルチノードトポロジー実行、稼働中の `/healthz`・`/readyz`・`/stats` エンドポイントの診断を効率化します。
+公式の **`nano`** コマンドラインツールは `github.com/nano-ecosystem/nano`（`cmd/nano`）に同梱されており、**[Cobra](https://github.com/spf13/cobra)**（`spf13/cobra`）をベースに構築されています。新規プロジェクトのスキャフォールド、コンポーネントやクラスターノード（`unified`、`seed`、`edge`、`domain`）の追加、`.proto` ファイルのコンパイル、ホットリロード付きのローカルマルチノードトポロジー実行、稼働中の `/healthz`・`/readyz`・`/stats` エンドポイントの診断、さらにシェル補完スクリプトの生成まで効率化します。
 
 ## インストール
 
@@ -56,8 +56,8 @@ nano dev
 nano stats --watch 2s
 ```
 
-> [!NOTE]
-> `nano` は Go 標準の `flag` パーサーを使用しているため、フラグは位置引数より**前**に指定してください（例: `nano init --template cluster mygame`、`nano add node --role edge edge-2`）。
+> [!TIP]
+> Cobra（`spf13/cobra`）ベースの `nano` は、POSIX 形式の短縮フラグ（`-t`、`-m`、`-r`、`-f`、`-w`）、位置引数の前後を問わない柔軟なフラグ配置（例: `nano init mygame -t cluster -m github.com/acme/mygame`）、サブコマンドごとの `--help`、そして `nano completion bash|zsh|fish|powershell` によるシェル補完をサポートします。
 
 ## コマンドリファレンス
 
@@ -72,6 +72,7 @@ nano stats --watch 2s
 | `nano proto [flags]` | `protoc` で `.proto` 定義をコンパイル（`protoc-gen-go` + 任意で `protoc-gen-go-grpc`） |
 | `nano doctor [--json]` | Go バージョン、`protoc` プラグイン、Docker Compose、`nano.yaml` の妥当性を検証 |
 | `nano version [--json]` | CLI バージョン、Go ランタイム、プラットフォーム、コミット、ビルド時刻を表示 |
+| `nano completion <shell>` | `bash`・`zsh`・`fish`・`powershell` 用のシェル補完スクリプトを生成 |
 
 ---
 

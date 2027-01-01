@@ -33,7 +33,7 @@ Join the community on [Discord](https://discord.gg/eHEDrBH5PV) or [Reddit](https
 - **Sequential logic scheduling**: All handlers and timers execute sequentially on a single main logic goroutine by default—eliminating lock contention in game logic—with optional per-component `scheduler.LocalScheduler` routing and `scheduler.KeyedQueue` for concurrent workloads.
 - **Flexible transports & governance**: First-class support for raw TCP (plain & TLS), WebSocket (WS/WSS), single-port TCP+WebSocket multiplexing (`WithHybridTransport`), pluggable `cluster.Transport` (for KCP/QUIC), connection limits (`WithMaxConnections`), handshake timeouts, and IP filtering.
 - **Unified Node Architecture & built-in clustering**: Run every role inside a single zero-RPC **Unified** process, or scale horizontally across **Seed** (or pluggable `cluster.Discovery`), **Edge**, and **Domain** nodes over gRPC—with sticky session routing, session sync (`s.Sync`), session-scoped request-response RPC (`s.Call`), cross-edge batch push, and server-initiated `s.Kick`.
-- **Official zero-dependency CLI (`nano`)**: Scaffold unified or clustered projects (`nano init`), generate components and nodes (`nano add`), run local multi-node topologies with `/readyz` gating and hot reload (`nano dev`), and inspect live `/stats` (`nano stats`).
+- **Official CLI (`nano`)**: Powered by Cobra (`spf13/cobra`) with shell completion; scaffold unified or clustered projects (`nano init`), generate components and nodes (`nano add`), run local multi-node topologies with `/readyz` gating and hot reload (`nano dev`), and inspect live `/stats` (`nano stats`).
 - **Pluggable serialization, pipelines & observability**: Ships with Protocol Buffers (default) and JSON serializers, versioned route dictionary compression, session groups for coalesced multicast/broadcast, inbound/outbound pipelines, metrics hooks (`WithMetrics`), and `/healthz` / `/readyz` / `/stats` probes (`WithHealthAddr`).
 
 ## Architecture Overview
@@ -61,7 +61,7 @@ Install the Go library:
 go get github.com/nano-ecosystem/nano
 ```
 
-Optionally install the official zero-dependency `nano` CLI to scaffold projects, orchestrate local multi-node clusters (`nano dev`), and inspect live `/stats` (`nano stats`):
+Optionally install the official `nano` CLI to scaffold projects, orchestrate local multi-node clusters (`nano dev`), and inspect live `/stats` (`nano stats`):
 
 ```bash
 go install github.com/nano-ecosystem/nano/cmd/nano@latest
@@ -185,7 +185,7 @@ See the [distributed chat cluster example](./examples/cluster) and the [custom r
 | `serialize` | Pluggable `Serializer` interface with `protobuf` and `json` implementations |
 | `service` | Connection counting and distributed Snowflake session ID generation |
 | `mock` | In-memory `NetworkEntity` test double for unit-testing handlers |
-| `cmd/nano` | Official zero-dependency `nano` CLI (`init`, `add`, `dev`, `stats`, `proto`, `template`, `doctor`) |
+| `cmd/nano` | Official Cobra-powered `nano` CLI (`init`, `add`, `dev`, `stats`, `proto`, `template`, `doctor`, `completion`) |
 
 ## Documentation
 

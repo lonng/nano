@@ -23,36 +23,27 @@ package cli
 import (
 	"bytes"
 	"errors"
-	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"text/template"
 	"unicode"
+
+	"github.com/spf13/cobra"
 )
 
-func (a *App) runAdd(args []string) int {
-	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
-		_, _ = fmt.Fprint(a.Stdout, `Usage:
-  nano add <subcommand> [flags] <name>
-
-Subcommands:
-  component <Name>   Generate a Nano component and companion mock unit test
-  node <name>        Generate a cluster node entrypoint and register it in nano.yaml
-`)
-		return 0
+func (a *App) newAddCmd() *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "add",
+		Short: "Generate a Nano component or add a cluster node to nano.yaml",
 	}
 
-	switch args[0] {
-	case "component":
-		return a.runAddComponent(args[1:])
-	case "node":
-		return a.runAddNode(args[1:])
-	default:
-		_, _ = fmt.Fprintf(a.Stderr, "nano add: unknown subcommand %q (want component or node)\n", args[0])
-		return 2
-	}
+	cmd.AddCommand(
+		a.newAddComponentCmd(),
+		a.newAddNodeCmd(),
+	)
+	return cmd
 }
 
 type componentGenData struct {
@@ -61,87 +52,81 @@ type componentGenData struct {
 	RouteName string
 }
 
-func (a *App) runAddComponent(args []string) int {
-	fsFlags := flag.NewFlagSet("add component", flag.ContinueOnError)
-	fsFlags.SetOutput(a.Stderr)
-	dirFlag := fsFlags.String("dir", "internal/service", "target directory for generated component files")
-	pkgFlag := fsFlags.String("pkg", "", "Go package name (default: base directory name)")
-	force := fsFlags.Bool("force", false, "overwrite existing files")
-	if err := fsFlags.Parse(args); err != nil {
-		if err == flag.ErrHelp {
-			return 0
-		}
-		return 2
-	}
+func (a *App) newAddComponentCmd() *cobra.Command {
+	var (
+		dirFlag string
+		pkgFlag string
+		force   bool
+	)
 
-	if fsFlags.NArg() != 1 {
-		_, _ = fmt.Fprintln(a.Stderr, "nano add component: expected <ComponentName>")
-		return 2
-	}
-
-	typeName := toPascalCase(fsFlags.Arg(0))
-	if typeName == "" {
-		_, _ = fmt.Fprintf(a.Stderr, "nano add component: invalid component name %q\n", fsFlags.Arg(0))
-		return 2
-	}
-
-	targetDir := *dirFlag
-	if !filepath.IsAbs(targetDir) {
-		targetDir = filepath.Join(a.WorkDir, targetDir)
-	}
-	pkgName := strings.TrimSpace(*pkgFlag)
-	if pkgName == "" {
-		pkgName = toPackageName(filepath.Base(targetDir))
-	}
-	if pkgName == "" {
-		pkgName = "service"
-	}
-
-	fileBase := toSnakeCase(typeName)
-	compPath := filepath.Join(targetDir, fileBase+".go")
-	testPath := filepath.Join(targetDir, fileBase+"_test.go")
-
-	if !*force {
-		for _, p := range []string{compPath, testPath} {
-			if _, err := os.Stat(p); err == nil {
-				_, _ = fmt.Fprintf(a.Stderr, "nano add component: %s already exists (use --force to overwrite)\n", p)
-				return 1
+	cmd := &cobra.Command{
+		Use:   "component <ComponentName>",
+		Short: "Generate a Nano component and companion mock unit test",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			typeName := toPascalCase(args[0])
+			if typeName == "" {
+				return usageErrorf("nano add component: invalid component name %q", args[0])
 			}
-		}
+
+			targetDir := dirFlag
+			if !filepath.IsAbs(targetDir) {
+				targetDir = filepath.Join(a.WorkDir, targetDir)
+			}
+			pkgName := strings.TrimSpace(pkgFlag)
+			if pkgName == "" {
+				pkgName = toPackageName(filepath.Base(targetDir))
+			}
+			if pkgName == "" {
+				pkgName = "service"
+			}
+
+			fileBase := toSnakeCase(typeName)
+			compPath := filepath.Join(targetDir, fileBase+".go")
+			testPath := filepath.Join(targetDir, fileBase+"_test.go")
+
+			if !force {
+				for _, p := range []string{compPath, testPath} {
+					if _, err := os.Stat(p); err == nil {
+						return runtimeErrorf("nano add component: %s already exists (use --force to overwrite)", p)
+					}
+				}
+			}
+
+			data := componentGenData{
+				Package:   pkgName,
+				TypeName:  typeName,
+				RouteName: strings.ToLower(typeName),
+			}
+
+			compBytes, err := executeInlineTemplate("component.go", componentSourceTmpl, data)
+			if err != nil {
+				return runtimeErrorf("nano add component: %v", err)
+			}
+			testBytes, err := executeInlineTemplate("component_test.go", componentTestTmpl, data)
+			if err != nil {
+				return runtimeErrorf("nano add component: %v", err)
+			}
+
+			if err := os.MkdirAll(targetDir, 0o755); err != nil {
+				return runtimeErrorf("nano add component: %v", err)
+			}
+			if err := os.WriteFile(compPath, compBytes, 0o644); err != nil {
+				return runtimeErrorf("nano add component: %v", err)
+			}
+			if err := os.WriteFile(testPath, testBytes, 0o644); err != nil {
+				return runtimeErrorf("nano add component: %v", err)
+			}
+
+			_, _ = fmt.Fprintf(a.Stdout, "Generated component %s:\n  %s\n  %s\n", typeName, compPath, testPath)
+			return nil
+		},
 	}
 
-	data := componentGenData{
-		Package:   pkgName,
-		TypeName:  typeName,
-		RouteName: strings.ToLower(typeName),
-	}
-
-	compBytes, err := executeInlineTemplate("component.go", componentSourceTmpl, data)
-	if err != nil {
-		_, _ = fmt.Fprintf(a.Stderr, "nano add component: %v\n", err)
-		return 1
-	}
-	testBytes, err := executeInlineTemplate("component_test.go", componentTestTmpl, data)
-	if err != nil {
-		_, _ = fmt.Fprintf(a.Stderr, "nano add component: %v\n", err)
-		return 1
-	}
-
-	if err := os.MkdirAll(targetDir, 0o755); err != nil {
-		_, _ = fmt.Fprintf(a.Stderr, "nano add component: %v\n", err)
-		return 1
-	}
-	if err := os.WriteFile(compPath, compBytes, 0o644); err != nil {
-		_, _ = fmt.Fprintf(a.Stderr, "nano add component: %v\n", err)
-		return 1
-	}
-	if err := os.WriteFile(testPath, testBytes, 0o644); err != nil {
-		_, _ = fmt.Fprintf(a.Stderr, "nano add component: %v\n", err)
-		return 1
-	}
-
-	_, _ = fmt.Fprintf(a.Stdout, "Generated component %s:\n  %s\n  %s\n", typeName, compPath, testPath)
-	return 0
+	cmd.Flags().StringVarP(&dirFlag, "dir", "d", "internal/service", "Target directory for generated component files")
+	cmd.Flags().StringVar(&pkgFlag, "pkg", "", "Go package name (default: base directory name)")
+	cmd.Flags().BoolVarP(&force, "force", "f", false, "Overwrite existing files")
+	return cmd
 }
 
 type nodeGenData struct {
@@ -158,199 +143,184 @@ type nodeGenData struct {
 	IsJSON      bool
 }
 
-func (a *App) runAddNode(args []string) int {
-	fsFlags := flag.NewFlagSet("add node", flag.ContinueOnError)
-	fsFlags.SetOutput(a.Stderr)
-	roleFlag := fsFlags.String("role", RoleDomain, "node role (seed, edge, or domain)")
-	force := fsFlags.Bool("force", false, "overwrite existing entrypoint file")
-	if err := fsFlags.Parse(args); err != nil {
-		if err == flag.ErrHelp {
-			return 0
-		}
-		return 2
-	}
+func (a *App) newAddNodeCmd() *cobra.Command {
+	var (
+		roleFlag string
+		force    bool
+	)
 
-	if fsFlags.NArg() != 1 {
-		_, _ = fmt.Fprintln(a.Stderr, "nano add node: expected <node-name>")
-		return 2
-	}
-
-	nodeName := strings.TrimSpace(fsFlags.Arg(0))
-	if nodeName == "" || strings.ContainsAny(nodeName, "/\\ \t") {
-		_, _ = fmt.Fprintf(a.Stderr, "nano add node: invalid node name %q\n", nodeName)
-		return 2
-	}
-
-	role := NormalizeRole(*roleFlag)
-	if role != RoleSeed && role != RoleEdge && role != RoleDomain {
-		_, _ = fmt.Fprintf(a.Stderr, "nano add node: invalid role %q (want seed, edge, or domain)\n", *roleFlag)
-		return 2
-	}
-
-	manifestPath, err := FindManifest(a.WorkDir)
-	if err != nil {
-		_, _ = fmt.Fprintf(a.Stderr, "nano add node: %v\n", err)
-		return 1
-	}
-	projectRoot := filepath.Dir(manifestPath)
-	m, err := LoadManifest(manifestPath)
-	if err != nil {
-		_, _ = fmt.Fprintf(a.Stderr, "nano add node: %v\n", err)
-		return 1
-	}
-
-	for _, existing := range m.Nodes {
-		if existing.Name == nodeName {
-			_, _ = fmt.Fprintf(a.Stderr, "nano add node: node %q already exists in %s\n", nodeName, ManifestFilename)
-			return 1
-		}
-	}
-
-	servicePort := m.NextAvailablePort(24560)
-	healthPort := m.NextAvailablePort(28080)
-	serviceAddr := fmt.Sprintf("127.0.0.1:%d", servicePort)
-	healthAddr := fmt.Sprintf("127.0.0.1:%d", healthPort)
-
-	spec := NodeSpec{
-		Name:        nodeName,
-		Role:        role,
-		Cmd:         "./cmd/" + nodeName,
-		ServiceAddr: serviceAddr,
-		HealthAddr:  healthAddr,
-	}
-
-	seedName := ""
-	seedAddr := m.SeedAddr()
-	for _, n := range m.Nodes {
-		if NormalizeRole(n.Role) == RoleSeed {
-			seedName = n.Name
-			break
-		}
-	}
-	if role != RoleSeed && seedName != "" {
-		spec.DependsOn = []string{seedName}
-	}
-	if seedAddr == "" {
-		seedAddr = "127.0.0.1:24560"
-	}
-
-	var clientAddr string
-	if role == RoleEdge {
-		clientPort := m.NextAvailablePort(24590)
-		clientAddr = fmt.Sprintf("127.0.0.1:%d", clientPort)
-		spec.ClientAddr = clientAddr
-		spec.NodeID = m.NextEdgeNodeID()
-	}
-
-	pkgName := toPackageName(nodeName)
-	if pkgName == "" {
-		pkgName = "service"
-	}
-	typeName := toPascalCase(nodeName)
-	if typeName == "" {
-		typeName = "Service"
-	}
-
-	cmdDir := filepath.Join(projectRoot, "cmd", nodeName)
-	mainPath := filepath.Join(cmdDir, "main.go")
-	if !*force {
-		if _, err := os.Stat(mainPath); err == nil {
-			_, _ = fmt.Fprintf(a.Stderr, "nano add node: %s already exists (use --force to overwrite)\n", mainPath)
-			return 1
-		}
-	}
-
-	genData := nodeGenData{
-		Name:        nodeName,
-		Role:        role,
-		Module:      m.Module,
-		ServicePkg:  pkgName,
-		ServiceType: typeName,
-		ServiceAddr: serviceAddr,
-		ClientAddr:  clientAddr,
-		HealthAddr:  healthAddr,
-		SeedAddr:    seedAddr,
-		NodeID:      spec.NodeID,
-		IsJSON:      m.Serializer != "protobuf",
-	}
-
-	var mainTmpl string
-	switch role {
-	case RoleSeed:
-		mainTmpl = nodeSeedMainTmpl
-	case RoleEdge:
-		mainTmpl = nodeEdgeMainTmpl
-	case RoleDomain:
-		mainTmpl = nodeDomainMainTmpl
-	}
-
-	mainBytes, err := executeInlineTemplate("node_main.go", mainTmpl, genData)
-	if err != nil {
-		_, _ = fmt.Fprintf(a.Stderr, "nano add node: %v\n", err)
-		return 1
-	}
-
-	if err := os.MkdirAll(cmdDir, 0o755); err != nil {
-		_, _ = fmt.Fprintf(a.Stderr, "nano add node: %v\n", err)
-		return 1
-	}
-	if err := os.WriteFile(mainPath, mainBytes, 0o644); err != nil {
-		_, _ = fmt.Fprintf(a.Stderr, "nano add node: %v\n", err)
-		return 1
-	}
-
-	createdFiles := []string{mainPath}
-
-	if role == RoleDomain {
-		svcDir := filepath.Join(projectRoot, "internal", pkgName)
-		compFile := filepath.Join(svcDir, toSnakeCase(typeName)+".go")
-		testFile := filepath.Join(svcDir, toSnakeCase(typeName)+"_test.go")
-		if _, statErr := os.Stat(compFile); errors.Is(statErr, os.ErrNotExist) || *force {
-			cData := componentGenData{
-				Package:   pkgName,
-				TypeName:  typeName,
-				RouteName: strings.ToLower(typeName),
+	cmd := &cobra.Command{
+		Use:   "node <node-name>",
+		Short: "Generate a cluster node entrypoint and register it in nano.yaml",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			nodeName := strings.TrimSpace(args[0])
+			if nodeName == "" || strings.ContainsAny(nodeName, "/\\ \t") {
+				return usageErrorf("nano add node: invalid node name %q", nodeName)
 			}
-			cb, err := executeInlineTemplate("domain_comp.go", componentSourceTmpl, cData)
+
+			role := NormalizeRole(roleFlag)
+			if role != RoleSeed && role != RoleEdge && role != RoleDomain {
+				return usageErrorf("nano add node: invalid role %q (want seed, edge, or domain)", roleFlag)
+			}
+
+			manifestPath, err := FindManifest(a.WorkDir)
 			if err != nil {
-				_, _ = fmt.Fprintf(a.Stderr, "nano add node: %v\n", err)
-				return 1
+				return runtimeErrorf("nano add node: %v", err)
 			}
-			tb, err := executeInlineTemplate("domain_test.go", componentTestTmpl, cData)
+			projectRoot := filepath.Dir(manifestPath)
+			m, err := LoadManifest(manifestPath)
 			if err != nil {
-				_, _ = fmt.Fprintf(a.Stderr, "nano add node: %v\n", err)
-				return 1
+				return runtimeErrorf("nano add node: %v", err)
 			}
-			if err := os.MkdirAll(svcDir, 0o755); err != nil {
-				_, _ = fmt.Fprintf(a.Stderr, "nano add node: %v\n", err)
-				return 1
+
+			for _, existing := range m.Nodes {
+				if existing.Name == nodeName {
+					return runtimeErrorf("nano add node: node %q already exists in %s", nodeName, ManifestFilename)
+				}
 			}
-			if err := os.WriteFile(compFile, cb, 0o644); err != nil {
-				_, _ = fmt.Fprintf(a.Stderr, "nano add node: %v\n", err)
-				return 1
+
+			servicePort := m.NextAvailablePort(24560)
+			healthPort := m.NextAvailablePort(28080)
+			serviceAddr := fmt.Sprintf("127.0.0.1:%d", servicePort)
+			healthAddr := fmt.Sprintf("127.0.0.1:%d", healthPort)
+
+			spec := NodeSpec{
+				Name:        nodeName,
+				Role:        role,
+				Cmd:         "./cmd/" + nodeName,
+				ServiceAddr: serviceAddr,
+				HealthAddr:  healthAddr,
 			}
-			if err := os.WriteFile(testFile, tb, 0o644); err != nil {
-				_, _ = fmt.Fprintf(a.Stderr, "nano add node: %v\n", err)
-				return 1
+
+			seedName := ""
+			seedAddr := m.SeedAddr()
+			for _, n := range m.Nodes {
+				if NormalizeRole(n.Role) == RoleSeed {
+					seedName = n.Name
+					break
+				}
 			}
-			createdFiles = append(createdFiles, compFile, testFile)
-		}
+			if role != RoleSeed && seedName != "" {
+				spec.DependsOn = []string{seedName}
+			}
+			if seedAddr == "" {
+				seedAddr = "127.0.0.1:24560"
+			}
+
+			var clientAddr string
+			if role == RoleEdge {
+				clientPort := m.NextAvailablePort(24590)
+				clientAddr = fmt.Sprintf("127.0.0.1:%d", clientPort)
+				spec.ClientAddr = clientAddr
+				spec.NodeID = m.NextEdgeNodeID()
+			}
+
+			pkgName := toPackageName(nodeName)
+			if pkgName == "" {
+				pkgName = "service"
+			}
+			typeName := toPascalCase(nodeName)
+			if typeName == "" {
+				typeName = "Service"
+			}
+
+			cmdDir := filepath.Join(projectRoot, "cmd", nodeName)
+			mainPath := filepath.Join(cmdDir, "main.go")
+			if !force {
+				if _, err := os.Stat(mainPath); err == nil {
+					return runtimeErrorf("nano add node: %s already exists (use --force to overwrite)", mainPath)
+				}
+			}
+
+			genData := nodeGenData{
+				Name:        nodeName,
+				Role:        role,
+				Module:      m.Module,
+				ServicePkg:  pkgName,
+				ServiceType: typeName,
+				ServiceAddr: serviceAddr,
+				ClientAddr:  clientAddr,
+				HealthAddr:  healthAddr,
+				SeedAddr:    seedAddr,
+				NodeID:      spec.NodeID,
+				IsJSON:      m.Serializer != "protobuf",
+			}
+
+			var mainTmpl string
+			switch role {
+			case RoleSeed:
+				mainTmpl = nodeSeedMainTmpl
+			case RoleEdge:
+				mainTmpl = nodeEdgeMainTmpl
+			case RoleDomain:
+				mainTmpl = nodeDomainMainTmpl
+			}
+
+			mainBytes, err := executeInlineTemplate("node_main.go", mainTmpl, genData)
+			if err != nil {
+				return runtimeErrorf("nano add node: %v", err)
+			}
+
+			if err := os.MkdirAll(cmdDir, 0o755); err != nil {
+				return runtimeErrorf("nano add node: %v", err)
+			}
+			if err := os.WriteFile(mainPath, mainBytes, 0o644); err != nil {
+				return runtimeErrorf("nano add node: %v", err)
+			}
+
+			createdFiles := []string{mainPath}
+
+			if role == RoleDomain {
+				svcDir := filepath.Join(projectRoot, "internal", pkgName)
+				compFile := filepath.Join(svcDir, toSnakeCase(typeName)+".go")
+				testFile := filepath.Join(svcDir, toSnakeCase(typeName)+"_test.go")
+				if _, statErr := os.Stat(compFile); errors.Is(statErr, os.ErrNotExist) || force {
+					cData := componentGenData{
+						Package:   pkgName,
+						TypeName:  typeName,
+						RouteName: strings.ToLower(typeName),
+					}
+					cb, err := executeInlineTemplate("domain_comp.go", componentSourceTmpl, cData)
+					if err != nil {
+						return runtimeErrorf("nano add node: %v", err)
+					}
+					tb, err := executeInlineTemplate("domain_test.go", componentTestTmpl, cData)
+					if err != nil {
+						return runtimeErrorf("nano add node: %v", err)
+					}
+					if err := os.MkdirAll(svcDir, 0o755); err != nil {
+						return runtimeErrorf("nano add node: %v", err)
+					}
+					if err := os.WriteFile(compFile, cb, 0o644); err != nil {
+						return runtimeErrorf("nano add node: %v", err)
+					}
+					if err := os.WriteFile(testFile, tb, 0o644); err != nil {
+						return runtimeErrorf("nano add node: %v", err)
+					}
+					createdFiles = append(createdFiles, compFile, testFile)
+				}
+			}
+
+			if m.Mode == RoleUnified {
+				m.Mode = "cluster"
+			}
+			m.Nodes = append(m.Nodes, spec)
+			if err := SaveManifest(manifestPath, m); err != nil {
+				return runtimeErrorf("nano add node: failed to update %s: %v", ManifestFilename, err)
+			}
+
+			_, _ = fmt.Fprintf(a.Stdout, "Added %s node %q to %s:\n", role, nodeName, ManifestFilename)
+			for _, f := range createdFiles {
+				_, _ = fmt.Fprintf(a.Stdout, "  %s\n", f)
+			}
+			return nil
+		},
 	}
 
-	if m.Mode == RoleUnified {
-		m.Mode = "cluster"
-	}
-	m.Nodes = append(m.Nodes, spec)
-	if err := SaveManifest(manifestPath, m); err != nil {
-		_, _ = fmt.Fprintf(a.Stderr, "nano add node: failed to update %s: %v\n", ManifestFilename, err)
-		return 1
-	}
-
-	_, _ = fmt.Fprintf(a.Stdout, "Added %s node %q to %s:\n", role, nodeName, ManifestFilename)
-	for _, f := range createdFiles {
-		_, _ = fmt.Fprintf(a.Stdout, "  %s\n", f)
-	}
-	return 0
+	cmd.Flags().StringVarP(&roleFlag, "role", "r", RoleDomain, "Node role (seed, edge, or domain)")
+	cmd.Flags().BoolVarP(&force, "force", "f", false, "Overwrite existing entrypoint file")
+	return cmd
 }
 
 func executeInlineTemplate(name, tmplSrc string, data any) ([]byte, error) {

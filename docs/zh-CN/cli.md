@@ -1,13 +1,13 @@
 ---
 title: "Nano CLI"
-description: "使用零依赖官方 nano CLI 快速初始化 Unified 或多节点 Nano 项目、生成组件与集群节点、本地热重载编排多节点拓扑，以及实时诊断 /stats 运行状态。"
+description: "使用基于 Cobra 的官方 nano CLI 快速初始化 Unified 或多节点 Nano 项目、生成组件与集群节点、本地热重载编排多节点拓扑，以及实时诊断 /stats 运行状态。"
 group: start
 order: 15
 ---
 
 # Nano CLI（`nano`）
 
-官方 **`nano`** 命令行工具位于 `github.com/nano-ecosystem/nano` 仓库内（`cmd/nano`），且**零外部依赖**。它能够高效完成新项目脚手架创建、组件与集群节点（`unified`、`seed`、`edge`、`domain`）代码生成、`.proto` 文件编译、带热重载的本地多节点拓扑编排，以及对 `/healthz`、`/readyz` 和 `/stats` 端点的实时诊断。
+官方 **`nano`** 命令行工具位于 `github.com/nano-ecosystem/nano` 仓库内（`cmd/nano`），基于 **[Cobra](https://github.com/spf13/cobra)**（`spf13/cobra`）构建。它能够高效完成新项目脚手架创建、组件与集群节点（`unified`、`seed`、`edge`、`domain`）代码生成、`.proto` 文件编译、带热重载的本地多节点拓扑编排、对 `/healthz`、`/readyz` 和 `/stats` 端点的实时诊断，以及 Shell 自动补全脚本生成。
 
 ## 安装
 
@@ -56,8 +56,8 @@ nano dev
 nano stats --watch 2s
 ```
 
-> [!NOTE]
-> `nano` 使用 Go 标准库 `flag` 解析命令行参数，因此请务必将选项标志放在位置参数**之前**（例如 `nano init --template cluster mygame` 与 `nano add node --role edge edge-2`）。
+> [!TIP]
+> `nano` 基于 Cobra（`spf13/cobra`）构建，支持 POSIX 风格短选项（`-t`、`-m`、`-r`、`-f`、`-w`）、选项与位置参数任意顺序混排（例如 `nano init mygame -t cluster -m github.com/acme/mygame`）、各子命令独立的 `--help`，以及通过 `nano completion bash|zsh|fish|powershell` 生成 Shell 自动补全脚本。
 
 ## 命令一览
 
@@ -72,6 +72,7 @@ nano stats --watch 2s
 | `nano proto [flags]` | 调用 `protoc` 编译 `.proto` 定义（`protoc-gen-go` + 可选 `protoc-gen-go-grpc`） |
 | `nano doctor [--json]` | 检查 Go 版本、`protoc` 插件、Docker Compose 以及 `nano.yaml` 合法性 |
 | `nano version [--json]` | 输出 CLI 版本、Go 运行时、平台信息、提交哈希与构建时间 |
+| `nano completion <shell>` | 为 `bash`、`zsh`、`fish` 或 `powershell` 生成命令行自动补全脚本 |
 
 ---
 

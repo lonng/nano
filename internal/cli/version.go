@@ -22,11 +22,11 @@ package cli
 
 import (
 	"encoding/json"
-	"flag"
 	"fmt"
 	"runtime"
 
 	"github.com/nano-ecosystem/nano"
+	"github.com/spf13/cobra"
 )
 
 type versionInfo struct {
@@ -38,41 +38,43 @@ type versionInfo struct {
 	Date      string `json:"date,omitempty"`
 }
 
-func (a *App) runVersion(args []string) int {
-	fs := flag.NewFlagSet("version", flag.ContinueOnError)
-	fs.SetOutput(a.Stderr)
-	jsonOut := fs.Bool("json", false, "output version information as JSON")
-	if err := fs.Parse(args); err != nil {
-		if err == flag.ErrHelp {
-			return 0
-		}
-		return 2
+func (a *App) newVersionCmd() *cobra.Command {
+	var jsonOut bool
+
+	cmd := &cobra.Command{
+		Use:   "version",
+		Short: "Print nano CLI version and runtime details",
+		Args:  cobra.NoArgs,
+		RunE: func(_ *cobra.Command, _ []string) error {
+			info := versionInfo{
+				Version:   "v" + nano.VERSION,
+				GoVersion: runtime.Version(),
+				OS:        runtime.GOOS,
+				Arch:      runtime.GOARCH,
+				Commit:    Commit,
+				Date:      Date,
+			}
+
+			if jsonOut {
+				enc := json.NewEncoder(a.Stdout)
+				enc.SetIndent("", "  ")
+				_ = enc.Encode(info)
+				return nil
+			}
+
+			line := fmt.Sprintf("nano %s (%s %s/%s", info.Version, info.GoVersion, info.OS, info.Arch)
+			if info.Commit != "" {
+				line += ", commit=" + info.Commit
+			}
+			if info.Date != "" {
+				line += ", built=" + info.Date
+			}
+			line += ")"
+			_, _ = fmt.Fprintln(a.Stdout, line)
+			return nil
+		},
 	}
 
-	info := versionInfo{
-		Version:   "v" + nano.VERSION,
-		GoVersion: runtime.Version(),
-		OS:        runtime.GOOS,
-		Arch:      runtime.GOARCH,
-		Commit:    Commit,
-		Date:      Date,
-	}
-
-	if *jsonOut {
-		enc := json.NewEncoder(a.Stdout)
-		enc.SetIndent("", "  ")
-		_ = enc.Encode(info)
-		return 0
-	}
-
-	line := fmt.Sprintf("nano %s (%s %s/%s", info.Version, info.GoVersion, info.OS, info.Arch)
-	if info.Commit != "" {
-		line += ", commit=" + info.Commit
-	}
-	if info.Date != "" {
-		line += ", built=" + info.Date
-	}
-	line += ")"
-	_, _ = fmt.Fprintln(a.Stdout, line)
-	return 0
+	cmd.Flags().BoolVar(&jsonOut, "json", false, "Output version information as JSON")
+	return cmd
 }
