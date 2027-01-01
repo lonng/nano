@@ -58,21 +58,23 @@ func newMockHealthServer(t *testing.T, ready bool, snap nodeStatsSnapshot) *http
 }
 
 func TestStatsFromManifestTableAndJSON(t *testing.T) {
-	coordSrv := newMockHealthServer(t, true, nodeStatsSnapshot{
+	seedSrv := newMockHealthServer(t, true, nodeStatsSnapshot{
 		ServiceAddr:    "127.0.0.1:34560",
-		Label:          "coordinator",
+		Label:          "seed",
+		Role:           RoleSeed,
 		Ready:          true,
 		ClusterMembers: 2,
 	})
-	gateSrv := newMockHealthServer(t, true, nodeStatsSnapshot{
+	edgeSrv := newMockHealthServer(t, true, nodeStatsSnapshot{
 		ServiceAddr:         "127.0.0.1:34561",
-		Label:               "gate-1",
+		Label:               "edge-1",
+		Role:                RoleEdge,
 		Ready:               true,
 		Connections:         12,
 		ActiveSessions:      10,
 		SchedulerQueueDepth: 3,
 		ClusterMembers:      2,
-		LocalServices:       []string{"gate", "auth"},
+		LocalServices:       []string{"edge", "auth"},
 	})
 
 	dir := t.TempDir()
@@ -83,20 +85,20 @@ func TestStatsFromManifestTableAndJSON(t *testing.T) {
 		Serializer: "json",
 		Nodes: []NodeSpec{
 			{
-				Name:        "coordinator",
-				Role:        RoleCoordinator,
-				Cmd:         "./cmd/coordinator",
+				Name:        "seed",
+				Role:        RoleSeed,
+				Cmd:         "./cmd/seed",
 				ServiceAddr: "127.0.0.1:34560",
-				HealthAddr:  strings.TrimPrefix(coordSrv.URL, "http://"),
+				HealthAddr:  strings.TrimPrefix(seedSrv.URL, "http://"),
 			},
 			{
-				Name:        "gate-1",
-				Role:        RoleGate,
-				Cmd:         "./cmd/gate",
-				DependsOn:   []string{"coordinator"},
+				Name:        "edge-1",
+				Role:        RoleEdge,
+				Cmd:         "./cmd/edge",
+				DependsOn:   []string{"seed"},
 				NodeID:      1,
 				ServiceAddr: "127.0.0.1:34561",
-				HealthAddr:  strings.TrimPrefix(gateSrv.URL, "http://"),
+				HealthAddr:  strings.TrimPrefix(edgeSrv.URL, "http://"),
 			},
 		},
 	}
@@ -111,7 +113,7 @@ func TestStatsFromManifestTableAndJSON(t *testing.T) {
 		t.Fatalf("expected exit 0, got %d; stderr=%s", code, stderr.String())
 	}
 	out := stdout.String()
-	for _, want := range []string{"NODE", "coordinator", "gate-1", "ready", "12", "10", "gate,auth"} {
+	for _, want := range []string{"NODE", "ROLE", "seed", "edge-1", "edge", "ready", "12", "10", "edge,auth"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("table output missing %q:\n%s", want, out)
 		}
@@ -130,8 +132,8 @@ func TestStatsFromManifestTableAndJSON(t *testing.T) {
 	if len(report.Nodes) != 2 {
 		t.Fatalf("expected 2 nodes, got %d", len(report.Nodes))
 	}
-	if report.Nodes[1].Connections != 12 || report.Nodes[1].ActiveSessions != 10 || report.Nodes[1].SchedulerQueueDepth != 3 {
-		t.Fatalf("unexpected gate-1 metrics: %+v", report.Nodes[1])
+	if report.Nodes[1].Connections != 12 || report.Nodes[1].ActiveSessions != 10 || report.Nodes[1].SchedulerQueueDepth != 3 || report.Nodes[1].Role != RoleEdge {
+		t.Fatalf("unexpected edge-1 metrics: %+v", report.Nodes[1])
 	}
 }
 
@@ -156,7 +158,8 @@ func TestStatsNotReadyAndUnreachableExitNonZero(t *testing.T) {
 
 func TestStatsWatchNDJSONStopsOnCancel(t *testing.T) {
 	srv := newMockHealthServer(t, true, nodeStatsSnapshot{
-		Label:          "standalone",
+		Label:          "unified",
+		Role:           RoleUnified,
 		Ready:          true,
 		ActiveSessions: 5,
 	})
@@ -191,7 +194,7 @@ func TestStatsWatchNDJSONStopsOnCancel(t *testing.T) {
 	if err := json.Unmarshal([]byte(lines[0]), &snap); err != nil {
 		t.Fatalf("invalid NDJSON line: %v", err)
 	}
-	if len(snap.Nodes) != 1 || snap.Nodes[0].ActiveSessions != 5 {
+	if len(snap.Nodes) != 1 || snap.Nodes[0].ActiveSessions != 5 || snap.Nodes[0].Role != RoleUnified {
 		t.Fatalf("unexpected snapshot: %+v", snap)
 	}
 }

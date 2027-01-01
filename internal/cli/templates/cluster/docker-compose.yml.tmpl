@@ -1,7 +1,7 @@
 services:
-  coordinator:
+  seed:
     build: .
-    command: ["/usr/local/bin/coordinator", "-service", "0.0.0.0:24560", "-health", "0.0.0.0:28080", "-label", "coordinator"]
+    command: ["/usr/local/bin/seed", "-service", "0.0.0.0:24560", "-health", "0.0.0.0:28080", "-label", "seed"]
     ports:
       - "28080:28080"
     healthcheck:
@@ -10,25 +10,25 @@ services:
       timeout: 2s
       retries: 15
 
-  gate-1:
+  edge-1:
     build: .
     depends_on:
-      coordinator:
+      seed:
         condition: service_healthy
     command:
-      - "/usr/local/bin/gate"
+      - "/usr/local/bin/edge"
       - "-service"
-      - "gate-1:24561"
+      - "edge-1:24561"
       - "-client"
       - "0.0.0.0:24590"
-      - "-coordinator"
-      - "coordinator:24560"
+      - "-seed"
+      - "seed:24560"
       - "-health"
       - "0.0.0.0:28081"
       - "-node-id"
       - "1"
       - "-label"
-      - "gate-1"
+      - "edge-1"
     ports:
       - "24590:24590"
       - "28081:28081"
@@ -41,14 +41,14 @@ services:
   room-1:
     build: .
     depends_on:
-      coordinator:
+      seed:
         condition: service_healthy
     command:
       - "/usr/local/bin/room"
       - "-service"
       - "room-1:24562"
-      - "-coordinator"
-      - "coordinator:24560"
+      - "-seed"
+      - "seed:24560"
       - "-health"
       - "0.0.0.0:28082"
       - "-label"

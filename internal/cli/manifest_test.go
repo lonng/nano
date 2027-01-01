@@ -16,19 +16,19 @@ serializer: protobuf
 
 nodes:
   - name: room-1
-    role: backend
+    role: domain
     cmd: ./cmd/room
-    depends_on: [coordinator]
+    depends_on: [seed]
     service_addr: 127.0.0.1:34562
     health_addr: 127.0.0.1:18082
     env:
       ROOM_SHARD: "1"
 
-  - name: gate-1
-    role: gate
-    cmd: ./cmd/gate
+  - name: edge-1
+    role: edge
+    cmd: ./cmd/edge
     depends_on:
-      - coordinator
+      - seed
       - room-1
     node_id: 1
     service_addr: 127.0.0.1:34561
@@ -36,9 +36,9 @@ nodes:
     health_addr: 127.0.0.1:18081
     args: ["--debug"]
 
-  - name: coordinator
-    role: master # legacy role alias should normalize to coordinator
-    cmd: ./cmd/coordinator
+  - name: seed
+    role: seed
+    cmd: ./cmd/seed
     service_addr: 127.0.0.1:34560
     health_addr: 127.0.0.1:18080
 `
@@ -51,11 +51,11 @@ nodes:
 		t.Fatalf("Validate failed: %v", err)
 	}
 
-	if m.CoordinatorAddr() != "127.0.0.1:34560" {
-		t.Fatalf("CoordinatorAddr() = %q, want 127.0.0.1:34560", m.CoordinatorAddr())
+	if m.SeedAddr() != "127.0.0.1:34560" {
+		t.Fatalf("SeedAddr() = %q, want 127.0.0.1:34560", m.SeedAddr())
 	}
-	if m.NextGateNodeID() != 2 {
-		t.Fatalf("NextGateNodeID() = %d, want 2", m.NextGateNodeID())
+	if m.NextEdgeNodeID() != 2 {
+		t.Fatalf("NextEdgeNodeID() = %d, want 2", m.NextEdgeNodeID())
 	}
 	if got := m.NextAvailablePort(34560); got != 34563 {
 		t.Fatalf("NextAvailablePort(34560) = %d, want 34563", got)
@@ -66,21 +66,21 @@ nodes:
 		t.Fatalf("StartupOrder failed: %v", err)
 	}
 	gotStart := []string{startup[0].Name, startup[1].Name, startup[2].Name}
-	wantStart := []string{"coordinator", "room-1", "gate-1"}
+	wantStart := []string{"seed", "room-1", "edge-1"}
 	for i := range wantStart {
 		if gotStart[i] != wantStart[i] {
 			t.Fatalf("StartupOrder = %v, want %v", gotStart, wantStart)
 		}
 	}
-	if startup[0].Role != RoleCoordinator {
-		t.Fatalf("expected legacy role master normalized to %q, got %q", RoleCoordinator, startup[0].Role)
+	if startup[0].Role != RoleSeed {
+		t.Fatalf("expected role %q, got %q", RoleSeed, startup[0].Role)
 	}
 
 	shutdown, err := m.ShutdownOrder()
 	if err != nil {
 		t.Fatalf("ShutdownOrder failed: %v", err)
 	}
-	if shutdown[0].Role != RoleGate || shutdown[1].Role != RoleBackend || shutdown[2].Role != RoleCoordinator {
+	if shutdown[0].Role != RoleEdge || shutdown[1].Role != RoleDomain || shutdown[2].Role != RoleSeed {
 		t.Fatalf("unexpected ShutdownOrder roles: %+v", shutdown)
 	}
 
@@ -116,36 +116,36 @@ mode: cluster
 serializer: json
 nodes:
   - name: a
-    role: backend
+    role: domain
     cmd: ./cmd/a
     depends_on: [b]
   - name: b
-    role: backend
+    role: domain
     cmd: ./cmd/b
     depends_on: [a]
 `,
 			wantErr: "cyclic depends_on",
 		},
 		{
-			name: "duplicate gate node_id",
+			name: "duplicate edge node_id",
 			yaml: `
 name: dup-id
 module: example.com/dup
 mode: cluster
 serializer: json
 nodes:
-  - name: gate-1
-    role: gate
-    cmd: ./cmd/gate
+  - name: edge-1
+    role: edge
+    cmd: ./cmd/edge
     node_id: 1
     client_addr: 127.0.0.1:3250
-  - name: gate-2
-    role: gate
-    cmd: ./cmd/gate
+  - name: edge-2
+    role: edge
+    cmd: ./cmd/edge
     node_id: 1
     client_addr: 127.0.0.1:3251
 `,
-			wantErr: "duplicate gate node_id",
+			wantErr: "duplicate edge node_id",
 		},
 		{
 			name: "port conflict",
@@ -155,12 +155,12 @@ module: example.com/clash
 mode: cluster
 serializer: json
 nodes:
-  - name: coordinator
-    role: coordinator
-    cmd: ./cmd/coordinator
+  - name: seed
+    role: seed
+    cmd: ./cmd/seed
     service_addr: 127.0.0.1:34560
   - name: room
-    role: backend
+    role: domain
     cmd: ./cmd/room
     service_addr: 127.0.0.1:34560
 `,
@@ -174,9 +174,9 @@ module: example.com/dep
 mode: cluster
 serializer: json
 nodes:
-  - name: gate
-    role: gate
-    cmd: ./cmd/gate
+  - name: edge
+    role: edge
+    cmd: ./cmd/edge
     depends_on: [ghost]
 `,
 			wantErr: "unknown node",

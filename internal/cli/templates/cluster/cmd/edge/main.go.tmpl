@@ -56,18 +56,18 @@ func deterministicRoute(_ string, s *session.Session, members []*clusterpb.Membe
 }
 
 func main() {
-	serviceAddr := flag.String("service", envOr("NANO_SERVICE_ADDR", "127.0.0.1:24561"), "Gate gRPC service address")
+	serviceAddr := flag.String("service", envOr("NANO_SERVICE_ADDR", "127.0.0.1:24561"), "Edge gRPC service address")
 	clientAddr := flag.String("client", envOr("NANO_CLIENT_ADDR", "127.0.0.1:24590"), "Client Hybrid TCP+WS listen address")
-	coordinatorAddr := flag.String("coordinator", envOr("NANO_COORDINATOR_ADDR", "127.0.0.1:24560"), "Coordinator advertise address")
+	seedAddr := flag.String("seed", envOr("NANO_SEED_ADDR", "127.0.0.1:24560"), "Seed node address")
 	healthAddr := flag.String("health", envOr("NANO_HEALTH_ADDR", "127.0.0.1:28081"), "HTTP diagnostics address")
-	label := flag.String("label", envOr("NANO_LABEL", "gate-1"), "Node label")
+	label := flag.String("label", envOr("NANO_LABEL", "edge-1"), "Node label")
 	nodeID := flag.Uint64("node-id", envUint64Or("NANO_NODE_ID", 1), "Unique Snowflake node ID")
 	flag.Parse()
 
-	log.Printf("Starting gate %s (client=%s, service=%s, coordinator=%s, nodeID=%d)",
-		*label, *clientAddr, *serviceAddr, *coordinatorAddr, *nodeID)
+	log.Printf("Starting edge %s (client=%s, service=%s, seed=%s, nodeID=%d)",
+		*label, *clientAddr, *serviceAddr, *seedAddr, *nodeID)
 	nano.Listen(*serviceAddr,
-		nano.WithSeedAddr(*coordinatorAddr),
+		nano.WithSeedAddr(*seedAddr),
 		nano.WithClientAddr(*clientAddr),
 		nano.WithHybridTransport(true),
 		nano.WithWSPath("/nano"),

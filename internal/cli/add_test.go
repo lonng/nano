@@ -37,17 +37,17 @@ func TestAddComponentAndNodesCompileAndPassTests(t *testing.T) {
 
 	out.Reset()
 	errBuf.Reset()
-	if code := projApp.Run([]string{"add", "node", "--role", "gate", "gate-2"}); code != 0 {
-		t.Fatalf("add gate node failed: code=%d err=%s", code, errBuf.String())
+	if code := projApp.Run([]string{"add", "node", "--role", "edge", "edge-2"}); code != 0 {
+		t.Fatalf("add edge node failed: code=%d err=%s", code, errBuf.String())
 	}
 
 	out.Reset()
 	errBuf.Reset()
-	if code := projApp.Run([]string{"add", "node", "--role", "backend", "chat"}); code != 0 {
-		t.Fatalf("add backend node failed: code=%d err=%s", code, errBuf.String())
+	if code := projApp.Run([]string{"add", "node", "--role", "domain", "chat"}); code != 0 {
+		t.Fatalf("add domain node failed: code=%d err=%s", code, errBuf.String())
 	}
 
-	// Verify updated nano.yaml is valid and has 5 nodes with gate-2 having node_id=2.
+	// Verify updated nano.yaml is valid and has 5 nodes with edge-2 having node_id=2.
 	m, err := LoadManifest(filepath.Join(projectDir, ManifestFilename))
 	if err != nil {
 		t.Fatalf("LoadManifest after add node failed: %v", err)
@@ -55,17 +55,17 @@ func TestAddComponentAndNodesCompileAndPassTests(t *testing.T) {
 	if len(m.Nodes) != 5 {
 		t.Fatalf("expected 5 nodes in nano.yaml, got %d", len(m.Nodes))
 	}
-	var foundGate2 bool
+	var foundEdge2 bool
 	for _, n := range m.Nodes {
-		if n.Name == "gate-2" {
-			foundGate2 = true
-			if n.NodeID != 2 || n.Role != RoleGate {
-				t.Fatalf("unexpected gate-2 spec: %+v", n)
+		if n.Name == "edge-2" {
+			foundEdge2 = true
+			if n.NodeID != 2 || n.Role != RoleEdge {
+				t.Fatalf("unexpected edge-2 spec: %+v", n)
 			}
 		}
 	}
-	if !foundGate2 {
-		t.Fatal("gate-2 not found in nano.yaml")
+	if !foundEdge2 {
+		t.Fatal("edge-2 not found in nano.yaml")
 	}
 
 	// Wire local nano module replace and run vet + build + race tests on expanded project.

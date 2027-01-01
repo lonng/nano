@@ -3,12 +3,12 @@ WORKDIR /src
 COPY go.mod go.sum* ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -o /out/coordinator ./cmd/coordinator && \
-    CGO_ENABLED=0 go build -o /out/gate ./cmd/gate && \
+RUN CGO_ENABLED=0 go build -o /out/seed ./cmd/seed && \
+    CGO_ENABLED=0 go build -o /out/edge ./cmd/edge && \
     CGO_ENABLED=0 go build -o /out/room ./cmd/room
 
 FROM alpine:3.21
 RUN apk add --no-cache wget
-COPY --from=builder /out/coordinator /usr/local/bin/coordinator
-COPY --from=builder /out/gate /usr/local/bin/gate
+COPY --from=builder /out/seed /usr/local/bin/seed
+COPY --from=builder /out/edge /usr/local/bin/edge
 COPY --from=builder /out/room /usr/local/bin/room

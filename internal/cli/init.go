@@ -57,19 +57,19 @@ type BuiltinTemplate struct {
 
 var builtinTemplates = []BuiltinTemplate{
 	{
-		Name:        "standalone",
-		Description: "Production-ready single-node Hybrid TCP+WebSocket server with middleware, health probes, and mock unit tests",
-		Mode:        RoleStandalone,
+		Name:        "unified",
+		Description: "Production-ready single-process Unified node (Hybrid TCP+WebSocket) with middleware, health probes, and mock unit tests",
+		Mode:        RoleUnified,
 	},
 	{
 		Name:        "cluster",
-		Description: "Multi-node distributed cluster (Coordinator + Gate + Room backend) with nano.yaml, Session.Sync, and Docker Compose",
+		Description: "Multi-node distributed cluster (Seed + Edge + Room domain) with nano.yaml, Session.Sync, and Docker Compose",
 		Mode:        "cluster",
 	},
 	{
 		Name:        "ws-chat",
-		Description: "Minimal WebSocket chat server with a built-in browser debug client",
-		Mode:        RoleStandalone,
+		Description: "Minimal WebSocket chat Unified node with a built-in browser debug client",
+		Mode:        RoleUnified,
 	},
 }
 
@@ -85,7 +85,7 @@ func isBuiltinTemplate(name string) bool {
 func (a *App) runInit(args []string) int {
 	fsFlags := flag.NewFlagSet("init", flag.ContinueOnError)
 	fsFlags.SetOutput(a.Stderr)
-	tmplName := fsFlags.String("template", "standalone", "project template (standalone, cluster, ws-chat)")
+	tmplName := fsFlags.String("template", "unified", "project template (unified, cluster, ws-chat)")
 	modulePath := fsFlags.String("module", "", "Go module path (default: project directory name)")
 	serializer := fsFlags.String("serializer", "json", "payload serializer (json or protobuf)")
 	noAI := fsFlags.Bool("no-ai", false, "skip generating project AGENTS.md")

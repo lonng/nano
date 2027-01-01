@@ -120,7 +120,7 @@ jobs:
           TMPDIR=$(mktemp -d)
           trap 'rm -rf "$TMPDIR"' EXIT
 
-          for tmpl in standalone cluster ws-chat; do
+          for tmpl in unified cluster ws-chat; do
             echo "=== Verifying template: ${tmpl} ==="
             proj="${TMPDIR}/app-${tmpl}"
             "$NANO_BIN" init --template "$tmpl" --module "example.com/app-${tmpl}" "$proj"
@@ -129,8 +129,8 @@ jobs:
               go mod edit -replace "github.com/nano-ecosystem/nano=${REPO_ROOT}"
               if [ "$tmpl" = "cluster" ]; then
                 "$NANO_BIN" add component match_maker
-                "$NANO_BIN" add node --role gate gate-2
-                "$NANO_BIN" add node --role backend chat
+                "$NANO_BIN" add node --role edge edge-2
+                "$NANO_BIN" add node --role domain chat
               fi
               go mod tidy
               go vet ./...

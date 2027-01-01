@@ -37,12 +37,12 @@ import (
 // ManifestFilename is the canonical declarative topology manifest filename.
 const ManifestFilename = "nano.yaml"
 
-// Canonical node roles in a Nano topology.
+// Canonical node roles in a Nano topology under the Unified Node Architecture.
 const (
-	RoleStandalone  = "standalone"
-	RoleCoordinator = "coordinator"
-	RoleGate        = "gate"
-	RoleBackend     = "backend"
+	RoleUnified = "unified"
+	RoleSeed    = "seed"
+	RoleEdge    = "edge"
+	RoleDomain  = "domain"
 )
 
 // Manifest describes a Nano project and its local/cluster node topology.
@@ -68,19 +68,15 @@ type NodeSpec struct {
 	Env         map[string]string `json:"env,omitempty"`
 }
 
-// NormalizeRole maps role strings (including legacy "master") to canonical roles.
+// NormalizeRole returns the trimmed lowercase role identifier.
 func NormalizeRole(role string) string {
-	r := strings.ToLower(strings.TrimSpace(role))
-	if r == "master" {
-		return RoleCoordinator
-	}
-	return r
+	return strings.ToLower(strings.TrimSpace(role))
 }
 
 // IsValidRole reports whether role is one of Nano's canonical node roles.
 func IsValidRole(role string) bool {
 	switch NormalizeRole(role) {
-	case RoleStandalone, RoleCoordinator, RoleGate, RoleBackend:
+	case RoleUnified, RoleSeed, RoleEdge, RoleDomain:
 		return true
 	default:
 		return false
@@ -134,7 +130,7 @@ func SaveManifest(path string, m *Manifest) error {
 // standard library.
 func ParseManifest(data []byte) (*Manifest, error) {
 	m := &Manifest{
-		Mode:       RoleStandalone,
+		Mode:       RoleUnified,
 		Serializer: "json",
 	}
 
@@ -362,14 +358,14 @@ func MarshalManifest(m *Manifest) []byte {
 	return buf.Bytes()
 }
 
-// Validate checks manifest schema, unique names, unique gate node_ids,
+// Validate checks manifest schema, unique names, unique edge node_ids,
 // non-conflicting bind addresses, and acyclic depends_on ordering.
 func (m *Manifest) Validate() error {
 	if strings.TrimSpace(m.Name) == "" {
 		return errors.New("manifest name is required")
 	}
-	if m.Mode != RoleStandalone && m.Mode != "cluster" {
-		return fmt.Errorf("invalid mode %q (want %q or %q)", m.Mode, RoleStandalone, "cluster")
+	if m.Mode != RoleUnified && m.Mode != "cluster" {
+		return fmt.Errorf("invalid mode %q (want %q or %q)", m.Mode, RoleUnified, "cluster")
 	}
 	if m.Serializer != "json" && m.Serializer != "protobuf" {
 		return fmt.Errorf("invalid serializer %q (want \"json\" or \"protobuf\")", m.Serializer)
@@ -379,7 +375,7 @@ func (m *Manifest) Validate() error {
 	}
 
 	names := make(map[string]struct{}, len(m.Nodes))
-	gateNodeIDs := make(map[uint64]string)
+	edgeNodeIDs := make(map[uint64]string)
 	boundAddrs := make(map[string]string)
 
 	for i := range m.Nodes {
@@ -394,17 +390,17 @@ func (m *Manifest) Validate() error {
 		names[n.Name] = struct{}{}
 
 		if !IsValidRole(n.Role) {
-			return fmt.Errorf("node %q: invalid role %q (want standalone, coordinator, gate, or backend)", n.Name, n.Role)
+			return fmt.Errorf("node %q: invalid role %q (want unified, seed, edge, or domain)", n.Name, n.Role)
 		}
 		if strings.TrimSpace(n.Cmd) == "" {
 			return fmt.Errorf("node %q: cmd is required", n.Name)
 		}
 
-		if n.Role == RoleGate && n.NodeID > 0 {
-			if prev, dup := gateNodeIDs[n.NodeID]; dup {
-				return fmt.Errorf("duplicate gate node_id %d on nodes %q and %q", n.NodeID, prev, n.Name)
+		if n.Role == RoleEdge && n.NodeID > 0 {
+			if prev, dup := edgeNodeIDs[n.NodeID]; dup {
+				return fmt.Errorf("duplicate edge node_id %d on nodes %q and %q", n.NodeID, prev, n.Name)
 			}
-			gateNodeIDs[n.NodeID] = n.Name
+			edgeNodeIDs[n.NodeID] = n.Name
 		}
 
 		for _, addrField := range []struct {
@@ -489,7 +485,7 @@ func (m *Manifest) StartupOrder() ([]NodeSpec, error) {
 }
 
 // ShutdownOrder returns nodes in graceful shutdown order:
-// gates/standalone first (drain client traffic), then backends, then coordinators.
+// edge/unified nodes first (drain client traffic), then domain nodes, then seed nodes.
 func (m *Manifest) ShutdownOrder() ([]NodeSpec, error) {
 	startup, err := m.StartupOrder()
 	if err != nil {
@@ -499,11 +495,11 @@ func (m *Manifest) ShutdownOrder() ([]NodeSpec, error) {
 	slices.Reverse(startup)
 	roleRank := func(role string) int {
 		switch NormalizeRole(role) {
-		case RoleGate, RoleStandalone:
+		case RoleEdge, RoleUnified:
 			return 0
-		case RoleBackend:
+		case RoleDomain:
 			return 1
-		case RoleCoordinator:
+		case RoleSeed:
 			return 2
 		default:
 			return 1
@@ -515,21 +511,21 @@ func (m *Manifest) ShutdownOrder() ([]NodeSpec, error) {
 	return startup, nil
 }
 
-// CoordinatorAddr returns the service_addr of the first coordinator node, or "".
-func (m *Manifest) CoordinatorAddr() string {
+// SeedAddr returns the service_addr of the first seed node, or "".
+func (m *Manifest) SeedAddr() string {
 	for _, n := range m.Nodes {
-		if NormalizeRole(n.Role) == RoleCoordinator && n.ServiceAddr != "" {
+		if NormalizeRole(n.Role) == RoleSeed && n.ServiceAddr != "" {
 			return n.ServiceAddr
 		}
 	}
 	return ""
 }
 
-// NextGateNodeID returns the next unused positive Snowflake node_id for a gate.
-func (m *Manifest) NextGateNodeID() uint64 {
+// NextEdgeNodeID returns the next unused positive Snowflake node_id for an edge node.
+func (m *Manifest) NextEdgeNodeID() uint64 {
 	var maxID uint64
 	for _, n := range m.Nodes {
-		if NormalizeRole(n.Role) == RoleGate && n.NodeID > maxID {
+		if NormalizeRole(n.Role) == RoleEdge && n.NodeID > maxID {
 			maxID = n.NodeID
 		}
 	}

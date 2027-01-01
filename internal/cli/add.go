@@ -145,23 +145,23 @@ func (a *App) runAddComponent(args []string) int {
 }
 
 type nodeGenData struct {
-	Name            string
-	Role            string
-	Module          string
-	ServicePkg      string
-	ServiceType     string
-	ServiceAddr     string
-	ClientAddr      string
-	HealthAddr      string
-	CoordinatorAddr string
-	NodeID          uint64
-	IsJSON          bool
+	Name        string
+	Role        string
+	Module      string
+	ServicePkg  string
+	ServiceType string
+	ServiceAddr string
+	ClientAddr  string
+	HealthAddr  string
+	SeedAddr    string
+	NodeID      uint64
+	IsJSON      bool
 }
 
 func (a *App) runAddNode(args []string) int {
 	fsFlags := flag.NewFlagSet("add node", flag.ContinueOnError)
 	fsFlags.SetOutput(a.Stderr)
-	roleFlag := fsFlags.String("role", RoleBackend, "node role (coordinator, gate, or backend)")
+	roleFlag := fsFlags.String("role", RoleDomain, "node role (seed, edge, or domain)")
 	force := fsFlags.Bool("force", false, "overwrite existing entrypoint file")
 	if err := fsFlags.Parse(args); err != nil {
 		if err == flag.ErrHelp {
@@ -182,8 +182,8 @@ func (a *App) runAddNode(args []string) int {
 	}
 
 	role := NormalizeRole(*roleFlag)
-	if role != RoleCoordinator && role != RoleGate && role != RoleBackend {
-		_, _ = fmt.Fprintf(a.Stderr, "nano add node: invalid role %q (want coordinator, gate, or backend)\n", *roleFlag)
+	if role != RoleSeed && role != RoleEdge && role != RoleDomain {
+		_, _ = fmt.Fprintf(a.Stderr, "nano add node: invalid role %q (want seed, edge, or domain)\n", *roleFlag)
 		return 2
 	}
 
@@ -219,27 +219,27 @@ func (a *App) runAddNode(args []string) int {
 		HealthAddr:  healthAddr,
 	}
 
-	coordName := ""
-	coordAddr := m.CoordinatorAddr()
+	seedName := ""
+	seedAddr := m.SeedAddr()
 	for _, n := range m.Nodes {
-		if NormalizeRole(n.Role) == RoleCoordinator {
-			coordName = n.Name
+		if NormalizeRole(n.Role) == RoleSeed {
+			seedName = n.Name
 			break
 		}
 	}
-	if role != RoleCoordinator && coordName != "" {
-		spec.DependsOn = []string{coordName}
+	if role != RoleSeed && seedName != "" {
+		spec.DependsOn = []string{seedName}
 	}
-	if coordAddr == "" {
-		coordAddr = "127.0.0.1:24560"
+	if seedAddr == "" {
+		seedAddr = "127.0.0.1:24560"
 	}
 
 	var clientAddr string
-	if role == RoleGate {
+	if role == RoleEdge {
 		clientPort := m.NextAvailablePort(24590)
 		clientAddr = fmt.Sprintf("127.0.0.1:%d", clientPort)
 		spec.ClientAddr = clientAddr
-		spec.NodeID = m.NextGateNodeID()
+		spec.NodeID = m.NextEdgeNodeID()
 	}
 
 	pkgName := toPackageName(nodeName)
@@ -261,27 +261,27 @@ func (a *App) runAddNode(args []string) int {
 	}
 
 	genData := nodeGenData{
-		Name:            nodeName,
-		Role:            role,
-		Module:          m.Module,
-		ServicePkg:      pkgName,
-		ServiceType:     typeName,
-		ServiceAddr:     serviceAddr,
-		ClientAddr:      clientAddr,
-		HealthAddr:      healthAddr,
-		CoordinatorAddr: coordAddr,
-		NodeID:          spec.NodeID,
-		IsJSON:          m.Serializer != "protobuf",
+		Name:        nodeName,
+		Role:        role,
+		Module:      m.Module,
+		ServicePkg:  pkgName,
+		ServiceType: typeName,
+		ServiceAddr: serviceAddr,
+		ClientAddr:  clientAddr,
+		HealthAddr:  healthAddr,
+		SeedAddr:    seedAddr,
+		NodeID:      spec.NodeID,
+		IsJSON:      m.Serializer != "protobuf",
 	}
 
 	var mainTmpl string
 	switch role {
-	case RoleCoordinator:
-		mainTmpl = nodeCoordinatorMainTmpl
-	case RoleGate:
-		mainTmpl = nodeGateMainTmpl
-	case RoleBackend:
-		mainTmpl = nodeBackendMainTmpl
+	case RoleSeed:
+		mainTmpl = nodeSeedMainTmpl
+	case RoleEdge:
+		mainTmpl = nodeEdgeMainTmpl
+	case RoleDomain:
+		mainTmpl = nodeDomainMainTmpl
 	}
 
 	mainBytes, err := executeInlineTemplate("node_main.go", mainTmpl, genData)
@@ -301,7 +301,7 @@ func (a *App) runAddNode(args []string) int {
 
 	createdFiles := []string{mainPath}
 
-	if role == RoleBackend {
+	if role == RoleDomain {
 		svcDir := filepath.Join(projectRoot, "internal", pkgName)
 		compFile := filepath.Join(svcDir, toSnakeCase(typeName)+".go")
 		testFile := filepath.Join(svcDir, toSnakeCase(typeName)+"_test.go")
@@ -311,12 +311,12 @@ func (a *App) runAddNode(args []string) int {
 				TypeName:  typeName,
 				RouteName: strings.ToLower(typeName),
 			}
-			cb, err := executeInlineTemplate("backend_comp.go", componentSourceTmpl, cData)
+			cb, err := executeInlineTemplate("domain_comp.go", componentSourceTmpl, cData)
 			if err != nil {
 				_, _ = fmt.Fprintf(a.Stderr, "nano add node: %v\n", err)
 				return 1
 			}
-			tb, err := executeInlineTemplate("backend_test.go", componentTestTmpl, cData)
+			tb, err := executeInlineTemplate("domain_test.go", componentTestTmpl, cData)
 			if err != nil {
 				_, _ = fmt.Fprintf(a.Stderr, "nano add node: %v\n", err)
 				return 1
@@ -337,7 +337,7 @@ func (a *App) runAddNode(args []string) int {
 		}
 	}
 
-	if m.Mode == RoleStandalone {
+	if m.Mode == RoleUnified {
 		m.Mode = "cluster"
 	}
 	m.Nodes = append(m.Nodes, spec)
@@ -515,7 +515,7 @@ func Test{{.TypeName}}JoinAndPing(t *testing.T) {
 }
 `
 
-const nodeCoordinatorMainTmpl = `package main
+const nodeSeedMainTmpl = `package main
 
 import (
 	"flag"
@@ -534,12 +534,12 @@ func envOr(key, fallback string) string {
 }
 
 func main() {
-	serviceAddr := flag.String("service", envOr("NANO_SERVICE_ADDR", "{{.ServiceAddr}}"), "Coordinator gRPC service address")
+	serviceAddr := flag.String("service", envOr("NANO_SERVICE_ADDR", "{{.ServiceAddr}}"), "Seed gRPC service address")
 	healthAddr := flag.String("health", envOr("NANO_HEALTH_ADDR", "{{.HealthAddr}}"), "HTTP diagnostics address")
 	label := flag.String("label", envOr("NANO_LABEL", "{{.Name}}"), "Node label")
 	flag.Parse()
 
-	log.Printf("Starting coordinator %s (service=%s, health=%s)", *label, *serviceAddr, *healthAddr)
+	log.Printf("Starting seed %s (service=%s, health=%s)", *label, *serviceAddr, *healthAddr)
 	nano.Listen(*serviceAddr,
 		nano.WithSeed(),
 		nano.WithLabel(*label),
@@ -549,7 +549,7 @@ func main() {
 }
 `
 
-const nodeGateMainTmpl = `package main
+const nodeEdgeMainTmpl = `package main
 
 import (
 	"flag"
@@ -584,18 +584,18 @@ func envUint64Or(key string, fallback uint64) uint64 {
 }
 
 func main() {
-	serviceAddr := flag.String("service", envOr("NANO_SERVICE_ADDR", "{{.ServiceAddr}}"), "Gate gRPC service address")
+	serviceAddr := flag.String("service", envOr("NANO_SERVICE_ADDR", "{{.ServiceAddr}}"), "Edge gRPC service address")
 	clientAddr := flag.String("client", envOr("NANO_CLIENT_ADDR", "{{.ClientAddr}}"), "Client Hybrid TCP+WS address")
-	coordinatorAddr := flag.String("coordinator", envOr("NANO_COORDINATOR_ADDR", "{{.CoordinatorAddr}}"), "Coordinator advertise address")
+	seedAddr := flag.String("seed", envOr("NANO_SEED_ADDR", "{{.SeedAddr}}"), "Seed node address")
 	healthAddr := flag.String("health", envOr("NANO_HEALTH_ADDR", "{{.HealthAddr}}"), "HTTP diagnostics address")
 	label := flag.String("label", envOr("NANO_LABEL", "{{.Name}}"), "Node label")
 	nodeID := flag.Uint64("node-id", envUint64Or("NANO_NODE_ID", {{.NodeID}}), "Unique Snowflake node ID")
 	flag.Parse()
 
-	log.Printf("Starting gate %s (client=%s, service=%s, coordinator=%s, nodeID=%d)",
-		*label, *clientAddr, *serviceAddr, *coordinatorAddr, *nodeID)
+	log.Printf("Starting edge %s (client=%s, service=%s, seed=%s, nodeID=%d)",
+		*label, *clientAddr, *serviceAddr, *seedAddr, *nodeID)
 	nano.Listen(*serviceAddr,
-		nano.WithSeedAddr(*coordinatorAddr),
+		nano.WithSeedAddr(*seedAddr),
 		nano.WithClientAddr(*clientAddr),
 		nano.WithHybridTransport(true),
 		nano.WithWSPath("/nano"),
@@ -614,7 +614,7 @@ func main() {
 }
 `
 
-const nodeBackendMainTmpl = `package main
+const nodeDomainMainTmpl = `package main
 
 import (
 	"flag"
@@ -641,8 +641,8 @@ func envOr(key, fallback string) string {
 }
 
 func main() {
-	serviceAddr := flag.String("service", envOr("NANO_SERVICE_ADDR", "{{.ServiceAddr}}"), "Backend gRPC service address")
-	coordinatorAddr := flag.String("coordinator", envOr("NANO_COORDINATOR_ADDR", "{{.CoordinatorAddr}}"), "Coordinator advertise address")
+	serviceAddr := flag.String("service", envOr("NANO_SERVICE_ADDR", "{{.ServiceAddr}}"), "Domain gRPC service address")
+	seedAddr := flag.String("seed", envOr("NANO_SEED_ADDR", "{{.SeedAddr}}"), "Seed node address")
 	healthAddr := flag.String("health", envOr("NANO_HEALTH_ADDR", "{{.HealthAddr}}"), "HTTP diagnostics address")
 	label := flag.String("label", envOr("NANO_LABEL", "{{.Name}}"), "Node label")
 	flag.Parse()
@@ -654,9 +654,9 @@ func main() {
 		component.WithNameFunc(strings.ToLower),
 	)
 
-	log.Printf("Starting backend %s (service=%s, coordinator=%s)", *label, *serviceAddr, *coordinatorAddr)
+	log.Printf("Starting domain %s (service=%s, seed=%s)", *label, *serviceAddr, *seedAddr)
 	nano.Listen(*serviceAddr,
-		nano.WithSeedAddr(*coordinatorAddr),
+		nano.WithSeedAddr(*seedAddr),
 		nano.WithComponents(comps),
 {{- if .IsJSON}}
 		nano.WithSerializer(json.NewSerializer()),

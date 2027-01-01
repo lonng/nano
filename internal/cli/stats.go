@@ -39,6 +39,7 @@ import (
 type nodeStatsSnapshot struct {
 	ServiceAddr         string   `json:"serviceAddr"`
 	Label               string   `json:"label,omitempty"`
+	Role                string   `json:"role,omitempty"`
 	Ready               bool     `json:"ready"`
 	Connections         int64    `json:"connections"`
 	ActiveSessions      int      `json:"activeSessions"`
@@ -286,6 +287,9 @@ func probeNodeStats(ctx context.Context, client *http.Client, target statsTarget
 
 	if snap.Label != "" && strings.HasPrefix(target.Name, "node-") {
 		report.Node = snap.Label
+	}
+	if snap.Role != "" && (report.Role == "" || report.Role == "-") {
+		report.Role = snap.Role
 	}
 	report.ServiceAddr = snap.ServiceAddr
 	report.Connections = snap.Connections

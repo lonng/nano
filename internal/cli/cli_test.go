@@ -47,11 +47,11 @@ func TestCLIDoctor(t *testing.T) {
 	manifest := `
 name: sample
 module: example.com/sample
-mode: standalone
+mode: unified
 serializer: json
 nodes:
   - name: app
-    role: standalone
+    role: unified
     cmd: .
     client_addr: 127.0.0.1:3250
 `

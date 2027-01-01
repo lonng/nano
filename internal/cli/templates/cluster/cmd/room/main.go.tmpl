@@ -25,8 +25,8 @@ func envOr(key, fallback string) string {
 }
 
 func main() {
-	serviceAddr := flag.String("service", envOr("NANO_SERVICE_ADDR", "127.0.0.1:24562"), "Backend gRPC service address")
-	coordinatorAddr := flag.String("coordinator", envOr("NANO_COORDINATOR_ADDR", "127.0.0.1:24560"), "Coordinator advertise address")
+	serviceAddr := flag.String("service", envOr("NANO_SERVICE_ADDR", "127.0.0.1:24562"), "Domain gRPC service address")
+	seedAddr := flag.String("seed", envOr("NANO_SEED_ADDR", "127.0.0.1:24560"), "Seed node address")
 	healthAddr := flag.String("health", envOr("NANO_HEALTH_ADDR", "127.0.0.1:28082"), "HTTP diagnostics address")
 	label := flag.String("label", envOr("NANO_LABEL", "room-1"), "Node label")
 	flag.Parse()
@@ -38,9 +38,9 @@ func main() {
 		component.WithNameFunc(strings.ToLower),
 	)
 
-	log.Printf("Starting backend %s (service=%s, coordinator=%s)", *label, *serviceAddr, *coordinatorAddr)
+	log.Printf("Starting domain %s (service=%s, seed=%s)", *label, *serviceAddr, *seedAddr)
 	nano.Listen(*serviceAddr,
-		nano.WithSeedAddr(*coordinatorAddr),
+		nano.WithSeedAddr(*seedAddr),
 		nano.WithComponents(comps),
 {{- if .IsJSON}}
 		nano.WithSerializer(json.NewSerializer()),
