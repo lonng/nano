@@ -1,0 +1,327 @@
+// Copyright (c) nano Authors. All Rights Reserved.
+//
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+//
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+//
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+package cli
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+)
+
+type syncBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (b *syncBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.Write(p)
+}
+
+func (b *syncBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+func freeLocalAddr(t *testing.T) string {
+	t.Helper()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("allocate free port: %v", err)
+	}
+	addr := ln.Addr().String()
+	_ = ln.Close()
+	return addr
+}
+
+func writeDevStubProgram(t *testing.T, path, marker string) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	src := fmt.Sprintf(`package main
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+)
+
+func recordEvent(ev string) {
+	p := os.Getenv("EVENT_LOG")
+	if p == "" {
+		return
+	}
+	f, err := os.OpenFile(p, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	_, _ = fmt.Fprintln(f, ev)
+}
+
+func main() {
+	name := os.Getenv("NANO_NODE_NAME")
+	health := os.Getenv("NANO_HEALTH_ADDR")
+	coord := os.Getenv("NANO_COORDINATOR_ADDR")
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/readyz", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ready"))
+	})
+	srv := &http.Server{Addr: health, Handler: mux}
+	go func() {
+		_ = srv.ListenAndServe()
+	}()
+
+	recordEvent("start:" + name)
+	fmt.Printf("node=%%s coord=%%s marker=%s\n", name, coord)
+
+	sigCh := make(chan os.Signal, 2)
+	signal.Notify(sigCh, os.Interrupt, syscall.SIGTERM)
+	<-sigCh
+
+	recordEvent("stop:" + name)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	_ = srv.Shutdown(ctx)
+}
+`, marker)
+	if err := os.WriteFile(path, []byte(src), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestDevMultiNodeStartupReadinessAndGracefulShutdown(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping multi-process nano dev test in short mode")
+	}
+
+	dir := t.TempDir()
+	eventLog := filepath.Join(dir, "events.log")
+	coordSvc := freeLocalAddr(t)
+	coordHealth := freeLocalAddr(t)
+	gateSvc := freeLocalAddr(t)
+	gateHealth := freeLocalAddr(t)
+
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/devtest\n\ngo 1.26\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	writeDevStubProgram(t, filepath.Join(dir, "cmd", "coordinator", "main.go"), "v1")
+	writeDevStubProgram(t, filepath.Join(dir, "cmd", "gate", "main.go"), "v1")
+
+	m := &Manifest{
+		Name:       "devtest",
+		Module:     "example.com/devtest",
+		Mode:       "cluster",
+		Serializer: "json",
+		Nodes: []NodeSpec{
+			{
+				Name:        "gate-1",
+				Role:        RoleGate,
+				Cmd:         "./cmd/gate",
+				DependsOn:   []string{"coordinator"},
+				NodeID:      1,
+				ServiceAddr: gateSvc,
+				HealthAddr:  gateHealth,
+				Env:         map[string]string{"EVENT_LOG": eventLog},
+			},
+			{
+				Name:        "coordinator",
+				Role:        RoleCoordinator,
+				Cmd:         "./cmd/coordinator",
+				ServiceAddr: coordSvc,
+				HealthAddr:  coordHealth,
+				Env:         map[string]string{"EVENT_LOG": eventLog},
+			},
+		},
+	}
+	if err := SaveManifest(filepath.Join(dir, ManifestFilename), m); err != nil {
+		t.Fatalf("SaveManifest: %v", err)
+	}
+
+	var stdout, stderr syncBuffer
+	app := &App{Stdout: &stdout, Stderr: &stderr, WorkDir: dir}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	doneCh := make(chan int, 1)
+	go func() {
+		doneCh <- app.runDevContext(ctx, []string{"--no-watch", "--no-color", "--ready-timeout", "15s"})
+	}()
+
+	// Wait until nano dev reports all nodes running and gate-1 responds 200 on /readyz.
+	deadline := time.Now().Add(20 * time.Second)
+	ready := false
+	for time.Now().Before(deadline) {
+		if strings.Contains(stdout.String(), "[nano] all 2 node(s) running") {
+			resp, err := http.Get("http://" + gateHealth + "/readyz")
+			if err == nil {
+				_ = resp.Body.Close()
+				if resp.StatusCode == http.StatusOK {
+					ready = true
+					break
+				}
+			}
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	cancel()
+
+	exitCode := <-doneCh
+	if !ready {
+		t.Fatalf("gate-1 never became ready\nstdout:\n%s\nstderr:\n%s", stdout.String(), stderr.String())
+	}
+	if exitCode != 0 {
+		t.Fatalf("expected exit 0, got %d\nstdout:\n%s\nstderr:\n%s", exitCode, stdout.String(), stderr.String())
+	}
+
+	out := stdout.String()
+	for _, want := range []string{
+		"[coordinator] node=coordinator coord=" + coordSvc + " marker=v1",
+		"[gate-1] node=gate-1 coord=" + coordSvc + " marker=v1",
+		"[nano] all 2 node(s) running",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("stdout missing %q\nfull stdout:\n%s", want, out)
+		}
+	}
+
+	rawEvents, err := os.ReadFile(eventLog)
+	if err != nil {
+		t.Fatalf("read event log: %v", err)
+	}
+	events := strings.Fields(string(rawEvents))
+	wantOrder := []string{"start:coordinator", "start:gate-1", "stop:gate-1", "stop:coordinator"}
+	if strings.Join(events, ",") != strings.Join(wantOrder, ",") {
+		t.Fatalf("unexpected lifecycle order: got %v, want %v", events, wantOrder)
+	}
+}
+
+func TestDevHotReloadRebuildsAndRestarts(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping hot-reload nano dev test in short mode")
+	}
+
+	dir := t.TempDir()
+	healthAddr := freeLocalAddr(t)
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/reloadtest\n\ngo 1.26\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	mainPath := filepath.Join(dir, "main.go")
+	writeDevStubProgram(t, mainPath, "v1")
+
+	m := &Manifest{
+		Name:       "reloadtest",
+		Module:     "example.com/reloadtest",
+		Mode:       RoleStandalone,
+		Serializer: "json",
+		Nodes: []NodeSpec{
+			{
+				Name:       "server",
+				Role:       RoleStandalone,
+				Cmd:        ".",
+				HealthAddr: healthAddr,
+			},
+		},
+	}
+	if err := SaveManifest(filepath.Join(dir, ManifestFilename), m); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout, stderr syncBuffer
+	app := &App{Stdout: &stdout, Stderr: &stderr, WorkDir: dir}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	doneCh := make(chan int, 1)
+	go func() {
+		doneCh <- app.runDevContext(ctx, []string{"--poll", "50ms", "--no-color", "--ready-timeout", "15s"})
+	}()
+
+	waitForText := func(substr string) bool {
+		deadline := time.Now().Add(20 * time.Second)
+		for time.Now().Before(deadline) {
+			if strings.Contains(stdout.String(), substr) {
+				return true
+			}
+			time.Sleep(50 * time.Millisecond)
+		}
+		return false
+	}
+
+	if !waitForText("marker=v1") || !waitForText("watching ") {
+		cancel()
+		<-doneCh
+		t.Fatalf("initial server startup did not complete\nstdout:\n%s\nstderr:\n%s", stdout.String(), stderr.String())
+	}
+
+	// Modify main.go to trigger debounced rebuild & restart.
+	time.Sleep(100 * time.Millisecond)
+	writeDevStubProgram(t, mainPath, "v2")
+
+	reloaded := waitForText("marker=v2")
+	cancel()
+	exitCode := <-doneCh
+
+	if !reloaded {
+		t.Fatalf("expected hot reload to emit marker=v2\nstdout:\n%s\nstderr:\n%s", stdout.String(), stderr.String())
+	}
+	if exitCode != 0 {
+		t.Fatalf("expected exit 0, got %d\nstderr:\n%s", exitCode, stderr.String())
+	}
+}
+
+func TestDevUnknownOnlyNodeReturnsError(t *testing.T) {
+	dir := t.TempDir()
+	m := &Manifest{
+		Name:       "onlytest",
+		Module:     "example.com/onlytest",
+		Mode:       RoleStandalone,
+		Serializer: "json",
+		Nodes:      []NodeSpec{{Name: "server", Role: RoleStandalone, Cmd: "."}},
+	}
+	if err := SaveManifest(filepath.Join(dir, ManifestFilename), m); err != nil {
+		t.Fatal(err)
+	}
+
+	var stdout, stderr bytes.Buffer
+	app := &App{Stdout: &stdout, Stderr: &stderr, WorkDir: dir}
+	if code := app.runDevContext(context.Background(), []string{"--only", "nonexistent"}); code == 0 {
+		t.Fatalf("expected non-zero exit code for unknown --only node")
+	}
+	if !strings.Contains(stderr.String(), `unknown node "nonexistent"`) {
+		t.Fatalf("unexpected stderr: %q", stderr.String())
+	}
+}

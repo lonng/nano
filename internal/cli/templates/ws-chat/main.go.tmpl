@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"log"
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/nano-ecosystem/nano"
@@ -63,9 +64,16 @@ func (r *Room) Message(_ *session.Session, msg *UserMessage) error {
 	return r.group.Broadcast("onMessage", msg)
 }
 
+func envOr(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
+	}
+	return fallback
+}
+
 func main() {
-	addr := flag.String("addr", ":3250", "WebSocket listen address")
-	healthAddr := flag.String("health", ":18080", "HTTP diagnostics listen address")
+	addr := flag.String("addr", envOr("NANO_CLIENT_ADDR", ":3250"), "WebSocket listen address")
+	healthAddr := flag.String("health", envOr("NANO_HEALTH_ADDR", ":18080"), "HTTP diagnostics listen address")
 	flag.Parse()
 
 	sub, err := fs.Sub(webAssets, "web")
