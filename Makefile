@@ -4,6 +4,7 @@ GO ?= go
 DOCKER_COMPOSE ?= docker compose
 
 .PHONY: all build test vet fmt lint bench proto \
+	cli cli-install \
 	e2e-build e2e e2e-standalone-tcp-tls e2e-standalone-hybrid \
 	e2e-cluster-minimal e2e-cluster-sharded e2e-examples-cluster \
 	e2e-chaos e2e-stress \
@@ -33,6 +34,13 @@ bench:
 
 proto:
 	@cd ./cluster/clusterpb/proto && protoc --go_out=.. --go_opt=paths=source_relative --go-grpc_out=.. --go-grpc_opt=paths=source_relative *.proto
+
+cli:
+	@mkdir -p bin
+	$(GO) build -o bin/nano ./cmd/nano
+
+cli-install:
+	$(GO) install ./cmd/nano
 
 e2e-build:
 	$(GO) test -tags e2e -c ./tests/e2e -o /dev/null

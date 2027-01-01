@@ -1,0 +1,76 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release-cli:
+    name: Build & Publish nano CLI Binaries
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build Cross-Platform Archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          COMMIT=$(git rev-parse --short HEAD)
+          DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          LDFLAGS="-s -w -X github.com/nano-ecosystem/nano/internal/cli.Commit=${COMMIT} -X github.com/nano-ecosystem/nano/internal/cli.Date=${DATE}"
+
+          mkdir -p dist
+
+          for target in darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 windows/amd64 windows/arm64; do
+            GOOS="${target%/*}"
+            GOARCH="${target#*/}"
+            BIN_NAME="nano"
+            if [ "$GOOS" = "windows" ]; then
+              BIN_NAME="nano.exe"
+            fi
+
+            STAGE="dist/stage-${GOOS}-${GOARCH}"
+            mkdir -p "$STAGE"
+
+            echo "Building ${GOOS}/${GOARCH}..."
+            CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" \
+              go build -trimpath -ldflags "$LDFLAGS" -o "${STAGE}/${BIN_NAME}" ./cmd/nano
+
+            cp LICENSE README.md "$STAGE/"
+
+            ARCHIVE_BASE="nano_${TAG}_${GOOS}_${GOARCH}"
+            if [ "$GOOS" = "windows" ]; then
+              (cd "$STAGE" && zip -q "../${ARCHIVE_BASE}.zip" "${BIN_NAME}" LICENSE README.md)
+            else
+              tar -C "$STAGE" -czf "dist/${ARCHIVE_BASE}.tar.gz" "${BIN_NAME}" LICENSE README.md
+            fi
+            rm -rf "$STAGE"
+          done
+
+          (cd dist && sha256sum nano_* > checksums.txt)
+          ls -lh dist/
+          cat dist/checksums.txt
+
+      - name: Attach Assets to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --title "$TAG" --generate-notes
+          fi

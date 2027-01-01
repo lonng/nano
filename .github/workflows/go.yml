@@ -83,3 +83,68 @@ jobs:
 
       - name: Verify E2E Build
         run: go test -tags e2e -c ./tests/e2e -o /dev/null
+
+  cli-e2e:
+    name: CLI Scaffold & Cross-Compile E2E
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build nano CLI
+        run: |
+          mkdir -p bin
+          COMMIT=$(git rev-parse --short HEAD)
+          DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          go build -trimpath \
+            -ldflags "-X github.com/nano-ecosystem/nano/internal/cli.Commit=${COMMIT} -X github.com/nano-ecosystem/nano/internal/cli.Date=${DATE}" \
+            -o bin/nano ./cmd/nano
+
+      - name: Smoke Test CLI Metadata Commands
+        run: |
+          ./bin/nano version --json
+          ./bin/nano doctor --json
+          ./bin/nano template list
+
+      - name: Verify All Scaffolded Templates & Code Generators
+        run: |
+          set -euo pipefail
+          NANO_BIN="$PWD/bin/nano"
+          REPO_ROOT="$PWD"
+          TMPDIR=$(mktemp -d)
+          trap 'rm -rf "$TMPDIR"' EXIT
+
+          for tmpl in standalone cluster ws-chat; do
+            echo "=== Verifying template: ${tmpl} ==="
+            proj="${TMPDIR}/app-${tmpl}"
+            "$NANO_BIN" init "$proj" --template "$tmpl" --module "example.com/app-${tmpl}"
+            (
+              cd "$proj"
+              go mod edit -replace "github.com/nano-ecosystem/nano=${REPO_ROOT}"
+              if [ "$tmpl" = "cluster" ]; then
+                "$NANO_BIN" add component match_maker
+                "$NANO_BIN" add node --role gate gate-2
+                "$NANO_BIN" add node --role backend chat
+              fi
+              go mod tidy
+              go vet ./...
+              go build ./...
+              go test -v -race -count=1 ./...
+            )
+          done
+
+      - name: Verify Cross-Platform CLI Builds
+        run: |
+          set -euo pipefail
+          for target in darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 windows/amd64 windows/arm64; do
+            os="${target%/*}"
+            arch="${target#*/}"
+            echo "Cross-compiling nano for ${os}/${arch}..."
+            GOOS="$os" GOARCH="$arch" CGO_ENABLED=0 go build -o /dev/null ./cmd/nano
+          done
