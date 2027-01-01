@@ -170,7 +170,7 @@ func (m *PlayerManager) Login(s *session.Session, req *LoginRequest) error {
 
 Nano implementa la **Unified Node Architecture** (`Unified`, `Seed`, `Edge`, `Domain`). Comienza con un único proceso **Unified** y escala horizontalmente separando nodos de entrada **Edge** con estado y nodos de servicio **Domain** sobre gRPC sin reescribir los manejadores de componentes.
 
-Consulta el [ejemplo de chat en clúster distribuido](../../examples/cluster) y el [ejemplo de enrutamiento remoto personalizado](../../examples/customerroute) para ver configuraciones completas y ejecutables.
+Consulta el [ejemplo de chat en clúster distribuido](../../examples/cluster) y el [ejemplo de enrutamiento remoto personalizado](../../examples/customroute) para ver configuraciones completas y ejecutables.
 
 ## Estructura de paquetes
 
@@ -220,7 +220,7 @@ Los plugins oficiales de terceros, integraciones externas (proveedores de `clust
 - [Sala de chat WebSocket](../../examples/demo/chat) — un servidor de chat completo en ~100 líneas de Go
 - [Demo Tadpole](../../examples/demo/tadpole) — demo multijugador en tiempo real para navegador
 - [Chat en clúster distribuido](../../examples/cluster) — servicios multinodo Seed, Edge y de dominio Chat
-- [Enrutamiento remoto personalizado](../../examples/customerroute) — selección personalizada de fragmentos (shards) de nodos Domain
+- [Enrutamiento remoto personalizado](../../examples/customroute) — selección personalizada de fragmentos (shards) de nodos Domain
 - [Nano Mahjong Server](https://github.com/nano-ecosystem/nanoserver) — servidor completo de juego multijugador en producción
 
 ## Desarrollo

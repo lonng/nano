@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"log"
 	"net/http"
@@ -11,11 +12,11 @@ import (
 
 	"github.com/nano-ecosystem/nano"
 	"github.com/nano-ecosystem/nano/cluster"
+	"github.com/nano-ecosystem/nano/codec"
 	"github.com/nano-ecosystem/nano/examples/cluster/chat"
 	"github.com/nano-ecosystem/nano/examples/cluster/edge"
 	"github.com/nano-ecosystem/nano/examples/cluster/seed"
 	"github.com/nano-ecosystem/nano/pipeline"
-	"github.com/nano-ecosystem/nano/serialize/json"
 	"github.com/nano-ecosystem/nano/session"
 	"github.com/urfave/cli"
 )
@@ -165,9 +166,9 @@ func srcPath() string {
 }
 
 func loggingMiddleware(next pipeline.HandlerFunc) pipeline.HandlerFunc {
-	return func(s *session.Session, msg *pipeline.Message) error {
+	return func(ctx context.Context, s *session.Session, msg *pipeline.Message) error {
 		start := time.Now()
-		err := next(s, msg)
+		err := next(ctx, s, msg)
 		if err != nil {
 			log.Printf("route=%s sid=%d uid=%d duration=%s err=%v", msg.Route, s.ID(), s.UID(), time.Since(start), err)
 		}
@@ -178,8 +179,8 @@ func loggingMiddleware(next pipeline.HandlerFunc) pipeline.HandlerFunc {
 func commonOptions(label, healthAddr string) []nano.Option {
 	opts := []nano.Option{
 		nano.WithLabel(label),
-		nano.WithSerializer(json.NewSerializer()),
-		nano.WithDebugMode(),
+		nano.WithCodec(codec.JSON()),
+		nano.WithDebug(),
 		nano.WithMiddleware(loggingMiddleware),
 		nano.WithErrorHandler(func(s *session.Session, route string, err error) {
 			log.Printf("handler error route=%s sid=%d err=%v", route, s.ID(), err)
@@ -225,8 +226,8 @@ func runSeed(args *cli.Context) error {
 
 	opts := append(commonOptions(args.String("label"), args.String("health-addr")),
 		nano.WithSeed(),
-		nano.WithComponents(seed.Services),
-		nano.WithUnregisterCallback(func(m cluster.Member) {
+		nano.WithRegistry(seed.Services),
+		nano.WithOnMemberRemoved(func(m cluster.Member) {
 			log.Println("Member unregistered:", m.String())
 		}),
 	)
@@ -253,19 +254,19 @@ func runEdge(args *cli.Context) error {
 	opts := append(commonOptions(args.String("label"), args.String("health-addr")),
 		nano.WithSeedAddr(seedAddr),
 		nano.WithClientAddr(clientAddr),
-		nano.WithComponents(edge.Services),
+		nano.WithRegistry(edge.Services),
 		nano.WithWSPath("/nano"),
-		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
+		nano.WithCheckOrigin(func(_ *http.Request) bool { return true }),
 		nano.WithNodeID(args.Uint64("node-id")),
 	)
 
 	switch args.String("transport") {
 	case "tcp":
-		opts = append(opts, nano.WithWebSocket(false))
+		// TCP is the default transport.
 	case "hybrid":
-		opts = append(opts, nano.WithHybridTransport(true))
+		opts = append(opts, nano.WithHybridTransport())
 	default:
-		opts = append(opts, nano.WithWebSocket(true))
+		opts = append(opts, nano.WithWebSocket())
 	}
 
 	if maxConns := args.Int64("max-connections"); maxConns > 0 {
@@ -294,7 +295,7 @@ func runChat(args *cli.Context) error {
 
 	opts := append(commonOptions(args.String("label"), args.String("health-addr")),
 		nano.WithSeedAddr(seedAddr),
-		nano.WithComponents(chat.Services),
+		nano.WithRegistry(chat.Services),
 	)
 	nano.Listen(listen, opts...)
 	return nil

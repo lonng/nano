@@ -11,9 +11,9 @@ import (
 	"github.com/nano-ecosystem/nano"
 	"github.com/nano-ecosystem/nano/component"
 {{- if .IsJSON}}
-	"github.com/nano-ecosystem/nano/serialize/json"
+	"github.com/nano-ecosystem/nano/codec"
 {{- else}}
-	"github.com/nano-ecosystem/nano/serialize/protobuf"
+	"github.com/nano-ecosystem/nano/codec"
 {{- end}}
 )
 
@@ -31,7 +31,7 @@ func main() {
 	label := flag.String("label", envOr("NANO_LABEL", "room-1"), "Node label")
 	flag.Parse()
 
-	comps := &component.Components{}
+	comps := component.NewRegistry()
 	comps.Register(
 		room.NewService(),
 		component.WithName("room"),
@@ -41,11 +41,11 @@ func main() {
 	log.Printf("Starting domain %s (service=%s, seed=%s)", *label, *serviceAddr, *seedAddr)
 	nano.Listen(*serviceAddr,
 		nano.WithSeedAddr(*seedAddr),
-		nano.WithComponents(comps),
+		nano.WithRegistry(comps),
 {{- if .IsJSON}}
-		nano.WithSerializer(json.NewSerializer()),
+		nano.WithCodec(codec.JSON()),
 {{- else}}
-		nano.WithSerializer(protobuf.NewSerializer()),
+		nano.WithCodec(codec.Protobuf()),
 {{- end}}
 		nano.WithLabel(*label),
 		nano.WithRPCTimeout(5*time.Second),

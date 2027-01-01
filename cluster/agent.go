@@ -31,8 +31,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/nano-ecosystem/nano/internal/codec"
 	"github.com/nano-ecosystem/nano/internal/env"
+	"github.com/nano-ecosystem/nano/internal/framing"
 	"github.com/nano-ecosystem/nano/internal/log"
 	"github.com/nano-ecosystem/nano/internal/message"
 	"github.com/nano-ecosystem/nano/internal/packet"
@@ -50,8 +50,8 @@ const (
 var (
 	// ErrBrokenPipe is returned when writing to a closed connection or agent.
 	ErrBrokenPipe = errors.New("cluster: broken low-level pipe")
-	// ErrBufferExceed is returned when an agent's outbound send queue is full.
-	ErrBufferExceed = errors.New("cluster: session send buffer exceeded")
+	// ErrSendBufferFull is returned when an agent's outbound send queue is full.
+	ErrSendBufferFull = errors.New("cluster: session send buffer full")
 )
 
 type (
@@ -67,7 +67,7 @@ type (
 		chSend   chan pendingMessage
 		backlog  int
 		lastAt   int64
-		decoder  *codec.Decoder
+		decoder  *framing.Decoder
 		pipeline pipeline.Pipeline
 
 		rpcHandler  rpcHandler
@@ -99,7 +99,7 @@ func newAgent(conn net.Conn, p pipeline.Pipeline, rpcHandler rpcHandler, callHan
 		lastAt:      time.Now().Unix(),
 		chSend:      make(chan pendingMessage, backlog),
 		backlog:     backlog,
-		decoder:     codec.NewDecoder(),
+		decoder:     framing.NewDecoder(),
 		pipeline:    p,
 		rpcHandler:  rpcHandler,
 		callHandler: callHandler,
@@ -122,8 +122,8 @@ func (a *agent) send(m pendingMessage) (err error) {
 	return nil
 }
 
-// LastMid implements session.NetworkEntity.
-func (a *agent) LastMid() uint64 {
+// LastMID implements session.NetworkEntity.
+func (a *agent) LastMID() uint64 {
 	return a.lastMid
 }
 
@@ -134,7 +134,7 @@ func (a *agent) Push(route string, v any) error {
 	}
 
 	if len(a.chSend) >= a.backlog {
-		return ErrBufferExceed
+		return ErrSendBufferFull
 	}
 
 	if env.Debug {
@@ -151,8 +151,8 @@ func (a *agent) Push(route string, v any) error {
 	return a.send(pendingMessage{typ: message.Push, route: route, payload: v})
 }
 
-// RPC implements session.NetworkEntity.
-func (a *agent) RPC(route string, v any) error {
+// Notify implements session.NetworkEntity.
+func (a *agent) Notify(route string, v any) error {
 	if a.status() == statusClosed {
 		return ErrBrokenPipe
 	}
@@ -183,13 +183,13 @@ func (a *agent) Call(ctx context.Context, route string, req, resp any) error {
 	return a.callHandler(ctx, a.session, route, req, resp)
 }
 
-// Response implements session.NetworkEntity.
-func (a *agent) Response(v any) error {
-	return a.ResponseMid(a.lastMid, v)
+// Respond implements session.NetworkEntity.
+func (a *agent) Respond(v any) error {
+	return a.RespondMID(a.lastMid, v)
 }
 
-// ResponseMid implements session.NetworkEntity.
-func (a *agent) ResponseMid(mid uint64, v any) error {
+// RespondMID implements session.NetworkEntity.
+func (a *agent) RespondMID(mid uint64, v any) error {
 	if a.status() == statusClosed {
 		return ErrBrokenPipe
 	}
@@ -199,7 +199,7 @@ func (a *agent) ResponseMid(mid uint64, v any) error {
 	}
 
 	if len(a.chSend) >= a.backlog {
-		return ErrBufferExceed
+		return ErrSendBufferFull
 	}
 
 	if env.Debug {
@@ -232,7 +232,7 @@ func encodeKickPacket(reason string) ([]byte, error) {
 			return nil, err
 		}
 	}
-	return codec.Encode(packet.Kick, payload)
+	return framing.Encode(packet.Kick, payload)
 }
 
 // Kick implements session.Kicker. It marks the agent closed, delivers a
@@ -240,7 +240,7 @@ func encodeKickPacket(reason string) ([]byte, error) {
 // session lifetime close callbacks, and closes the underlying connection.
 func (a *agent) Kick(reason string) error {
 	if atomic.SwapInt32(&a.state, statusClosed) == statusClosed {
-		return ErrCloseClosedSession
+		return ErrSessionClosed
 	}
 
 	if env.Debug {
@@ -265,7 +265,7 @@ func (a *agent) Kick(reason string) error {
 		a.writeMu.Unlock()
 	}
 
-	scheduler.PushTask(func() { session.Lifetime.Close(a.session) })
+	scheduler.Post(func() { session.Lifetime.Close(a.session) })
 
 	return a.conn.Close()
 }
@@ -274,7 +274,7 @@ func (a *agent) Kick(reason string) error {
 // session lifetime close callbacks, and closes the underlying connection.
 func (a *agent) Close() error {
 	if atomic.SwapInt32(&a.state, statusClosed) == statusClosed {
-		return ErrCloseClosedSession
+		return ErrSessionClosed
 	}
 
 	if env.Debug {
@@ -286,7 +286,7 @@ func (a *agent) Close() error {
 	case <-a.chDie:
 	default:
 		close(a.chDie)
-		scheduler.PushTask(func() { session.Lifetime.Close(a.session) })
+		scheduler.Post(func() { session.Lifetime.Close(a.session) })
 	}
 
 	return a.conn.Close()
@@ -402,7 +402,7 @@ func (a *agent) write() {
 				ID:    data.mid,
 			}
 			if pipe := a.pipeline; pipe != nil {
-				if err := pipe.Outbound().Process(a.session, m); err != nil {
+				if err := pipe.Outbound().Process(context.Background(), a.session, m); err != nil {
 					log.Println("Outbound pipeline error:", err.Error())
 					break
 				}
@@ -414,7 +414,7 @@ func (a *agent) write() {
 				break
 			}
 
-			p, err := codec.Encode(packet.Data, em)
+			p, err := framing.Encode(packet.Data, em)
 			if err != nil {
 				log.Println(err)
 				break

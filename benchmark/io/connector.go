@@ -27,7 +27,7 @@ import (
 	"net"
 	"sync"
 
-	"github.com/nano-ecosystem/nano/internal/codec"
+	"github.com/nano-ecosystem/nano/internal/framing"
 	"github.com/nano-ecosystem/nano/internal/message"
 	"github.com/nano-ecosystem/nano/internal/packet"
 	"google.golang.org/protobuf/proto"
@@ -40,12 +40,12 @@ var (
 
 func init() {
 	var err error
-	hsd, err = codec.Encode(packet.Handshake, nil)
+	hsd, err = framing.Encode(packet.Handshake, nil)
 	if err != nil {
 		panic(err)
 	}
 
-	had, err = codec.Encode(packet.HandshakeAck, nil)
+	had, err = framing.Encode(packet.HandshakeAck, nil)
 	if err != nil {
 		panic(err)
 	}
@@ -58,7 +58,7 @@ type (
 	// Connector is a lightweight TCP client speaking Nano's wire protocol.
 	Connector struct {
 		conn      net.Conn
-		codec     *codec.Decoder
+		codec     *framing.Decoder
 		die       chan struct{}
 		closeOnce sync.Once
 		chSend    chan []byte
@@ -78,7 +78,7 @@ type (
 func NewConnector() *Connector {
 	return &Connector{
 		die:       make(chan struct{}),
-		codec:     codec.NewDecoder(),
+		codec:     framing.NewDecoder(),
 		chSend:    make(chan []byte, 64),
 		mid:       1,
 		events:    make(map[string]Callback),
@@ -201,7 +201,7 @@ func (c *Connector) sendMessage(msg *message.Message) error {
 		return err
 	}
 
-	payload, err := codec.Encode(packet.Data, data)
+	payload, err := framing.Encode(packet.Data, data)
 	if err != nil {
 		return err
 	}

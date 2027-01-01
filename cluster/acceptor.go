@@ -27,7 +27,6 @@ import (
 
 	"github.com/nano-ecosystem/nano/cluster/clusterpb"
 	"github.com/nano-ecosystem/nano/internal/message"
-	"github.com/nano-ecosystem/nano/mock"
 	"github.com/nano-ecosystem/nano/session"
 )
 
@@ -90,8 +89,8 @@ func (a *acceptor) BatchPush(sessionIDs []int64, route string, data []byte) erro
 	return err
 }
 
-// RPC implements session.NetworkEntity.
-func (a *acceptor) RPC(route string, v any) error {
+// Notify implements session.NetworkEntity.
+func (a *acceptor) Notify(route string, v any) error {
 	data, err := message.Serialize(v)
 	if err != nil {
 		return err
@@ -115,18 +114,18 @@ func (a *acceptor) Call(ctx context.Context, route string, req, resp any) error 
 	return a.callHandler(ctx, a.session, route, req, resp)
 }
 
-// LastMid implements session.NetworkEntity.
-func (a *acceptor) LastMid() uint64 {
+// LastMID implements session.NetworkEntity.
+func (a *acceptor) LastMID() uint64 {
 	return a.lastMid
 }
 
-// Response implements session.NetworkEntity.
-func (a *acceptor) Response(v any) error {
-	return a.ResponseMid(a.lastMid, v)
+// Respond implements session.NetworkEntity.
+func (a *acceptor) Respond(v any) error {
+	return a.RespondMID(a.lastMid, v)
 }
 
-// ResponseMid implements session.NetworkEntity.
-func (a *acceptor) ResponseMid(mid uint64, v any) error {
+// RespondMID implements session.NetworkEntity.
+func (a *acceptor) RespondMID(mid uint64, v any) error {
 	data, err := message.Serialize(v)
 	if err != nil {
 		return err
@@ -190,10 +189,10 @@ func (a *acceptor) Sync(uid int64, data map[string]any) error {
 }
 
 // RemoteAddr implements session.NetworkEntity. It returns the client's remote
-// address forwarded by the edge node, or mock.NetAddr if unavailable.
+// address forwarded by the edge node, or a placeholder address if unavailable.
 func (a *acceptor) RemoteAddr() net.Addr {
 	if a.remoteAddr != "" {
 		return remoteAddr(a.remoteAddr)
 	}
-	return mock.NetAddr{}
+	return remoteAddr("unknown")
 }

@@ -170,7 +170,7 @@ func (m *PlayerManager) Login(s *session.Session, req *LoginRequest) error {
 
 Nano는 **Unified Node Architecture**(`Unified`, `Seed`, `Edge`, `Domain`)를 구현합니다. 단일 Unified 프로세스로 시작한 뒤 컴포넌트 핸들러를 다시 작성하지 않고도 상태 저장 **Edge** 인그레스 노드와 **Domain** 서비스 노드를 gRPC 기반으로 분리하여 수평 확장할 수 있습니다.
 
-실행 가능한 전체 구성은 [분산 채팅 클러스터 예제](../../examples/cluster) 및 [사용자 정의 원격 라우팅 예제](../../examples/customerroute)를 참고하십시오.
+실행 가능한 전체 구성은 [분산 채팅 클러스터 예제](../../examples/cluster) 및 [사용자 정의 원격 라우팅 예제](../../examples/customroute)를 참고하십시오.
 
 ## 패키지 구조
 
@@ -220,7 +220,7 @@ Nano는 **Unified Node Architecture**(`Unified`, `Seed`, `Edge`, `Domain`)를 �
 - [WebSocket 채팅방](../../examples/demo/chat) — 약 100줄의 Go 코드로 구현한 완전한 채팅 서버
 - [Tadpole 데모](../../examples/demo/tadpole) — 실시간 멀티플레이어 브라우저 데모
 - [분산 클러스터 채팅](../../examples/cluster) — 멀티 노드 Seed, Edge, Chat Domain 서비스 구성
-- [사용자 정의 원격 서비스 라우팅](../../examples/customerroute) — 사용자 정의 Domain 샤드 선택 예제
+- [사용자 정의 원격 서비스 라우팅](../../examples/customroute) — 사용자 정의 Domain 샤드 선택 예제
 - [Nano 마작 서버](https://github.com/nano-ecosystem/nanoserver) — 실무 수준의 멀티플레이어 게임 서버 구현체
 
 ## 개발

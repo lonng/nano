@@ -55,7 +55,7 @@ func newConnArray(maxSize uint, addr string) (*connPool, error) {
 
 func (a *connPool) init(addr string) error {
 	for i := range a.v {
-		conn, err := grpc.NewClient(addr, env.GrpcOptions...)
+		conn, err := grpc.NewClient(addr, env.GRPCOptions...)
 		if err != nil {
 			a.Close()
 			return err

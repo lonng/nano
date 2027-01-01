@@ -1,4 +1,4 @@
-package onegate
+package edge
 
 import (
 	"fmt"
@@ -44,7 +44,7 @@ func (rs *RegisterService) Login(s *session.Session, msg *RegisterRequest) error
 		GateUid:   uid,
 		MasterUid: uid,
 	}
-	if err := s.RPC("ChatRoomService.JoinRoom", chat); err != nil {
+	if err := s.Notify("ChatRoomService.JoinRoom", chat); err != nil {
 		return err
 	}
 	return s.Response(&RegisterResponse{})

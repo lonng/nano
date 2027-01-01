@@ -30,7 +30,7 @@ import (
 	"time"
 
 	"github.com/nano-ecosystem/nano/cluster/clusterpb"
-	"github.com/nano-ecosystem/nano/internal/codec"
+	"github.com/nano-ecosystem/nano/internal/framing"
 	"github.com/nano-ecosystem/nano/internal/packet"
 	"github.com/nano-ecosystem/nano/session"
 	"google.golang.org/grpc"
@@ -43,7 +43,7 @@ func readAllPackets(t *testing.T, conn net.Conn) []*packet.Packet {
 	if err != nil {
 		t.Fatalf("failed to read from client pipe: %v", err)
 	}
-	dec := codec.NewDecoder()
+	dec := framing.NewDecoder()
 	pkts, err := dec.Decode(raw)
 	if err != nil {
 		t.Fatalf("failed to decode packets: %v", err)
@@ -78,8 +78,8 @@ func TestAgentKickWithReason(t *testing.T) {
 	}
 
 	// Subsequent Kick must be idempotent and report already closed.
-	if err := s.Kick("again"); !errors.Is(err, ErrCloseClosedSession) {
-		t.Fatalf("expected ErrCloseClosedSession on second Kick, got %v", err)
+	if err := s.Kick("again"); !errors.Is(err, ErrSessionClosed) {
+		t.Fatalf("expected ErrSessionClosed on second Kick, got %v", err)
 	}
 
 	select {

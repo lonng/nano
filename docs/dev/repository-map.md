@@ -48,7 +48,7 @@ Do **not** add heavy external SDK dependencies (etcd, Consul, Prometheus, OpenTe
 | `examples/demo/chat` | Single-process Unified WebSocket chat room in ~100 lines of Go |
 | `examples/demo/tadpole` | Real-time multiplayer browser demo |
 | `examples/cluster` | Runnable multi-node Seed + Edge + Chat domain cluster with `Dockerfile` and `docker-compose.yml` |
-| `examples/customerroute` | Custom remote shard routing example (`WithRemoteServiceRoute`) |
+| `examples/customroute` | Custom remote shard routing example (`WithRemoteServiceRoute`) |
 | `benchmark/io` | Network & serialization micro-benchmarks (`//go:build benchmark`) |
 | `tests/integration_test.sh` | Local pre-PR verification script (`gofmt`, `vet`, `lint`, `build`, `-race` tests) |
 | `tests/e2e` | Containerized E2E, chaos, and concurrency stress suite (`//go:build e2e`) — see [tests/e2e/README.md](../../tests/e2e/README.md) |

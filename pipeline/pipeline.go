@@ -18,11 +18,12 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-// Package pipeline provides composable inbound and outbound message
-// interceptors for Nano servers.
+// Package pipeline provides composable inbound/outbound message interceptors
+// and context-aware around-style middlewares for Nano servers.
 package pipeline
 
 import (
+	"context"
 	"sync"
 
 	"github.com/nano-ecosystem/nano/internal/message"
@@ -30,21 +31,19 @@ import (
 )
 
 type (
-	// Message aliases internal/message.Message so pipeline interceptors can
-	// inspect or transform messages without importing internal packages.
+	// Message aliases internal/message.Message so pipeline interceptors and
+	// middlewares can inspect or transform messages without importing internal
+	// packages.
 	Message = message.Message
 
-	// Func is an interceptor function invoked for each message passing through
-	// a pipeline Channel. Returning a non-nil error aborts processing.
-	Func func(s *session.Session, msg *message.Message) error
-
-	// HandlerFunc represents a component handler invocation in an around-style
-	// middleware chain.
-	HandlerFunc func(s *session.Session, msg *message.Message) error
+	// HandlerFunc handles a single Nano message inside an interceptor channel
+	// or around-style middleware chain. Returning a non-nil error aborts
+	// processing.
+	HandlerFunc func(ctx context.Context, s *session.Session, msg *Message) error
 
 	// Middleware wraps a HandlerFunc to run cross-cutting logic before and
 	// after component handler execution (for example, latency metrics, tracing,
-	// or error translation).
+	// authentication, or error translation).
 	Middleware func(next HandlerFunc) HandlerFunc
 
 	// Pipeline groups the inbound and outbound interceptor channels attached to
@@ -60,14 +59,14 @@ type (
 
 	// Channel manages an ordered chain of interceptor functions.
 	Channel interface {
-		PushFront(h Func)
-		PushBack(h Func)
-		Process(s *session.Session, msg *message.Message) error
+		PushFront(h HandlerFunc)
+		PushBack(h HandlerFunc)
+		Process(ctx context.Context, s *session.Session, msg *Message) error
 	}
 
 	pipelineChannel struct {
 		mu       sync.RWMutex
-		handlers []Func
+		handlers []HandlerFunc
 	}
 )
 
@@ -84,17 +83,17 @@ func (p *pipeline) Outbound() Channel { return p.outbound }
 func (p *pipeline) Inbound() Channel  { return p.inbound }
 
 // PushFront prepends h to the beginning of the interceptor chain.
-func (p *pipelineChannel) PushFront(h Func) {
+func (p *pipelineChannel) PushFront(h HandlerFunc) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	handlers := make([]Func, len(p.handlers)+1)
+	handlers := make([]HandlerFunc, len(p.handlers)+1)
 	handlers[0] = h
 	copy(handlers[1:], p.handlers)
 	p.handlers = handlers
 }
 
 // PushBack appends h to the end of the interceptor chain.
-func (p *pipelineChannel) PushBack(h Func) {
+func (p *pipelineChannel) PushBack(h HandlerFunc) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.handlers = append(p.handlers, h)
@@ -102,11 +101,11 @@ func (p *pipelineChannel) PushBack(h Func) {
 
 // Process executes all registered interceptors in order, stopping at the first
 // non-nil error.
-func (p *pipelineChannel) Process(s *session.Session, msg *message.Message) error {
+func (p *pipelineChannel) Process(ctx context.Context, s *session.Session, msg *Message) error {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
 	for _, h := range p.handlers {
-		if err := h(s, msg); err != nil {
+		if err := h(ctx, s, msg); err != nil {
 			return err
 		}
 	}

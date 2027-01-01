@@ -33,8 +33,8 @@ import (
 
 	"github.com/nano-ecosystem/nano"
 	"github.com/nano-ecosystem/nano/benchmark/testdata"
+	"github.com/nano-ecosystem/nano/codec"
 	"github.com/nano-ecosystem/nano/component"
-	"github.com/nano-ecosystem/nano/serialize/protobuf"
 	"github.com/nano-ecosystem/nano/session"
 )
 
@@ -76,13 +76,13 @@ func (h *TestHandler) Ping(s *session.Session, data *testdata.Ping) error {
 }
 
 func server() {
-	components := &component.Components{}
+	components := component.NewRegistry()
 	components.Register(NewTestHandler())
 
 	nano.Listen(addr,
-		nano.WithDebugMode(),
-		nano.WithSerializer(protobuf.NewSerializer()),
-		nano.WithComponents(components),
+		nano.WithDebug(),
+		nano.WithCodec(codec.Protobuf()),
+		nano.WithRegistry(components),
 	)
 }
 

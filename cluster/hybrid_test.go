@@ -26,8 +26,8 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/nano-ecosystem/nano/internal/codec"
 	"github.com/nano-ecosystem/nano/internal/env"
+	"github.com/nano-ecosystem/nano/internal/framing"
 	"github.com/nano-ecosystem/nano/internal/packet"
 	"github.com/nano-ecosystem/nano/session"
 )
@@ -58,7 +58,7 @@ func TestHybridSinglePortTCPAndWebSocket(t *testing.T) {
 	}()
 
 	addr := ln.Addr().String()
-	hsPkt, err := codec.Encode(packet.Handshake, []byte(`{"sys":{}}`))
+	hsPkt, err := framing.Encode(packet.Handshake, []byte(`{"sys":{}}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestHybridSinglePortTCPAndWebSocket(t *testing.T) {
 	if err != nil {
 		t.Fatalf("TCP read handshake response failed: %v", err)
 	}
-	pkts, err := codec.NewDecoder().Decode(buf[:n])
+	pkts, err := framing.NewDecoder().Decode(buf[:n])
 	if err != nil || len(pkts) != 1 || pkts[0].Type != packet.Handshake {
 		t.Fatalf("unexpected TCP handshake response: pkts=%+v err=%v", pkts, err)
 	}
@@ -97,7 +97,7 @@ func TestHybridSinglePortTCPAndWebSocket(t *testing.T) {
 	if err != nil {
 		t.Fatalf("WebSocket read handshake response failed: %v", err)
 	}
-	wsPkts, err := codec.NewDecoder().Decode(msg)
+	wsPkts, err := framing.NewDecoder().Decode(msg)
 	if err != nil || len(wsPkts) != 1 || wsPkts[0].Type != packet.Handshake {
 		t.Fatalf("unexpected WS handshake response: pkts=%+v err=%v", wsPkts, err)
 	}

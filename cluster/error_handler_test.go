@@ -28,7 +28,7 @@ import (
 	"github.com/nano-ecosystem/nano/component"
 	"github.com/nano-ecosystem/nano/internal/env"
 	"github.com/nano-ecosystem/nano/internal/message"
-	"github.com/nano-ecosystem/nano/mock"
+	"github.com/nano-ecosystem/nano/nanotest"
 	"github.com/nano-ecosystem/nano/scheduler"
 	"github.com/nano-ecosystem/nano/session"
 )
@@ -59,7 +59,7 @@ func (c *ErrorTestComponent) OK(s *session.Session, _ []byte) error {
 	return s.Response("ok")
 }
 
-func setupInlineErrorHandler(t *testing.T) (*LocalHandler, *ErrorTestComponent, *session.Session, *mock.NetworkEntity) {
+func setupInlineErrorHandler(t *testing.T) (*Handler, *ErrorTestComponent, *session.Session, *nanotest.NetworkEntity) {
 	t.Helper()
 	node := &Node{sessions: make(map[int64]*session.Session)}
 	h := NewHandler(node, nil)
@@ -70,7 +70,7 @@ func setupInlineErrorHandler(t *testing.T) (*LocalHandler, *ErrorTestComponent, 
 	}); err != nil {
 		t.Fatalf("register component failed: %v", err)
 	}
-	entity := mock.NewNetworkEntity()
+	entity := nanotest.NewNetworkEntity()
 	s := session.New(entity)
 	s.Set("inline", inlineScheduler{})
 	return h, comp, s, entity

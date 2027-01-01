@@ -27,8 +27,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/nano-ecosystem/nano/serialize"
-	"github.com/nano-ecosystem/nano/serialize/protobuf"
+	"github.com/nano-ecosystem/nano/codec"
 	"github.com/nano-ecosystem/nano/session"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
@@ -72,9 +71,6 @@ var (
 	// when greater than zero. Zero (default) writes each packet immediately.
 	WriteFlushInterval time.Duration
 
-	// TimerPrecision controls the tick interval of the global scheduler timer.
-	TimerPrecision = time.Second
-
 	// RPCTimeout bounds inter-node cluster gRPC calls. A non-positive value
 	// disables the deadline.
 	RPCTimeout = 10 * time.Second
@@ -92,11 +88,11 @@ var (
 	// address. Returning false immediately rejects and closes the connection.
 	IPFilter func(net.Addr) bool
 
-	// Serializer encodes and decodes handler message payloads.
-	Serializer serialize.Serializer
+	// Codec encodes and decodes handler message payloads.
+	Codec codec.Codec
 
-	// GrpcOptions holds the dial options used for inter-node gRPC connections.
-	GrpcOptions = []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}
+	// GRPCOptions holds the dial options used for inter-node gRPC connections.
+	GRPCOptions = []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}
 )
 
 func init() {
@@ -105,5 +101,5 @@ func init() {
 	Debug = false
 	CheckOrigin = func(_ *http.Request) bool { return true }
 	HandshakeValidator = func(_ *session.Session, _ []byte) error { return nil }
-	Serializer = protobuf.NewSerializer()
+	Codec = codec.Protobuf()
 }

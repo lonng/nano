@@ -124,7 +124,7 @@ func (a *App) newInitCmd() *cobra.Command {
 			data := TemplateData{
 				ProjectName: projectName,
 				Module:      mod,
-				NanoVersion: "v" + nano.VERSION,
+				NanoVersion: "v" + nano.Version,
 				Serializer:  ser,
 				IsJSON:      ser == "json",
 			}

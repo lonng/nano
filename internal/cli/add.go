@@ -460,16 +460,16 @@ import (
 	"testing"
 
 	"github.com/nano-ecosystem/nano"
-	"github.com/nano-ecosystem/nano/mock"
-	"github.com/nano-ecosystem/nano/serialize/json"
+	"github.com/nano-ecosystem/nano/nanotest"
+	"github.com/nano-ecosystem/nano/codec"
 	"github.com/nano-ecosystem/nano/session"
 )
 
 func Test{{.TypeName}}JoinAndPing(t *testing.T) {
-	nano.WithSerializer(json.NewSerializer())(nil)
+	nano.WithCodec(codec.JSON())(nil)
 
 	comp := New{{.TypeName}}()
-	entity := mock.NewNetworkEntity()
+	entity := nanotest.NewNetworkEntity()
 	s := session.New(entity)
 
 	if err := comp.Join(s, nil); err != nil {
@@ -531,9 +531,9 @@ import (
 
 	"github.com/nano-ecosystem/nano"
 {{- if .IsJSON}}
-	"github.com/nano-ecosystem/nano/serialize/json"
+	"github.com/nano-ecosystem/nano/codec"
 {{- else}}
-	"github.com/nano-ecosystem/nano/serialize/protobuf"
+	"github.com/nano-ecosystem/nano/codec"
 {{- end}}
 )
 
@@ -567,13 +567,13 @@ func main() {
 	nano.Listen(*serviceAddr,
 		nano.WithSeedAddr(*seedAddr),
 		nano.WithClientAddr(*clientAddr),
-		nano.WithHybridTransport(true),
+		nano.WithHybridTransport(),
 		nano.WithWSPath("/nano"),
-		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
+		nano.WithCheckOrigin(func(_ *http.Request) bool { return true }),
 {{- if .IsJSON}}
-		nano.WithSerializer(json.NewSerializer()),
+		nano.WithCodec(codec.JSON()),
 {{- else}}
-		nano.WithSerializer(protobuf.NewSerializer()),
+		nano.WithCodec(codec.Protobuf()),
 {{- end}}
 		nano.WithNodeID(*nodeID),
 		nano.WithLabel(*label),
@@ -597,9 +597,9 @@ import (
 	"github.com/nano-ecosystem/nano"
 	"github.com/nano-ecosystem/nano/component"
 {{- if .IsJSON}}
-	"github.com/nano-ecosystem/nano/serialize/json"
+	"github.com/nano-ecosystem/nano/codec"
 {{- else}}
-	"github.com/nano-ecosystem/nano/serialize/protobuf"
+	"github.com/nano-ecosystem/nano/codec"
 {{- end}}
 )
 
@@ -617,7 +617,7 @@ func main() {
 	label := flag.String("label", envOr("NANO_LABEL", "{{.Name}}"), "Node label")
 	flag.Parse()
 
-	comps := &component.Components{}
+	comps := component.NewRegistry()
 	comps.Register(
 		{{.ServicePkg}}.New{{.ServiceType}}(),
 		component.WithName("{{.ServicePkg}}"),
@@ -627,11 +627,11 @@ func main() {
 	log.Printf("Starting domain %s (service=%s, seed=%s)", *label, *serviceAddr, *seedAddr)
 	nano.Listen(*serviceAddr,
 		nano.WithSeedAddr(*seedAddr),
-		nano.WithComponents(comps),
+		nano.WithRegistry(comps),
 {{- if .IsJSON}}
-		nano.WithSerializer(json.NewSerializer()),
+		nano.WithCodec(codec.JSON()),
 {{- else}}
-		nano.WithSerializer(protobuf.NewSerializer()),
+		nano.WithCodec(codec.Protobuf()),
 {{- end}}
 		nano.WithLabel(*label),
 		nano.WithRPCTimeout(5*time.Second),

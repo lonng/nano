@@ -47,7 +47,7 @@ func (a *App) newVersionCmd() *cobra.Command {
 		Args:  cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
 			info := versionInfo{
-				Version:   "v" + nano.VERSION,
+				Version:   "v" + nano.Version,
 				GoVersion: runtime.Version(),
 				OS:        runtime.GOOS,
 				Arch:      runtime.GOARCH,

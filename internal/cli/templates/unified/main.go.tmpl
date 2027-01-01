@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"log"
 	"net/http"
@@ -10,13 +11,9 @@ import (
 
 	"{{.Module}}/internal/service"
 	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/codec"
 	"github.com/nano-ecosystem/nano/component"
 	"github.com/nano-ecosystem/nano/pipeline"
-{{- if .IsJSON}}
-	"github.com/nano-ecosystem/nano/serialize/json"
-{{- else}}
-	"github.com/nano-ecosystem/nano/serialize/protobuf"
-{{- end}}
 	"github.com/nano-ecosystem/nano/session"
 )
 
@@ -32,7 +29,7 @@ func main() {
 	healthAddr := flag.String("health", envOr("NANO_HEALTH_ADDR", ":18080"), "HTTP diagnostics listen address (/healthz, /readyz, /stats)")
 	flag.Parse()
 
-	comps := &component.Components{}
+	comps := component.NewRegistry()
 	comps.Register(
 		service.NewRoom(),
 		component.WithName("room"),
@@ -40,24 +37,24 @@ func main() {
 	)
 
 	loggingMW := func(next pipeline.HandlerFunc) pipeline.HandlerFunc {
-		return func(s *session.Session, msg *pipeline.Message) error {
+		return func(ctx context.Context, s *session.Session, msg *pipeline.Message) error {
 			start := time.Now()
-			err := next(s, msg)
+			err := next(ctx, s, msg)
 			log.Printf("route=%s sid=%d uid=%d dur=%s err=%v", msg.Route, s.ID(), s.UID(), time.Since(start), err)
 			return err
 		}
 	}
 
 	opts := []nano.Option{
-		nano.WithHybridTransport(true),
+		nano.WithHybridTransport(),
 		nano.WithWSPath("/nano"),
-		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
+		nano.WithCheckOrigin(func(_ *http.Request) bool { return true }),
 {{- if .IsJSON}}
-		nano.WithSerializer(json.NewSerializer()),
+		nano.WithCodec(codec.JSON()),
 {{- else}}
-		nano.WithSerializer(protobuf.NewSerializer()),
+		nano.WithCodec(codec.Protobuf()),
 {{- end}}
-		nano.WithComponents(comps),
+		nano.WithRegistry(comps),
 		nano.WithMiddleware(loggingMW),
 		nano.WithErrorHandler(func(s *session.Session, route string, err error) {
 			log.Printf("handler error route=%s sid=%d err=%v", route, s.ID(), err)

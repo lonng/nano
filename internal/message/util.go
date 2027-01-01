@@ -23,10 +23,10 @@ package message
 import "github.com/nano-ecosystem/nano/internal/env"
 
 // Serialize returns v unchanged when it is already a []byte; otherwise it
-// marshals v using the active serializer configured in env.Serializer.
+// marshals v using the active codec configured in env.Codec.
 func Serialize(v any) ([]byte, error) {
 	if data, ok := v.([]byte); ok {
 		return data, nil
 	}
-	return env.Serializer.Marshal(v)
+	return env.Codec.Marshal(v)
 }

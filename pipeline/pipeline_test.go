@@ -21,6 +21,7 @@
 package pipeline
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"testing"
@@ -31,21 +32,22 @@ import (
 func TestPipelineOrderAndShortCircuit(t *testing.T) {
 	p := New()
 	var order []string
+	ctx := context.Background()
 
-	p.Inbound().PushBack(func(_ *session.Session, _ *Message) error {
+	p.Inbound().PushBack(func(_ context.Context, _ *session.Session, _ *Message) error {
 		order = append(order, "second")
 		return nil
 	})
-	p.Inbound().PushFront(func(_ *session.Session, _ *Message) error {
+	p.Inbound().PushFront(func(_ context.Context, _ *session.Session, _ *Message) error {
 		order = append(order, "first")
 		return nil
 	})
-	p.Inbound().PushBack(func(_ *session.Session, _ *Message) error {
+	p.Inbound().PushBack(func(_ context.Context, _ *session.Session, _ *Message) error {
 		order = append(order, "third")
 		return nil
 	})
 
-	if err := p.Inbound().Process(nil, &Message{}); err != nil {
+	if err := p.Inbound().Process(ctx, nil, &Message{}); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	want := []string{"first", "second", "third"}
@@ -55,15 +57,15 @@ func TestPipelineOrderAndShortCircuit(t *testing.T) {
 
 	sentinel := errors.New("stop")
 	calledAfterErr := false
-	p.Outbound().PushBack(func(_ *session.Session, _ *Message) error {
+	p.Outbound().PushBack(func(_ context.Context, _ *session.Session, _ *Message) error {
 		return sentinel
 	})
-	p.Outbound().PushBack(func(_ *session.Session, _ *Message) error {
+	p.Outbound().PushBack(func(_ context.Context, _ *session.Session, _ *Message) error {
 		calledAfterErr = true
 		return nil
 	})
 
-	if err := p.Outbound().Process(nil, &Message{}); !errors.Is(err, sentinel) {
+	if err := p.Outbound().Process(ctx, nil, &Message{}); !errors.Is(err, sentinel) {
 		t.Fatalf("expected sentinel error, got %v", err)
 	}
 	if calledAfterErr {
