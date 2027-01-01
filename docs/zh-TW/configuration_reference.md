@@ -29,11 +29,11 @@ order: 10
 | 選項 | 預設值 | 說明 |
 | --- | --- | --- |
 | `WithClientAddr(addr string)` | 單機模式下為 `addr` | Gate 或單機節點面向用戶端的 TCP/WebSocket 監聽位址。 |
-| `WithIsWebsocket(enable bool)` | `false` | 啟用 WebSocket 傳輸（`ws://` 或 `wss://`）取代純 TCP。 |
+| `WithWebSocket(enable bool)` | `false` | 啟用 WebSocket 傳輸（`ws://` 或 `wss://`）取代純 TCP。 |
 | `WithHybridTransport(enable bool)` | `false` | 啟用單一連線埠純 TCP + WebSocket 混合多工。 |
 | `WithWSPath(path string)` | `""`（`"/"`） | 註冊給 WebSocket 升級請求使用的 HTTP 路徑（例如 `"/nano"`）。 |
 | `WithCheckOriginFunc(fn func(*http.Request) bool)` | 全部允許 | 驗證新進 WebSocket 升級請求的 Origin 標頭。 |
-| `WithTLSConfig(cert, key string)` | 明文 | 同時為原生 TCP TLS 與 WSS 監聽器啟用 TLS 1.2+。（保留 `WithTSLConfig` 作為向下相容別名。） |
+| `WithTLSConfig(cert, key string)` | 明文 | 同時為原生 TCP TLS 與 WSS 監聽器啟用 TLS 1.2+。 |
 | `WithTransport(t cluster.Transport)` | `cluster.TCPTransport` | 插入自訂 `net.Listener` 傳輸層（KCP、QUIC、Unix Socket）。 |
 
 ### 交握、連線治理與效能
@@ -64,15 +64,15 @@ order: 10
 
 | 選項 | 預設值 | 說明 |
 | --- | --- | --- |
-| `WithMaster()` | `false` | 將目前節點設定為內建叢集 Master。 |
-| `WithAdvertiseAddr(addr string, retry ...time.Duration)` | `""`（重試間隔 `3s`） | Gate 與 Backend 節點用來向其註冊的 Master 服務位址。 |
+| `WithCoordinator()` | `false` | 將目前節點設定為內建叢集 Coordinator。 |
+| `WithAdvertiseAddr(addr string, retry ...time.Duration)` | `""`（重試間隔 `3s`） | Gate 與 Backend 節點用來向其註冊的 Coordinator 服務位址。 |
 | `WithLabel(label string)` | `""` | 顯示於叢集中繼資料與 `/stats` 的可讀節點標籤。 |
-| `WithNodeId(id uint64)` | 作業系統 PID | 供多 Gate 節點產生全域唯一 Session ID 使用的 Snowflake 節點 ID。 |
-| `WithCustomerRemoteServiceRoute(fn)` | 隨機選取 | 用於有狀態分片的決定性自訂後端節點選取函式。 |
+| `WithNodeID(id uint64)` | 作業系統 PID | 供多 Gate 節點產生全域唯一 Session ID 使用的 Snowflake 節點 ID。 |
+| `WithRemoteServiceRoute(fn)` | 隨機選取 | 用於有狀態分片的決定性自訂後端節點選取函式。 |
 | `WithRPCTimeout(d time.Duration)` | `10s` | 跨節點 gRPC 呼叫的 Context 逾時上限（`<= 0` 代表停用逾時）。 |
-| `WithGrpcOptions(opts ...grpc.DialOption)` | 非加密憑證 | 附加自訂的節點間 gRPC 連線選項（例如 mTLS）。 |
-| `WithUnregisterCallback(fn)` | `nil` | 當對等節點註銷或心跳逾時時，於 Master 節點觸發的回呼函式。 |
-| `WithDiscovery(d cluster.Discovery)` | 內建 Master | 接入外部服務探索後端（etcd、Consul、NATS、Kubernetes）。 |
+| `WithGRPCOptions(opts ...grpc.DialOption)` | 非加密憑證 | 附加自訂的節點間 gRPC 連線選項（例如 mTLS）。 |
+| `WithUnregisterCallback(fn)` | `nil` | 當對等節點註銷或心跳逾時時，於 Coordinator 節點觸發的回呼函式。 |
+| `WithDiscovery(d cluster.Discovery)` | 內建 Coordinator | 接入外部服務探索後端（etcd、Consul、NATS、Kubernetes）。 |
 
 ## 元件選項（`component.Option`）
 

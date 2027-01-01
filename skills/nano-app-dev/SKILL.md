@@ -15,9 +15,22 @@ Resolve `references/` paths relative to this skill directory, not the target pro
 Online canonical references:
 - Documentation index: `https://nanogg.dev/llms.txt`
 - Getting Started: `https://nanogg.dev/docs/get_started.md`
+- Nano CLI: `https://nanogg.dev/docs/cli.md`
 - Design Patterns: `https://nanogg.dev/docs/design_patterns.md`
 - Transports & Security: `https://nanogg.dev/docs/transports_and_security.md`
 - Configuration Reference: `https://nanogg.dev/docs/configuration_reference.md`
+
+## Scaffolding with the `nano` CLI
+
+When starting a brand-new Nano application or adding components/nodes to an existing `nano.yaml` project, prefer the official zero-dependency CLI:
+
+```bash
+go install github.com/nano-ecosystem/nano/cmd/nano@latest
+nano init --template standalone --module github.com/acme/mygame mygame
+nano add component inventory
+nano dev
+nano stats --watch 2s
+```
 
 ## Non-Negotiable Rules
 
@@ -142,4 +155,4 @@ go test -race -count=1 ./...
 go build ./...
 ```
 
-For distributed multi-node architectures (Master, Gate, Backend, `Session.Call`, sharding, `cluster.Discovery`), load the `nano-cluster-architect` skill.
+For distributed multi-node architectures (Coordinator, Gate, Backend, `Session.Call`, sharding, `cluster.Discovery`), load the `nano-cluster-architect` skill.

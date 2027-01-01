@@ -1,6 +1,6 @@
 ---
 title: 分散クラスタリング
-description: "gRPC ルーティング、Session.Call、Session.Sync、カスタムシャーディング、プラガブルなサービスディスカバリーを用いて、Master・Gate・Backend ノードへ Nano を水平スケールします。"
+description: "gRPC ルーティング、Session.Call、Session.Sync、カスタムシャーディング、プラガブルなサービスディスカバリーを用いて、Coordinator・Gate・Backend ノードへ Nano を水平スケールします。"
 group: production
 order: 10
 ---
@@ -15,26 +15,29 @@ Nano はコンポーネントハンドラーを書き換えることなく、単
 
 | 役割 | 設定 | 責務 |
 | --- | --- | --- |
-| **Master** | `nano.WithMaster()` | クラスターメンバーシップを管理し、`NewMember` / `DelMember` 更新をブロードキャストします。ピアのハートビートを監視し（`4 * Heartbeat` で除外）、Master 再起動後のピア自動再登録も処理します。 |
-| **Gate** | `nano.WithAdvertiseAddr(master)` + `nano.WithClientAddr(addr)` | TCP、TLS、WebSocket、または Hybrid のクライアント接続を終端し、ハンドシェイク／ハートビートを実行、Snowflake セッション ID を割り当て、リモートルートを gRPC 経由で Backend ノードへ転送します。 |
-| **Backend** | `nano.WithAdvertiseAddr(master)`（`ClientAddr` なし） | ステートフルまたはステートレスなドメインコンポーネント（`Room`、`Match`、`Inventory`、`Chat` など）をホストし、接続元の Gate ノード経由でクライアントへ透過的に応答／プッシュします。 |
+| **Coordinator** | `nano.WithCoordinator()` | クラスターメンバーシップを管理し、`NewMember` / `DelMember` 更新をブロードキャストします。ピアのハートビートを監視し（`4 * Heartbeat` で除外）、Coordinator 再起動後のピア自動再登録も処理します。 |
+| **Gate** | `nano.WithAdvertiseAddr(coordinator)` + `nano.WithClientAddr(addr)` | TCP、TLS、WebSocket、または Hybrid のクライアント接続を終端し、ハンドシェイク／ハートビートを実行、Snowflake セッション ID を割り当て、リモートルートを gRPC 経由で Backend ノードへ転送します。 |
+| **Backend** | `nano.WithAdvertiseAddr(coordinator)`（`ClientAddr` なし） | ステートフルまたはステートレスなドメインコンポーネント（`Room`、`Match`、`Inventory`、`Chat` など）をホストし、接続元の Gate ノード経由でクライアントへ透過的に応答／プッシュします。 |
 
 > [!IMPORTANT]
-> 複数の Gate ノードを稼働させる場合は、クラスター全体でセッション ID のグローバル一意性を保証するため、各 Gate に `nano.WithNodeId(id)` で一意な Snowflake ノード ID を割り当ててください。
+> 複数の Gate ノードを稼働させる場合は、クラスター全体でセッション ID のグローバル一意性を保証するため、各 Gate に `nano.WithNodeID(id)` で一意な Snowflake ノード ID を割り当ててください。
 
 ## 最小クラスター構成
 
+> [!TIP]
+> [`nano init --template cluster`](./cli.md) を使うと、`nano.yaml` と Docker Compose を備えた Coordinator + Gate + Room クラスター一式をスキャフォールドでき、`nano dev` で全ノードをローカルでまとめて起動できます。
+
 ```go
-// 1. Master ノード
-nano.Listen("master:34567",
-	nano.WithMaster(),
-	nano.WithLabel("master"),
+// 1. Coordinator ノード
+nano.Listen("coordinator:34567",
+	nano.WithCoordinator(),
+	nano.WithLabel("coordinator"),
 	nano.WithHealthAddr(":18080"),
 )
 
 // 2. Backend ノード（"room" コンポーネントをホスト）
 nano.Listen("room-1:34580",
-	nano.WithAdvertiseAddr("master:34567", 500*time.Millisecond),
+	nano.WithAdvertiseAddr("coordinator:34567", 500*time.Millisecond),
 	nano.WithLabel("room-1"),
 	nano.WithComponents(roomComponents),
 	nano.WithHealthAddr(":18082"),
@@ -42,10 +45,10 @@ nano.Listen("room-1:34580",
 
 // 3. Gate ノード（:24590 でクライアント接続を終端）
 nano.Listen("gate-1:34570",
-	nano.WithAdvertiseAddr("master:34567", 500*time.Millisecond),
+	nano.WithAdvertiseAddr("coordinator:34567", 500*time.Millisecond),
 	nano.WithClientAddr(":24590"),
 	nano.WithHybridTransport(true),
-	nano.WithNodeId(11),
+	nano.WithNodeID(11),
 	nano.WithLabel("gate-1"),
 	nano.WithComponents(gateComponents),
 	nano.WithHealthAddr(":18081"),
@@ -107,10 +110,10 @@ if err := s.RPC("audit.RecordLogin", &LoginEvent{UID: s.UID()}); err != nil {
 
 セッションが特定のサービス名のバックエンドインスタンスと一度通信すると、Nano はその紐付けを `s.Router()` に記録し、以降の同じサービスへのリクエストが同一のステートフルインスタンスへ張り付く（スティッキーになる）ようにします。
 
-決定論的なシャーディング（たとえば `s.UID()` や対戦 ID による複数の `room` シャードへのハッシュ振り分け）を実装するには、`nano.WithCustomerRemoteServiceRoute` を登録します。
+決定論的なシャーディング（たとえば `s.UID()` や対戦 ID による複数の `room` シャードへのハッシュ振り分け）を実装するには、`nano.WithRemoteServiceRoute` を登録します。
 
 ```go
-nano.WithCustomerRemoteServiceRoute(func(
+nano.WithRemoteServiceRoute(func(
 	service string,
 	s *session.Session,
 	members []*clusterpb.MemberInfo,
@@ -142,13 +145,13 @@ Backend コンポーネントが `group.Broadcast(route, v)` または `group.Mu
 
 ## 障害復旧と適切なクリーンアップ
 
-- **Backend クラッシュ時のフェイルオーバー**: Backend からのハートビートが `4 * Heartbeat` のあいだ途絶えると、Master はそのノードを除外し、すべてのピアへ `DelMember` をブロードキャストします。各 Gate は停止したアドレスを指す `s.Router()` 内の古いスティッキーバインディングを自動無効化し、稼働中のクライアントセッションが生存している Backend へ透過的に再ルーティングされるようにします。
-- **Master 再起動時の自己修復**: 稼働中の Gate および Backend ピアは定期的なハートビート送信を継続しており、再起動された Master へ自動的に再登録されるため、アクティブなクライアント接続が切断されることはありません。
+- **Backend クラッシュ時のフェイルオーバー**: Backend からのハートビートが `4 * Heartbeat` のあいだ途絶えると、Coordinator はそのノードを除外し、すべてのピアへ `DelMember` をブロードキャストします。各 Gate は停止したアドレスを指す `s.Router()` 内の古いスティッキーバインディングを自動無効化し、稼働中のクライアントセッションが生存している Backend へ透過的に再ルーティングされるようにします。
+- **Coordinator 再起動時の自己修復**: 稼働中の Gate および Backend ピアは定期的なハートビート送信を継続しており、再起動された Coordinator へ自動的に再登録されるため、アクティブなクライアント接続が切断されることはありません。
 - **カスケードする `SessionClosed`**: クライアントが切断したとき、または Gate が `SIGTERM` を受信して `Node.Shutdown()` を実行したとき、Nano はそのセッションが実際に経由した Backend ノードにのみ `SessionClosed` を配信します。さらに各 Backend は `s.Router()` 内の下流ピアへ `SessionClosed` をカスケード伝播させるため、マルチホップ呼び出しチェーンでもセッションリークが一切発生しません。
 
 ## プラガブルなサービスディスカバリー（`cluster.Discovery`）
 
-Nano 組み込みの Master ノードを etcd、Consul、NATS、Kubernetes Endpoints などの外部レジストリに置き換えるには、`cluster.Discovery` を実装して `nano.WithDiscovery(d)` に渡します。
+Nano 組み込みの Coordinator ノードを etcd、Consul、NATS、Kubernetes Endpoints などの外部レジストリに置き換えるには、`cluster.Discovery` を実装して `nano.WithDiscovery(d)` に渡します。
 
 ```go
 type Discovery interface {

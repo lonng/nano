@@ -16,7 +16,7 @@ When working inside a `nano-ecosystem/nano` checkout, also consult `AGENTS.md`, 
 
 Before writing code, verify the change belongs in **`nano-ecosystem/nano` Core** rather than **`nano-ecosystem`**:
 
-- **Belongs in `nano-ecosystem/nano` Core**: Wire protocol, transports (TCP/TLS/WS/Hybrid/`cluster.Transport` interface), scheduler, session/group lifecycle, component reflection, built-in Master + gRPC clustering, `cluster.Discovery`/`cluster.Metrics` interfaces, protobuf/JSON serializers, examples, E2E tests, docs, website, and Agent Skills.
+- **Belongs in `nano-ecosystem/nano` Core**: Wire protocol, transports (TCP/TLS/WS/Hybrid/`cluster.Transport` interface), scheduler, session/group lifecycle, component reflection, built-in Coordinator + gRPC clustering, `cluster.Discovery`/`cluster.Metrics` interfaces, protobuf/JSON serializers, zero-dependency `nano` CLI (`cmd/nano`, `internal/cli`), examples, E2E tests, docs, website, and Agent Skills.
 - **Belongs in [`github.com/nano-ecosystem`](https://github.com/nano-ecosystem)**: External-dependency plugins (etcd, Consul, NATS, Kubernetes discovery; KCP/QUIC transports; Prometheus/OpenTelemetry exporters; Redis/database adapters; client SDKs). Do **not** add heavy external SDK dependencies to `nano-ecosystem/nano`'s `go.mod`.
 - **One concern per PR**: Keep PRs small, focused, and independently reviewable. Do not mix unrelated refactors or formatting churn with a bug fix or feature.
 
@@ -36,7 +36,7 @@ Before writing code, verify the change belongs in **`nano-ecosystem/nano` Core**
 
 - **English only**: All code comments, package docs, identifiers, error strings, logs, commit messages, PR descriptions, and canonical English docs must be written in clear, idiomatic English. (Localized mirrors live strictly under `docs/{zh-CN,zh-TW,ja,ko,es}/`.)
 - **Go doc comments**: Every exported type, function, method, constant, and variable must have a Go doc comment starting with the symbol's name.
-- **Backward compatibility**: Do not break released wire framing (`internal/packet`, `internal/message`), exported Go signatures, or historical aliases (such as `WithTSLConfig`).
+- **Backward compatibility**: Do not break released wire framing (`internal/packet`, `internal/message`) or public Go signatures without an explicit versioned migration. Keep `cmd/nano` and `internal/cli` free of external dependencies.
 - **Concurrency & zero leaks**: Never block the global scheduler goroutine; restore any mutated `internal/env` globals in `t.Cleanup(...)` inside tests; ensure goroutines and session maps drain cleanly on disconnect/shutdown.
 - **Tests for every behavior change**: Add unit tests (including `-race` coverage for concurrent code) for every bug fix or feature.
 
@@ -113,7 +113,7 @@ Explain the bug, root cause, or feature gap in 2–4 sentences.
 ## 7. CI & Merge Hygiene
 
 1. Push the branch and open the PR with `gh pr create`.
-2. Watch all 11 parallel GitHub Actions checks (`Go`, `Website`, `E2E Standalone`, `E2E Cluster`, `E2E Resilience`) until every check is green:
+2. Watch all 12 parallel GitHub Actions checks (`Go` incl. `CLI Scaffold & Cross-Compile E2E`, `Website`, `E2E Standalone`, `E2E Cluster`, `E2E Resilience`) until every check is green:
 
    ```bash
    gh pr checks <pr-number> --watch

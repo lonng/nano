@@ -29,11 +29,11 @@ order: 10
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
 | `WithClientAddr(addr string)` | 单机模式下为 `addr` | Gate 或单机节点面向客户端的 TCP/WebSocket 监听地址。 |
-| `WithIsWebsocket(enable bool)` | `false` | 启用 WebSocket（`ws://` 或 `wss://`）传输替代裸 TCP。 |
+| `WithWebSocket(enable bool)` | `false` | 启用 WebSocket（`ws://` 或 `wss://`）传输替代裸 TCP。 |
 | `WithHybridTransport(enable bool)` | `false` | 启用单端口裸 TCP + WebSocket 混合协议复用。 |
 | `WithWSPath(path string)` | `""`（`"/"`） | WebSocket HTTP 升级挂载路径（例如 `"/nano"`）。 |
 | `WithCheckOriginFunc(fn func(*http.Request) bool)` | 允许全部来源 | WebSocket 握手请求的 Origin 校验函数。 |
-| `WithTLSConfig(cert, key string)` | 明文 | 为原生 TCP TLS 与 WSS 监听器统一启用 TLS 1.2+ 加密。（`WithTSLConfig` 作为向后兼容别名保留。） |
+| `WithTLSConfig(cert, key string)` | 明文 | 为原生 TCP TLS 与 WSS 监听器统一启用 TLS 1.2+ 加密。 |
 | `WithTransport(t cluster.Transport)` | `cluster.TCPTransport` | 注入基于 `net.Listener` 的自定义传输层（如 KCP、QUIC、Unix Socket）。 |
 
 ### 握手、连接治理与性能调优
@@ -64,15 +64,15 @@ order: 10
 
 | 配置项 | 默认值 | 说明 |
 | --- | --- | --- |
-| `WithMaster()` | `false` | 将当前节点配置为内置集群 Master 节点。 |
-| `WithAdvertiseAddr(addr string, retry ...time.Duration)` | `""`（重试间隔 `3s`） | Gate 与 Backend 节点注册连接的 Master 服务地址。 |
+| `WithCoordinator()` | `false` | 将当前节点配置为内置集群 Coordinator 节点。 |
+| `WithAdvertiseAddr(addr string, retry ...time.Duration)` | `""`（重试间隔 `3s`） | Gate 与 Backend 节点注册连接的 Coordinator 服务地址。 |
 | `WithLabel(label string)` | `""` | 可读的节点标签，展示于集群元数据与 `/stats` 快照中。 |
-| `WithNodeId(id uint64)` | 进程 PID | 多 Gate 集群中用于 Snowflake 会话 ID 生成的唯一节点 ID。 |
-| `WithCustomerRemoteServiceRoute(fn)` | 随机选择 | 自定义确定性远端服务路由函数，用于有状态分片。 |
+| `WithNodeID(id uint64)` | 进程 PID | 多 Gate 集群中用于 Snowflake 会话 ID 生成的唯一节点 ID。 |
+| `WithRemoteServiceRoute(fn)` | 随机选择 | 自定义确定性远端服务路由函数，用于有状态分片。 |
 | `WithRPCTimeout(d time.Duration)` | `10s` | 跨节点 gRPC 调用的上下文超时时间（`<= 0` 表示不设超时）。 |
-| `WithGrpcOptions(opts ...grpc.DialOption)` | 明文凭据 | 追加跨节点 gRPC 拨号选项（如配置 mTLS 证书）。 |
-| `WithUnregisterCallback(fn)` | `nil` | 当集群成员主动注销或心跳超时下线时，在 Master 节点触发的回调。 |
-| `WithDiscovery(d cluster.Discovery)` | 内置 Master | 注入外部服务发现实现（etcd、Consul、NATS、Kubernetes 等）。 |
+| `WithGRPCOptions(opts ...grpc.DialOption)` | 明文凭据 | 追加跨节点 gRPC 拨号选项（如配置 mTLS 证书）。 |
+| `WithUnregisterCallback(fn)` | `nil` | 当集群成员主动注销或心跳超时下线时，在 Coordinator 节点触发的回调。 |
+| `WithDiscovery(d cluster.Discovery)` | 内置 Coordinator | 注入外部服务发现实现（etcd、Consul、NATS、Kubernetes 等）。 |
 
 ## 组件注册选项（`component.Option`）
 

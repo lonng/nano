@@ -1,6 +1,6 @@
 ---
 title: "分布式集群"
-description: "通过 Master、Gate 与 Backend 多节点架构实现 Nano 水平扩展，掌握 gRPC 路由、Session.Call、Session.Sync、自定义分片与可插拔服务发现。"
+description: "通过 Coordinator、Gate 与 Backend 多节点架构实现 Nano 水平扩展，掌握 gRPC 路由、Session.Call、Session.Sync、自定义分片与可插拔服务发现。"
 group: production
 order: 10
 ---
@@ -15,26 +15,29 @@ Nano 无需重写业务组件处理器，即可从单机服务器平滑扩展为
 
 | 角色 | 配置方式 | 核心职责 |
 | --- | --- | --- |
-| **Master** | `nano.WithMaster()` | 维护集群成员拓扑，广播 `NewMember` / `DelMember` 成员变更，监控节点心跳（`4 * Heartbeat` 超时剔除），并支持 Master 重启后成员自动重新注册。 |
-| **Gate** | `nano.WithAdvertiseAddr(master)` + `nano.WithClientAddr(addr)` | 承载客户端 TCP、TLS、WebSocket 或 Hybrid 连接，处理握手与心跳，分配 Snowflake 会话 ID，并将远端路由通过 gRPC 转发至后端节点。 |
-| **Backend** | `nano.WithAdvertiseAddr(master)`（不配置 `ClientAddr`） | 托管有状态或无状态业务组件（`Room`、`Match`、`Inventory`、`Chat` 等），并通过源 Gate 网关透明向客户端响应或推送消息。 |
+| **Coordinator** | `nano.WithCoordinator()` | 维护集群成员拓扑，广播 `NewMember` / `DelMember` 成员变更，监控节点心跳（`4 * Heartbeat` 超时剔除），并支持 Coordinator 重启后成员自动重新注册。 |
+| **Gate** | `nano.WithAdvertiseAddr(coordinator)` + `nano.WithClientAddr(addr)` | 承载客户端 TCP、TLS、WebSocket 或 Hybrid 连接，处理握手与心跳，分配 Snowflake 会话 ID，并将远端路由通过 gRPC 转发至后端节点。 |
+| **Backend** | `nano.WithAdvertiseAddr(coordinator)`（不配置 `ClientAddr`） | 托管有状态或无状态业务组件（`Room`、`Match`、`Inventory`、`Chat` 等），并通过源 Gate 网关透明向客户端响应或推送消息。 |
 
 > [!IMPORTANT]
-> 部署多个 Gate 节点时，务必通过 `nano.WithNodeId(id)` 为每个网关分配唯一的 Snowflake 节点 ID，以确保整个集群内的会话 ID 全局唯一。
+> 部署多个 Gate 节点时，务必通过 `nano.WithNodeID(id)` 为每个网关分配唯一的 Snowflake 节点 ID，以确保整个集群内的会话 ID 全局唯一。
 
 ## 最小集群部署示例
 
+> [!TIP]
+> 你可以使用 [`nano init --template cluster`](./cli.md) 一键生成包含 `nano.yaml` 与 Docker Compose 配置的完整 Coordinator + Gate + Room 集群项目，并通过 `nano dev` 在本地运行全部节点。
+
 ```go
-// 1. Master 节点
-nano.Listen("master:34567",
-	nano.WithMaster(),
-	nano.WithLabel("master"),
+// 1. Coordinator 节点
+nano.Listen("coordinator:34567",
+	nano.WithCoordinator(),
+	nano.WithLabel("coordinator"),
 	nano.WithHealthAddr(":18080"),
 )
 
 // 2. Backend 节点（托管 "room" 组件）
 nano.Listen("room-1:34580",
-	nano.WithAdvertiseAddr("master:34567", 500*time.Millisecond),
+	nano.WithAdvertiseAddr("coordinator:34567", 500*time.Millisecond),
 	nano.WithLabel("room-1"),
 	nano.WithComponents(roomComponents),
 	nano.WithHealthAddr(":18082"),
@@ -42,10 +45,10 @@ nano.Listen("room-1:34580",
 
 // 3. Gate 节点（在 :24590 接收客户端连接）
 nano.Listen("gate-1:34570",
-	nano.WithAdvertiseAddr("master:34567", 500*time.Millisecond),
+	nano.WithAdvertiseAddr("coordinator:34567", 500*time.Millisecond),
 	nano.WithClientAddr(":24590"),
 	nano.WithHybridTransport(true),
-	nano.WithNodeId(11),
+	nano.WithNodeID(11),
 	nano.WithLabel("gate-1"),
 	nano.WithComponents(gateComponents),
 	nano.WithHealthAddr(":18081"),
@@ -107,10 +110,10 @@ if err := s.RPC("audit.RecordLogin", &LoginEvent{UID: s.UID()}); err != nil {
 
 当一个会话首次与某个服务的后端实例通信后，Nano 会在 `s.Router()` 中记录该服务与目标节点的绑定关系，使后续同类请求自动路由到同一个有状态实例。
 
-如需实现确定性分片（例如按 `s.UID()` 或对局 ID 哈希路由至多个 `room` 分片），可注册 `nano.WithCustomerRemoteServiceRoute`：
+如需实现确定性分片（例如按 `s.UID()` 或对局 ID 哈希路由至多个 `room` 分片），可注册 `nano.WithRemoteServiceRoute`：
 
 ```go
-nano.WithCustomerRemoteServiceRoute(func(
+nano.WithRemoteServiceRoute(func(
 	service string,
 	s *session.Session,
 	members []*clusterpb.MemberInfo,
@@ -142,13 +145,13 @@ nano.WithCustomerRemoteServiceRoute(func(
 
 ## 故障恢复与级联清理
 
-- **后端宕机故障转移**：当某个后端节点超过 `4 * Heartbeat` 未上报心跳时，Master 会将其剔除并向全集群广播 `DelMember`。所有 Gate 节点会自动清理 `s.Router()` 中指向失效地址的陈旧粘性绑定，使在线客户端无缝重新路由至存活的后端实例。
-- **Master 重启自愈**：现有 Gate 与 Backend 节点会持续发送周期性心跳，在 Master 重启后自动完成重新注册，全程不中断已有客户端长连接。
+- **后端宕机故障转移**：当某个后端节点超过 `4 * Heartbeat` 未上报心跳时，Coordinator 会将其剔除并向全集群广播 `DelMember`。所有 Gate 节点会自动清理 `s.Router()` 中指向失效地址的陈旧粘性绑定，使在线客户端无缝重新路由至存活的后端实例。
+- **Coordinator 重启自愈**：现有 Gate 与 Backend 节点会持续发送周期性心跳，在 Coordinator 重启后自动完成重新注册，全程不中断已有客户端长连接。
 - **级联 `SessionClosed` 通知**：当客户端断开连接，或 Gate 收到 `SIGTERM` 执行 `Node.Shutdown()` 时，Nano 仅向该会话实际访问过的后端节点下发 `SessionClosed`；后端节点还会将 `SessionClosed` 级联转发给 `s.Router()` 中记录的下游节点，确保多跳调用链中零会话泄漏。
 
 ## 可插拔服务发现（`cluster.Discovery`）
 
-如需使用 etcd、Consul、NATS 或 Kubernetes Endpoints 等外部注册中心替代内置 Master，只需实现 `cluster.Discovery` 接口并通过 `nano.WithDiscovery(d)` 注入：
+如需使用 etcd、Consul、NATS 或 Kubernetes Endpoints 等外部注册中心替代内置 Coordinator，只需实现 `cluster.Discovery` 接口并通过 `nano.WithDiscovery(d)` 注入：
 
 ```go
 type Discovery interface {

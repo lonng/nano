@@ -1,6 +1,6 @@
 ---
 title: Distributed Clustering
-description: "Scale Nano horizontally across Master, Gate, and Backend nodes with gRPC routing, Session.Call, Session.Sync, custom sharding, and pluggable service discovery."
+description: "Scale Nano horizontally across Coordinator, Gate, and Backend nodes with gRPC routing, Session.Call, Session.Sync, custom sharding, and pluggable service discovery."
 group: production
 order: 10
 ---
@@ -15,26 +15,29 @@ Nano scales from a single standalone server to a multi-node distributed cluster 
 
 | Role | Configuration | Responsibility |
 | --- | --- | --- |
-| **Master** | `nano.WithMaster()` | Maintains cluster membership, broadcasts `NewMember` / `DelMember` updates, monitors peer heartbeats (`4 * Heartbeat` eviction), and automatically re-registers peers after a master restart. |
-| **Gate** | `nano.WithAdvertiseAddr(master)` + `nano.WithClientAddr(addr)` | Terminates TCP, TLS, WebSocket, or Hybrid client connections, runs handshakes/heartbeats, assigns Snowflake session IDs, and forwards remote routes to backend nodes over gRPC. |
-| **Backend** | `nano.WithAdvertiseAddr(master)` (no `ClientAddr`) | Hosts stateful or stateless domain components (`Room`, `Match`, `Inventory`, `Chat`) and replies/pushes back to clients transparently through the originating gate node. |
+| **Coordinator** | `nano.WithCoordinator()` | Maintains cluster membership, broadcasts `NewMember` / `DelMember` updates, monitors peer heartbeats (`4 * Heartbeat` eviction), and automatically re-registers peers after a coordinator restart. |
+| **Gate** | `nano.WithAdvertiseAddr(coordinator)` + `nano.WithClientAddr(addr)` | Terminates TCP, TLS, WebSocket, or Hybrid client connections, runs handshakes/heartbeats, assigns Snowflake session IDs, and forwards remote routes to backend nodes over gRPC. |
+| **Backend** | `nano.WithAdvertiseAddr(coordinator)` (no `ClientAddr`) | Hosts stateful or stateless domain components (`Room`, `Match`, `Inventory`, `Chat`) and replies/pushes back to clients transparently through the originating gate node. |
 
 > [!IMPORTANT]
-> When running multiple Gate nodes, assign every gate a unique Snowflake node ID via `nano.WithNodeId(id)` to guarantee globally unique session IDs across the cluster.
+> When running multiple Gate nodes, assign every gate a unique Snowflake node ID via `nano.WithNodeID(id)` to guarantee globally unique session IDs across the cluster.
 
 ## Minimal Cluster Setup
 
+> [!TIP]
+> You can scaffold a complete Coordinator + Gate + Room cluster with `nano.yaml` and Docker Compose using [`nano init --template cluster`](./cli.md) and run all nodes locally with `nano dev`.
+
 ```go
-// 1. Master node
-nano.Listen("master:34567",
-	nano.WithMaster(),
-	nano.WithLabel("master"),
+// 1. Coordinator node
+nano.Listen("coordinator:34567",
+	nano.WithCoordinator(),
+	nano.WithLabel("coordinator"),
 	nano.WithHealthAddr(":18080"),
 )
 
 // 2. Backend node (hosts "room" component)
 nano.Listen("room-1:34580",
-	nano.WithAdvertiseAddr("master:34567", 500*time.Millisecond),
+	nano.WithAdvertiseAddr("coordinator:34567", 500*time.Millisecond),
 	nano.WithLabel("room-1"),
 	nano.WithComponents(roomComponents),
 	nano.WithHealthAddr(":18082"),
@@ -42,10 +45,10 @@ nano.Listen("room-1:34580",
 
 // 3. Gate node (terminates client connections on :24590)
 nano.Listen("gate-1:34570",
-	nano.WithAdvertiseAddr("master:34567", 500*time.Millisecond),
+	nano.WithAdvertiseAddr("coordinator:34567", 500*time.Millisecond),
 	nano.WithClientAddr(":24590"),
 	nano.WithHybridTransport(true),
-	nano.WithNodeId(11),
+	nano.WithNodeID(11),
 	nano.WithLabel("gate-1"),
 	nano.WithComponents(gateComponents),
 	nano.WithHealthAddr(":18081"),
@@ -107,10 +110,10 @@ All inter-node gRPC calls honor the deadline configured via `nano.WithRPCTimeout
 
 Once a session communicates with a backend instance for a given service name, Nano records that binding in `s.Router()` so subsequent requests stick to the same stateful instance.
 
-To implement deterministic sharding (for example, hashing by `s.UID()` or match ID across multiple `room` shards), register `nano.WithCustomerRemoteServiceRoute`:
+To implement deterministic sharding (for example, hashing by `s.UID()` or match ID across multiple `room` shards), register `nano.WithRemoteServiceRoute`:
 
 ```go
-nano.WithCustomerRemoteServiceRoute(func(
+nano.WithRemoteServiceRoute(func(
 	service string,
 	s *session.Session,
 	members []*clusterpb.MemberInfo,
@@ -142,13 +145,13 @@ When a backend component calls `group.Broadcast(route, v)` or `group.Multicast(r
 
 ## Fault Recovery & Graceful Cleanup
 
-- **Backend crash failover**: When a backend stops sending heartbeats for `4 * Heartbeat`, the Master evicts it and broadcasts `DelMember` to all peers. Every Gate automatically invalidates stale sticky bindings in `s.Router()` pointing at the dead address, allowing live client sessions to reroute transparently to surviving backends.
-- **Master restart self-healing**: Existing Gate and Backend peers continue sending periodic heartbeats and automatically re-register with a restarted Master without dropping active client connections.
+- **Backend crash failover**: When a backend stops sending heartbeats for `4 * Heartbeat`, the Coordinator evicts it and broadcasts `DelMember` to all peers. Every Gate automatically invalidates stale sticky bindings in `s.Router()` pointing at the dead address, allowing live client sessions to reroute transparently to surviving backends.
+- **Coordinator restart self-healing**: Existing Gate and Backend peers continue sending periodic heartbeats and automatically re-register with a restarted Coordinator without dropping active client connections.
 - **Cascading `SessionClosed`**: When a client disconnects—or when a Gate receives `SIGTERM` and runs `Node.Shutdown()`—Nano delivers `SessionClosed` only to backend nodes actually visited by that session, and backends cascade `SessionClosed` to any downstream peers in `s.Router()`, guaranteeing zero leaked sessions across multi-hop call chains.
 
 ## Pluggable Service Discovery (`cluster.Discovery`)
 
-To replace Nano's built-in Master node with an external registry such as etcd, Consul, NATS, or Kubernetes endpoints, implement `cluster.Discovery` and pass `nano.WithDiscovery(d)`:
+To replace Nano's built-in Coordinator node with an external registry such as etcd, Consul, NATS, or Kubernetes endpoints, implement `cluster.Discovery` and pass `nano.WithDiscovery(d)`:
 
 ```go
 type Discovery interface {

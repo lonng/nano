@@ -29,11 +29,11 @@ Pasa estas opciones funcionales a `nano.Listen(addr, opts...)`.
 | Opción | Valor predeterminado | Descripción |
 | --- | --- | --- |
 | `WithClientAddr(addr string)` | `addr` en modo standalone | Dirección de escucha TCP/WebSocket orientada a clientes en nodos Gate o Standalone. |
-| `WithIsWebsocket(enable bool)` | `false` | Habilita el transporte WebSocket (`ws://` o `wss://`) en lugar de TCP puro. |
+| `WithWebSocket(enable bool)` | `false` | Habilita el transporte WebSocket (`ws://` o `wss://`) en lugar de TCP puro. |
 | `WithHybridTransport(enable bool)` | `false` | Habilita la multiplexación TCP puro + WebSocket en un solo puerto. |
 | `WithWSPath(path string)` | `""` (`"/"`) | Ruta HTTP registrada para actualizaciones WebSocket (por ejemplo, `"/nano"`). |
 | `WithCheckOriginFunc(fn func(*http.Request) bool)` | Permitir todos | Validador de cabecera `Origin` para solicitudes entrantes de actualización WebSocket. |
-| `WithTLSConfig(cert, key string)` | Texto plano | Habilita TLS 1.2+ tanto en listeners TCP TLS nativos como en WSS (`WithTSLConfig` se conserva como alias retrocompatible). |
+| `WithTLSConfig(cert, key string)` | Texto plano | Habilita TLS 1.2+ tanto en listeners TCP TLS nativos como en WSS. |
 | `WithTransport(t cluster.Transport)` | `cluster.TCPTransport` | Conecta un transporte `net.Listener` personalizado (KCP, QUIC, sockets Unix). |
 
 ### Handshake, gobernanza y rendimiento
@@ -64,15 +64,15 @@ Pasa estas opciones funcionales a `nano.Listen(addr, opts...)`.
 
 | Opción | Valor predeterminado | Descripción |
 | --- | --- | --- |
-| `WithMaster()` | `false` | Configura el nodo como el Master integrado del clúster. |
-| `WithAdvertiseAddr(addr string, retry ...time.Duration)` | `""` (reintento `3s`) | Dirección del servicio Master en la que se registran los nodos Gate y Backend. |
+| `WithCoordinator()` | `false` | Configura el nodo como el Coordinator integrado del clúster. |
+| `WithAdvertiseAddr(addr string, retry ...time.Duration)` | `""` (reintento `3s`) | Dirección del servicio Coordinator en la que se registran los nodos Gate y Backend. |
 | `WithLabel(label string)` | `""` | Etiqueta legible del nodo expuesta en los metadatos del clúster y en `/stats`. |
-| `WithNodeId(id uint64)` | PID del SO | ID de nodo Snowflake único para la generación de IDs de sesión en múltiples nodos Gate. |
-| `WithCustomerRemoteServiceRoute(fn)` | Selección aleatoria | Selector determinista personalizado de nodos Backend para particionamiento con estado. |
+| `WithNodeID(id uint64)` | PID del SO | ID de nodo Snowflake único para la generación de IDs de sesión en múltiples nodos Gate. |
+| `WithRemoteServiceRoute(fn)` | Selección aleatoria | Selector determinista personalizado de nodos Backend para particionamiento con estado. |
 | `WithRPCTimeout(d time.Duration)` | `10s` | Tiempo límite de contexto para llamadas gRPC entre nodos (`<= 0` desactiva el timeout). |
-| `WithGrpcOptions(opts ...grpc.DialOption)` | Credenciales sin cifrar | Añade opciones de conexión gRPC personalizadas (como mTLS) para enlaces entre nodos. |
-| `WithUnregisterCallback(fn)` | `nil` | Se invoca en el nodo Master cuando un par se da de baja o excede el tiempo de espera. |
-| `WithDiscovery(d cluster.Discovery)` | Master integrado | Conecta un backend externo de descubrimiento de servicios (etcd, Consul, NATS, Kubernetes). |
+| `WithGRPCOptions(opts ...grpc.DialOption)` | Credenciales sin cifrar | Añade opciones de conexión gRPC personalizadas (como mTLS) para enlaces entre nodos. |
+| `WithUnregisterCallback(fn)` | `nil` | Se invoca en el nodo Coordinator cuando un par se da de baja o excede el tiempo de espera. |
+| `WithDiscovery(d cluster.Discovery)` | Coordinator integrado | Conecta un backend externo de descubrimiento de servicios (etcd, Consul, NATS, Kubernetes). |
 
 ## Opciones de componente (`component.Option`)
 

@@ -13,9 +13,9 @@ Nano decouples client transport listeners from its binary packet codec and compo
 
 | Mode | Configuration | Use Case |
 | --- | --- | --- |
-| **Raw TCP** (default) | `nano.WithIsWebsocket(false)` | Native mobile, desktop, and Unity/Unreal game clients. |
+| **Raw TCP** (default) | `nano.WithWebSocket(false)` | Native mobile, desktop, and Unity/Unreal game clients. |
 | **Native TCP + TLS 1.2+** | `nano.WithTLSConfig(cert, key)` | Encrypted TCP connections enforcing TLS 1.2 minimum without a sidecar proxy. |
-| **WebSocket (WS / WSS)** | `nano.WithIsWebsocket(true)` + `nano.WithWSPath("/nano")` (+ `WithTLSConfig` for WSS) | Browser, HTML5, Cocos Creator, and mini-program clients. |
+| **WebSocket (WS / WSS)** | `nano.WithWebSocket(true)` + `nano.WithWSPath("/nano")` (+ `WithTLSConfig` for WSS) | Browser, HTML5, Cocos Creator, and mini-program clients. |
 | **Hybrid Single-Port TCP + WS** | `nano.WithHybridTransport(true)` + `nano.WithWSPath("/nano")` | Serve both raw TCP and WebSocket clients simultaneously on a single listen port. |
 | **Pluggable `cluster.Transport`** | `nano.WithTransport(t)` | Custom stream transports such as KCP, QUIC, or Unix domain sockets. |
 
@@ -119,4 +119,4 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 
 - **Automatic duplicate-login eviction**: Enable `nano.WithSingleSession("duplicate login")` so binding a UID that is already online on the node automatically kicks older sessions with a protocol-level `packet.Kick` frame (`{"reason":"duplicate login"}`).
 - **Manual eviction**: Call `s.Kick("maintenance")` on a specific session, or use `node.SessionsByUID(uid)` and `node.KickByUID(uid, "account suspended")` on a Gate/Standalone node.
-- **Inter-node gRPC TLS**: By default, inter-node gRPC uses insecure credentials for trusted private VPCs/Docker networks. In zero-trust environments, pass mTLS credentials via `nano.WithGrpcOptions(grpc.WithTransportCredentials(creds))`.
+- **Inter-node gRPC TLS**: By default, inter-node gRPC uses insecure credentials for trusted private VPCs/Docker networks. In zero-trust environments, pass mTLS credentials via `nano.WithGRPCOptions(grpc.WithTransportCredentials(creds))`.

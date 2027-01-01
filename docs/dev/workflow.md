@@ -40,19 +40,19 @@ Run the verification commands matching the files you modified before pushing:
 
 > **Important**: `make test` runs `go test -v -race -count=1 ./...`. Always pass `-count=1` (see [Architecture & Invariants — Known Testing Pitfalls](architecture-invariants.md#6-known-testing-pitfalls)).
 
-## GitHub Actions CI Matrix (11 Parallel Jobs)
+## GitHub Actions CI Matrix (12 Parallel Jobs)
 
-Every PR targeting `main` runs 5 workflows in parallel (~1–2 minutes wall-clock):
+Every PR targeting `main` runs 5 workflows in parallel (~1–2.5 minutes wall-clock):
 
 | Workflow | Jobs | What It Verifies |
 | --- | --- | --- |
-| `.github/workflows/go.yml` | `Lint`, `Unit Tests (-race)`, `Build & Verify Examples/Tags` | `gofmt`, `go vet` (default + `e2e` tag), `golangci-lint` (default + `e2e` tag), `go test -race -count=1 ./...`, `go build ./...`, `benchmark` & `e2e` build tags |
+| `.github/workflows/go.yml` | `Lint`, `Unit Tests (-race)`, `Build & Verify Examples/Tags`, `CLI Scaffold & Cross-Compile E2E` | `gofmt`, `go vet` (default + `e2e` tag), `golangci-lint` (default + `e2e` tag), `go test -race -count=1 ./...`, `go build ./...`, `benchmark` & `e2e` build tags, `nano` CLI scaffolding across all 3 templates + `add` generators + 6-target cross-compile |
 | `.github/workflows/website.yml` | `Build & Test Website` | Astro 7 production build, Pagefind 6-locale indexing, `bun run test` (6-locale parity, zero broken links, built `dist/` integrity, AI/skills checks) |
 | `.github/workflows/e2e-standalone.yml` | `E2E: Standalone TCP & TLS`, `E2E: Standalone Hybrid TCP+WS` | Docker Compose standalone transport, TLS, handshake, governance, middleware, and coalescing suites |
-| `.github/workflows/e2e-cluster.yml` | `E2E: Cluster Minimal`, `E2E: Cluster Sharded (Multi-Gate)`, `E2E: Examples Cluster Smoke` | Docker Compose multi-node Master/Gate/Backend clusters, Snowflake IDs, `Session.Call`, sharding, `HandleBatchPush`, and `examples/cluster` |
-| `.github/workflows/e2e-resilience.yml` | `E2E: Cluster Chaos & Failover`, `E2E: Concurrency Stress & Zero Leaks` | Live `docker kill`/restart failover, Master self-healing, Gate `SIGTERM` drain, 48-client churn, and `/stats` zero-leak assertions |
+| `.github/workflows/e2e-cluster.yml` | `E2E: Cluster Minimal`, `E2E: Cluster Sharded (Multi-Gate)`, `E2E: Examples Cluster Smoke` | Docker Compose multi-node Coordinator/Gate/Backend clusters, Snowflake IDs, `Session.Call`, sharding, `HandleBatchPush`, and `examples/cluster` |
+| `.github/workflows/e2e-resilience.yml` | `E2E: Cluster Chaos & Failover`, `E2E: Concurrency Stress & Zero Leaks` | Live `docker kill`/restart failover, Coordinator self-healing, Gate `SIGTERM` drain, 48-client churn, and `/stats` zero-leak assertions |
 
-Wait for **all 11 checks** to turn green before merging (`gh pr checks <pr-number> --watch`).
+Wait for **all 12 checks** to turn green before merging (`gh pr checks <pr-number> --watch`).
 
 ## Issues, Milestones & Sub-Issues
 
@@ -62,7 +62,7 @@ Wait for **all 11 checks** to turn green before merging (`gh pr checks <pr-numbe
 
 ## Release Checklist
 
-1. Confirm every Sub-Issue in the Milestone is merged and closed, and `main` is green across all 11 CI jobs.
+1. Confirm every Sub-Issue in the Milestone is merged and closed, and `main` is green across all 12 CI jobs.
 2. Open a release preparation PR updating `CHANGELOG.md` (Keep a Changelog format), `nano.VERSION` in `interface.go` (when bumping library version), and any website release metadata.
 3. Merge the release PR once all CI checks pass.
 4. Create and push an annotated Git tag (`git tag -a vX.Y.Z -m "Release vX.Y.Z" && git push origin vX.Y.Z`), publish the GitHub Release (`gh release create vX.Y.Z`), close the Tracking Issue and Milestone, and deploy `website/` to [nanogg.dev](https://nanogg.dev) (`cd website && bun run build && bun run test && wrangler deploy`).

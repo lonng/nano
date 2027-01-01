@@ -22,6 +22,13 @@ order: 10
 go get github.com/nano-ecosystem/nano
 ```
 
+`nano.yaml`, 미들웨어, 상태 점검 프로브, 단위 테스트가 포함된 프로젝트를 몇 초 만에 스캐폴딩하려면 공식 [`nano` CLI](./cli.md)도 함께 설치할 수 있습니다.
+
+```bash
+go install github.com/nano-ecosystem/nano/cmd/nano@latest
+nano init --template standalone mygame
+```
+
 ## 핵심 개념
 
 ### 컴포넌트
@@ -235,6 +242,7 @@ curl http://127.0.0.1:18080/stats
 
 ## 다음 단계
 
+- [Nano CLI](./cli.md)에서 단독 또는 멀티 노드 클러스터를 스캐폴딩하고 `nano dev` 및 `nano stats`로 로컬에서 실행하는 방법을 확인하십시오.
 - [설계 패턴](./design_patterns.md)에서 단일 고루틴 스케줄링, 비동기 I/O, `LocalScheduler`, `KeyedQueue`를 살펴보십시오.
 - [통신 프로토콜](./communication_protocol.md)과 [라우트 압축](./route_compression.md)에서 와이어 프레이밍 구조를 이해하십시오.
-- [분산 클러스터링](./clustering.md)에서 Master, Gate, Backend 노드로 수평 확장하는 방법을 확인하십시오.
+- [분산 클러스터링](./clustering.md)에서 Coordinator, Gate, Backend 노드로 수평 확장하는 방법을 확인하십시오.

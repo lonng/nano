@@ -1,6 +1,6 @@
 ---
 title: Clúster distribuido
-description: "Escala Nano horizontalmente con nodos Master, Gate y Backend mediante enrutamiento gRPC, Session.Call, Session.Sync, particionamiento personalizado y descubrimiento de servicios intercambiable."
+description: "Escala Nano horizontalmente con nodos Coordinator, Gate y Backend mediante enrutamiento gRPC, Session.Call, Session.Sync, particionamiento personalizado y descubrimiento de servicios intercambiable."
 group: production
 order: 10
 ---
@@ -15,26 +15,29 @@ Nano escala desde un único servidor independiente hasta un clúster distribuido
 
 | Rol | Configuración | Responsabilidad |
 | --- | --- | --- |
-| **Master** | `nano.WithMaster()` | Mantiene la membresía del clúster, difunde actualizaciones `NewMember` / `DelMember`, supervisa los heartbeats de los pares (expulsión tras `4 * Heartbeat`) y vuelve a registrar automáticamente a los nodos tras un reinicio del Master. |
-| **Gate** | `nano.WithAdvertiseAddr(master)` + `nano.WithClientAddr(addr)` | Termina conexiones TCP, TLS, WebSocket o híbridas de clientes, gestiona handshakes y heartbeats, asigna IDs de sesión Snowflake y reenvía rutas remotas a los nodos Backend por gRPC. |
-| **Backend** | `nano.WithAdvertiseAddr(master)` (sin `ClientAddr`) | Aloja componentes de dominio con o sin estado (`Room`, `Match`, `Inventory`, `Chat`) y responde o envía eventos push a los clientes de forma transparente a través del nodo Gate de origen. |
+| **Coordinator** | `nano.WithCoordinator()` | Mantiene la membresía del clúster, difunde actualizaciones `NewMember` / `DelMember`, supervisa los heartbeats de los pares (expulsión tras `4 * Heartbeat`) y vuelve a registrar automáticamente a los nodos tras un reinicio del Coordinator. |
+| **Gate** | `nano.WithAdvertiseAddr(coordinator)` + `nano.WithClientAddr(addr)` | Termina conexiones TCP, TLS, WebSocket o híbridas de clientes, gestiona handshakes y heartbeats, asigna IDs de sesión Snowflake y reenvía rutas remotas a los nodos Backend por gRPC. |
+| **Backend** | `nano.WithAdvertiseAddr(coordinator)` (sin `ClientAddr`) | Aloja componentes de dominio con o sin estado (`Room`, `Match`, `Inventory`, `Chat`) y responde o envía eventos push a los clientes de forma transparente a través del nodo Gate de origen. |
 
 > [!IMPORTANT]
-> Al ejecutar múltiples nodos Gate, asigna a cada Gate un ID de nodo Snowflake único mediante `nano.WithNodeId(id)` para garantizar IDs de sesión globalmente únicos en todo el clúster.
+> Al ejecutar múltiples nodos Gate, asigna a cada Gate un ID de nodo Snowflake único mediante `nano.WithNodeID(id)` para garantizar IDs de sesión globalmente únicos en todo el clúster.
 
 ## Configuración mínima de clúster
 
+> [!TIP]
+> Puedes generar la estructura completa de un clúster Coordinator + Gate + Room con `nano.yaml` y Docker Compose mediante [`nano init --template cluster`](./cli.md) y ejecutar todos los nodos localmente con `nano dev`.
+
 ```go
-// 1. Nodo Master
-nano.Listen("master:34567",
-	nano.WithMaster(),
-	nano.WithLabel("master"),
+// 1. Nodo Coordinator
+nano.Listen("coordinator:34567",
+	nano.WithCoordinator(),
+	nano.WithLabel("coordinator"),
 	nano.WithHealthAddr(":18080"),
 )
 
 // 2. Nodo Backend (aloja el componente "room")
 nano.Listen("room-1:34580",
-	nano.WithAdvertiseAddr("master:34567", 500*time.Millisecond),
+	nano.WithAdvertiseAddr("coordinator:34567", 500*time.Millisecond),
 	nano.WithLabel("room-1"),
 	nano.WithComponents(roomComponents),
 	nano.WithHealthAddr(":18082"),
@@ -42,10 +45,10 @@ nano.Listen("room-1:34580",
 
 // 3. Nodo Gate (termina conexiones de clientes en :24590)
 nano.Listen("gate-1:34570",
-	nano.WithAdvertiseAddr("master:34567", 500*time.Millisecond),
+	nano.WithAdvertiseAddr("coordinator:34567", 500*time.Millisecond),
 	nano.WithClientAddr(":24590"),
 	nano.WithHybridTransport(true),
-	nano.WithNodeId(11),
+	nano.WithNodeID(11),
 	nano.WithLabel("gate-1"),
 	nano.WithComponents(gateComponents),
 	nano.WithHealthAddr(":18081"),
@@ -107,10 +110,10 @@ Todas las llamadas gRPC entre nodos respetan el tiempo límite configurado media
 
 Una vez que una sesión se comunica con una instancia de Backend para un nombre de servicio determinado, Nano registra esa asociación en `s.Router()` para que las solicitudes posteriores sigan dirigiéndose a la misma instancia con estado.
 
-Para implementar un particionamiento (sharding) determinista —por ejemplo, distribuyendo por `s.UID()` o por ID de partida entre varios fragmentos `room`—, registra `nano.WithCustomerRemoteServiceRoute`:
+Para implementar un particionamiento (sharding) determinista —por ejemplo, distribuyendo por `s.UID()` o por ID de partida entre varios fragmentos `room`—, registra `nano.WithRemoteServiceRoute`:
 
 ```go
-nano.WithCustomerRemoteServiceRoute(func(
+nano.WithRemoteServiceRoute(func(
 	service string,
 	s *session.Session,
 	members []*clusterpb.MemberInfo,
@@ -142,13 +145,13 @@ Cuando un componente Backend llama a `group.Broadcast(route, v)` o `group.Multic
 
 ## Recuperación ante fallos y limpieza ordenada
 
-- **Conmutación por error ante caída de un Backend**: Cuando un Backend deja de enviar heartbeats durante `4 * Heartbeat`, el Master lo expulsa y difunde `DelMember` a todos los pares. Cada Gate invalida automáticamente las asociaciones persistentes obsoletas en `s.Router()` que apunten a la dirección caída, permitiendo que las sesiones activas se reenruten de forma transparente a los Backends operativos.
-- **Autorrecuperación ante reinicio del Master**: Los nodos Gate y Backend existentes siguen enviando heartbeats periódicos y se registran automáticamente de nuevo cuando el Master se reinicia, sin cortar las conexiones activas de los clientes.
+- **Conmutación por error ante caída de un Backend**: Cuando un Backend deja de enviar heartbeats durante `4 * Heartbeat`, el Coordinator lo expulsa y difunde `DelMember` a todos los pares. Cada Gate invalida automáticamente las asociaciones persistentes obsoletas en `s.Router()` que apunten a la dirección caída, permitiendo que las sesiones activas se reenruten de forma transparente a los Backends operativos.
+- **Autorrecuperación ante reinicio del Coordinator**: Los nodos Gate y Backend existentes siguen enviando heartbeats periódicos y se registran automáticamente de nuevo cuando el Coordinator se reinicia, sin cortar las conexiones activas de los clientes.
 - **Propagación en cascada de `SessionClosed`**: Cuando un cliente se desconecta —o cuando un Gate recibe `SIGTERM` y ejecuta `Node.Shutdown()`—, Nano entrega `SessionClosed` únicamente a los nodos Backend visitados por esa sesión, y los Backends propagan `SessionClosed` a cualquier par aguas abajo en `s.Router()`, garantizando cero fugas de sesiones en cadenas de llamadas de varios saltos.
 
 ## Descubrimiento de servicios intercambiable (`cluster.Discovery`)
 
-Para sustituir el nodo Master integrado de Nano por un registro externo como etcd, Consul, NATS o endpoints de Kubernetes, implementa `cluster.Discovery` y pásalo con `nano.WithDiscovery(d)`:
+Para sustituir el nodo Coordinator integrado de Nano por un registro externo como etcd, Consul, NATS o endpoints de Kubernetes, implementa `cluster.Discovery` y pásalo con `nano.WithDiscovery(d)`:
 
 ```go
 type Discovery interface {

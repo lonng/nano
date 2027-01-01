@@ -1,0 +1,252 @@
+---
+title: Nano CLI
+description: "使用零外部相依的 nano CLI，快速建立單機或多節點 Nano 專案骨架、產生元件與叢集節點、於本機編排熱重載拓撲並即時檢視 /stats。"
+group: start
+order: 15
+---
+
+# Nano CLI（`nano`）
+
+官方 **`nano`** 命令列工具內建於 `github.com/nano-ecosystem/nano`（`cmd/nano`）中，具備**零外部相依**的特性。它能簡化建立新專案骨架、新增元件與叢集節點、編譯 `.proto` 檔案、在本機以熱重載執行多節點拓撲，以及即時檢視 `/healthz`、`/readyz` 與 `/stats` 端點的開發流程。
+
+## 安裝
+
+### 使用 `go install`（建議）
+
+需要 Go 1.26 或更新版本：
+
+```bash
+go install github.com/nano-ecosystem/nano/cmd/nano@latest
+nano version
+```
+
+### 預編譯執行檔
+
+自 `v0.11.0` 起的每個標籤版本，皆會在 [GitHub Releases](https://github.com/nano-ecosystem/nano/releases) 上提供適用於 `darwin`、`linux` 與 `windows`（`amd64` 與 `arm64`）的預編譯壓縮檔與 SHA-256 `checksums.txt`。
+
+### 從原始碼建置
+
+```bash
+git clone https://github.com/nano-ecosystem/nano.git
+cd nano
+make cli          # 建置 ./bin/nano
+make cli-install  # 安裝至 $GOBIN / $GOPATH/bin
+```
+
+## 快速工作流程
+
+```bash
+# 1. 檢查本機 Go、protoc 與 Docker 工具環境
+nano doctor
+
+# 2. 建立多節點叢集專案骨架（Coordinator + Gate + Room）
+nano init --template cluster --module github.com/acme/mygame mygame
+cd mygame
+go mod tidy
+
+# 3. 產生新元件並新增其他 Backend 或 Gate 節點
+nano add component inventory
+nano add node --role backend chat
+nano add node --role gate gate-2
+
+# 4. 在本機以就緒把關與熱重載執行完整拓撲
+nano dev
+
+# 5. 於另一個終端機即時檢視健康狀態、Session 數與佇列深度
+nano stats --watch 2s
+```
+
+> [!NOTE]
+> `nano` 使用 Go 標準函式庫的 `flag` 解析器，因此請將旗標放在位置參數**之前**（例如 `nano init --template cluster mygame` 與 `nano add node --role gate gate-2`）。
+
+## 指令參考
+
+| 指令 | 用途 |
+| --- | --- |
+| `nano init [flags] <dir>` | 使用內建或自訂範本建立新的 Nano 專案骨架 |
+| `nano template list` / `export` | 列出內嵌範本，或匯出範本以供本機客製化 |
+| `nano add component [flags] <Name>` | 產生 Nano 元件（`component.Base` + 處理函式 + 單元測試） |
+| `nano add node [flags] <name>` | 新增 `coordinator`、`gate` 或 `backend` 進入點並更新 `nano.yaml` |
+| `nano dev [flags]` | 在本機建置並執行 `nano.yaml` 拓撲，支援 `/readyz` 就緒把關與熱重載 |
+| `nano stats [flags] [addr...]` | 輪詢 `nano.yaml` 所有節點或指定位址的 `/healthz`、`/readyz` 與 `/stats` |
+| `nano proto [flags]` | 透過 `protoc` 編譯 `.proto` 定義（`protoc-gen-go` + 選用 `protoc-gen-go-grpc`） |
+| `nano doctor [--json]` | 檢查 Go 版本、`protoc` 外掛、Docker Compose 與 `nano.yaml` 有效性 |
+| `nano version [--json]` | 輸出 CLI 版本、Go 執行環境、平台、Commit 與建置時間戳記 |
+
+---
+
+## 建立專案骨架（`nano init` 與 `nano template`）
+
+Nano 內建三套經 CI 驗證的內嵌範本：
+
+| 範本 | 模式 | 包含內容 |
+| --- | --- | --- |
+| `standalone`（預設） | `standalone` | 混合 TCP + WebSocket 伺服器、日誌中介軟體、統一錯誤處理器、`/healthz`/`/readyz`/`/stats`、`nano.yaml`、`AGENTS.md` 以及基於 `mock` 的單元測試 |
+| `cluster` | `cluster` | 多節點 **Coordinator + Gate + Room** 拓撲，含唯一 Gate `node_id`、`Session.Sync`、`nano.yaml`、`Dockerfile`、`docker-compose.yml` 與單元測試 |
+| `ws-chat` | `standalone` | 極簡 WebSocket 聊天伺服器，內建瀏覽器除錯用戶端 |
+
+### 常用旗標
+
+```bash
+nano init --template standalone --module github.com/acme/chat ./chat
+nano init --template cluster --serializer protobuf ./rpg-cluster
+nano init --template ws-chat --no-ai ./quick-demo
+```
+
+- `--template <name>`：指定內建範本（`standalone`、`cluster`、`ws-chat`）。
+- `--module <path>`：寫入 `go.mod` 與 `nano.yaml` 的 Go module 路徑（預設為目錄名稱）。
+- `--serializer <json|protobuf>`：預設酬載序列化器（預設為 `json`）。
+- `--no-ai`：略過產生專案層級的 `AGENTS.md`。
+- `--template-dir <path>`：改從本機自訂範本目錄渲染，而非使用內建範本。
+- `--force`：允許在非空目錄中建立專案骨架。
+
+### 自訂範本
+
+可匯出任何內建範本，針對你的工作室或團隊需求進行客製化：
+
+```bash
+nano template list
+nano template export cluster ./my-studio-template
+# 編輯 ./my-studio-template 內的檔案後，即可以此範本建立專案：
+nano init --template-dir ./my-studio-template --module github.com/acme/arena ./arena
+```
+
+---
+
+## 宣告式拓撲清單（`nano.yaml`）
+
+每個由 `nano init` 建立的專案都會包含一份 `nano.yaml` 檔案，用來描述可執行的節點、相依關係、連線埠與 Snowflake Gate ID：
+
+```yaml
+name: mygame
+module: github.com/acme/mygame
+mode: cluster
+serializer: json
+
+nodes:
+  - name: coordinator
+    role: coordinator
+    cmd: ./cmd/coordinator
+    service_addr: 127.0.0.1:34560
+    health_addr: 127.0.0.1:28080
+  - name: room-1
+    role: backend
+    cmd: ./cmd/room
+    depends_on: [coordinator]
+    service_addr: 127.0.0.1:34562
+    health_addr: 127.0.0.1:28082
+  - name: gate-1
+    role: gate
+    cmd: ./cmd/gate
+    depends_on: [coordinator, room-1]
+    node_id: 1
+    service_addr: 127.0.0.1:34561
+    client_addr: 127.0.0.1:24590
+    health_addr: 127.0.0.1:28081
+```
+
+`nano` 在啟動或修改拓撲前會自動驗證 `nano.yaml`：
+- 拒絕重複的節點名稱、重複的 Gate `node_id` 數值，以及互相衝突的監聽位址（`service_addr`、`client_addr`、`health_addr`）。
+- 偵測 `depends_on` 中的循環相依或未知的節點參照。
+- 計算確定性的拓撲啟動順序（`coordinator` -> `backend` -> `gate`）與優雅關閉順序（`gate`/`standalone` -> `backend` -> `coordinator`）。
+
+---
+
+## 產生元件、節點與 Protobuf
+
+### `nano add component`
+
+產生可直接註冊的元件（嵌入 `component.Base`）與搭配 `mock.NewNetworkEntity` 的單元測試：
+
+```bash
+nano add component MatchMaker
+# 會建立：
+#   internal/service/match_maker.go
+#   internal/service/match_maker_test.go
+```
+
+選用旗標：`--dir <path>`（預設為 `internal/service`）、`--pkg <name>`、`--force`。
+
+### `nano add node`
+
+產生 `cmd/<name>/main.go`，並將節點附加至 `nano.yaml`，同時自動指派不衝突的連線埠、適當的 `depends_on`，以及為 Gate 節點自動遞增 Snowflake `node_id`：
+
+```bash
+nano add node --role backend chat
+nano add node --role gate gate-2
+```
+
+支援的角色為 `coordinator`、`gate` 與 `backend`。
+
+### `nano proto`
+
+探索 `--dir`（預設為 `proto`）下的 `.proto` 檔案，並使用 `protoc` 進行編譯：
+
+```bash
+nano proto --dir proto --out . --grpc
+```
+
+如果 `PATH` 中缺少 `protoc`、`protoc-gen-go` 或 `protoc-gen-go-grpc`，請先執行 `nano doctor` 檢查環境。
+
+---
+
+## 本機多節點編排（`nano dev`）
+
+`nano dev` 會依照拓撲順序編譯並啟動 `nano.yaml` 中的每個節點：
+
+```bash
+nano dev
+```
+
+`nano dev` 會自動完成以下工作：
+1. 將每個節點的執行檔建置至 `.nano/bin/<node-name>`。
+2. 依照 `depends_on` 順序啟動各節點，並注入環境變數（`NANO_NODE_NAME`、`NANO_NODE_ROLE`、`NANO_LABEL`、`NANO_SERVICE_ADDR`、`NANO_CLIENT_ADDR`、`NANO_HEALTH_ADDR`、`NANO_COORDINATOR_ADDR`、`NANO_NODE_ID`，以及 `nano.yaml` 中明確定義的 `env:` 覆寫設定）。
+3. 持續輪詢每個節點的 `http://<health_addr>/readyz` 端點，待其回傳 HTTP `200` 後才啟動相依於它的下游節點。
+4. 彙整所有節點的 stdout/stderr 輸出，並加上不同顏色的 `[node-name]` 前綴（可使用 `--no-color` 或 `NO_COLOR=1` 停用顏色）。
+5. 監看 `.go`、`go.mod`、`go.sum` 與 `nano.yaml` 的變更，對快速連續存檔進行防抖（debounce）、重新建置並乾淨重啟整個拓撲（即使發生暫時性編譯錯誤，檔案監看器仍會保持運作）。
+6. 收到 `Ctrl+C`（`SIGINT`/`SIGTERM`）時，依照優雅順序（`gate` -> `backend` -> `coordinator`）排空並停止所有節點。
+
+常用旗標：
+- `--no-watch`：停用檔案監看與熱重載。
+- `--only coordinator,gate-1`：只執行 `nano.yaml` 中的部分節點。
+- `--poll 500ms`：調整檔案監看器的輪詢間隔。
+- `--ready-timeout 30s`：調整單一節點等待 `/readyz` 就緒的逾時時間。
+- `--docker`：改將拓撲執行委派給 `docker compose up --build`。
+
+---
+
+## 即時拓撲診斷（`nano stats`）
+
+同時並行查詢 `nano.yaml` 中每個節點（或明確指定位址）的 `/healthz`、`/readyz` 與 `/stats`：
+
+```bash
+# 自動探索 nano.yaml 中的所有 health_addr 端點
+nano stats
+
+# 每 2 秒持續輪詢一次
+nano stats --watch 2s
+
+# 輸出結構化 JSON（搭配 --watch 時輸出 NDJSON）
+nano stats --json
+nano stats --watch 2s --json
+
+# 不依賴 nano.yaml，直接查詢遠端或臨時節點
+nano stats 127.0.0.1:28080 127.0.0.1:28081 127.0.0.1:28082
+```
+
+表格輸出範例：
+
+```text
+NODE         ROLE         ADDR             STATUS  CONNS  SESSIONS  QUEUE  MEMBERS  SERVICES
+coordinator  coordinator  127.0.0.1:28080  ready   0      0         0      3        -
+room-1       backend      127.0.0.1:28082  ready   2      42        0      3        room
+gate-1       gate         127.0.0.1:28081  ready   42     42        0      3        gate
+```
+
+在單次查詢模式（未指定 `--watch`）下，只有當所有目標節點皆可連線、健康且就緒時，`nano stats` 才會以結束碼 `0` 退出——非常適合整合進部署驗證與 CI 冒煙測試中。
+
+## 下一步
+
+- 閱讀[快速入門](./get_started.md)，深入學習元件、處理函式、Session 與群組。
+- 閱讀[分散式叢集](./clustering.md)，了解分片、`Session.Call`、`Session.Sync` 與可插拔 `cluster.Discovery` 的設定方式。
+- 閱讀[可觀測性與維運](./observability_and_operations.md)，掌握 Kubernetes 探針與容器化 E2E 測試。

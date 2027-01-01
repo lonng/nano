@@ -12,7 +12,7 @@ Resolve `references/` paths relative to this skill directory:
 
 ## Non-Negotiable Documentation Rules
 
-1. **Maintain 100% parity across all 6 locales.** Every change to `README.md` or any of the 8 canonical guides in `docs/*.md` must be reflected natively in:
+1. **Maintain 100% parity across all 6 locales.** Every change to `README.md` or any of the 9 canonical guides in `docs/*.md` must be reflected natively in:
    - `docs/zh-CN/` (Simplified Chinese)
    - `docs/zh-TW/` (Traditional Chinese)
    - `docs/ja/` (Japanese)
@@ -24,7 +24,7 @@ Resolve `references/` paths relative to this skill directory:
    - `description`: localized concise description
    - `group`: exact match to English (`start` | `protocol` | `production` | `reference`)
    - `order`: exact numeric match to English
-3. **Never add extra top-level `.md` files to `docs/`.** `website/src/content.config.ts` loads `docs/*.md` (excluding `README.md`) as the 8 user guides, and `website/tests/site.test.ts` enforces exact file parity across all 6 locales. Contributor internals belong in `docs/dev/`.
+3. **Never add extra top-level `.md` files to `docs/`.** `website/src/content.config.ts` loads `docs/*.md` (excluding `README.md`) as the 9 user guides, and `website/tests/site.test.ts` enforces exact file parity across all 6 locales. Contributor internals belong in `docs/dev/`.
 4. **Keep light and dark vector SVGs paired.** Architecture and protocol diagrams live in `media/` and `docs/images/` as paired `*.svg` and `*-dark.svg` files.
 5. **Never break relative markdown links or internal website links.** Verify every edit with `make website-test` (`bun run build && bun run test`).
 6. **Keep `nanogg.dev` AI endpoints in sync.** The website automatically builds `/llms.txt`, `/llms-full.txt`, `/agents.md`, `/skills.json`, and `/skills/<name>.md` from repository files—never hand-edit `website/dist/`.
@@ -41,7 +41,7 @@ cd website && bun install --frozen-lockfile && bun run build && bun run test
 
 `bun run build` runs:
 1. `bun scripts/sync-assets.mjs` (copies light/dark SVG assets into `website/public/`)
-2. `astro build` (renders all 6 locale homes, 48 guide pages, 48 raw `.md` endpoints, `/releases`, `/llms.txt`, `/llms-full.txt`, `/agents.md`, `/skills.json`, `/skills/*.md`, `/sitemap.xml`)
+2. `astro build` (renders all 6 locale homes, 54 guide pages, 54 raw `.md` endpoints, `/releases`, `/llms.txt`, `/llms-full.txt`, `/agents.md`, `/skills.json`, `/skills/*.md`, `/sitemap.xml`)
 3. `pagefind --site dist` (builds 6-language static WASM search indexes)
 
 `bun run test` (`website/tests/site.test.ts`) verifies 6-locale parity, frontmatter alignment, zero broken relative markdown links, zero broken built HTML internal links, and AI/skills integrity.

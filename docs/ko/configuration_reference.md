@@ -29,11 +29,11 @@ order: 10
 | 옵션 | 기본값 | 설명 |
 | --- | --- | --- |
 | `WithClientAddr(addr string)` | 단독 모드에서는 `addr` | Gate 또는 단독 노드에서 클라이언트 연결을 수락할 TCP/WebSocket 리슨 주소입니다. |
-| `WithIsWebsocket(enable bool)` | `false` | 순수 TCP 대신 WebSocket 전송 계층(`ws://` 또는 `wss://`)을 활성화합니다. |
+| `WithWebSocket(enable bool)` | `false` | 순수 TCP 대신 WebSocket 전송 계층(`ws://` 또는 `wss://`)을 활성화합니다. |
 | `WithHybridTransport(enable bool)` | `false` | 단일 포트 순수 TCP + WebSocket 멀티플렉싱을 활성화합니다. |
 | `WithWSPath(path string)` | `""` (`"/"`) | WebSocket 업그레이드에 등록할 HTTP 경로입니다(예: `"/nano"`). |
 | `WithCheckOriginFunc(fn func(*http.Request) bool)` | 모두 허용 | 들어오는 WebSocket 업그레이드 요청의 Origin 검증 함수입니다. |
-| `WithTLSConfig(cert, key string)` | 평문 | 네이티브 TCP TLS 및 WSS 리스너 모두에서 TLS 1.2+를 활성화합니다. (`WithTSLConfig`는 하위 호환성 별칭으로 유지됩니다.) |
+| `WithTLSConfig(cert, key string)` | 평문 | 네이티브 TCP TLS 및 WSS 리스너 모두에서 TLS 1.2+를 활성화합니다. |
 | `WithTransport(t cluster.Transport)` | `cluster.TCPTransport` | 사용자 정의 `net.Listener` 전송 계층(KCP, QUIC, Unix 소켓 등)을 주입합니다. |
 
 ### 핸드셰이크, 거버넌스 및 성능
@@ -64,15 +64,15 @@ order: 10
 
 | 옵션 | 기본값 | 설명 |
 | --- | --- | --- |
-| `WithMaster()` | `false` | 노드를 내장 클러스터 Master로 구성합니다. |
-| `WithAdvertiseAddr(addr string, retry ...time.Duration)` | `""` (재시도 `3s`) | Gate 및 Backend 노드가 등록할 Master 서비스 주소입니다. |
+| `WithCoordinator()` | `false` | 노드를 내장 클러스터 Coordinator로 구성합니다. |
+| `WithAdvertiseAddr(addr string, retry ...time.Duration)` | `""` (재시도 `3s`) | Gate 및 Backend 노드가 등록할 Coordinator 서비스 주소입니다. |
 | `WithLabel(label string)` | `""` | 클러스터 메타데이터 및 `/stats`에 노출되는 사람이 읽기 쉬운 노드 레이블입니다. |
-| `WithNodeId(id uint64)` | OS PID | 멀티 Gate 세션 ID 생성을 위한 고유한 Snowflake 노드 ID입니다. |
-| `WithCustomerRemoteServiceRoute(fn)` | 무작위 선택 | 상태 저장 샤딩을 위한 결정론적 사용자 정의 백엔드 선택 함수입니다. |
+| `WithNodeID(id uint64)` | OS PID | 멀티 Gate 세션 ID 생성을 위한 고유한 Snowflake 노드 ID입니다. |
+| `WithRemoteServiceRoute(fn)` | 무작위 선택 | 상태 저장 샤딩을 위한 결정론적 사용자 정의 백엔드 선택 함수입니다. |
 | `WithRPCTimeout(d time.Duration)` | `10s` | 노드 간 gRPC 호출의 컨텍스트 데드라인입니다(`<= 0`이면 타임아웃 비활성화). |
-| `WithGrpcOptions(opts ...grpc.DialOption)` | 비암호화 자격 증명 | 노드 간 링크를 위한 사용자 정의 gRPC 다이얼 옵션(예: mTLS)을 추가합니다. |
-| `WithUnregisterCallback(fn)` | `nil` | 피어가 등록 해제되거나 타임아웃될 때 Master 노드에서 호출됩니다. |
-| `WithDiscovery(d cluster.Discovery)` | 내장 Master | 외부 서비스 디스커버리 백엔드(etcd, Consul, NATS, Kubernetes 등)를 주입합니다. |
+| `WithGRPCOptions(opts ...grpc.DialOption)` | 비암호화 자격 증명 | 노드 간 링크를 위한 사용자 정의 gRPC 다이얼 옵션(예: mTLS)을 추가합니다. |
+| `WithUnregisterCallback(fn)` | `nil` | 피어가 등록 해제되거나 타임아웃될 때 Coordinator 노드에서 호출됩니다. |
+| `WithDiscovery(d cluster.Discovery)` | 내장 Coordinator | 외부 서비스 디스커버리 백엔드(etcd, Consul, NATS, Kubernetes 등)를 주입합니다. |
 
 ## 컴포넌트 옵션 (`component.Option`)
 

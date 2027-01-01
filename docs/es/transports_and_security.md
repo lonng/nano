@@ -13,9 +13,9 @@ Nano desacopla los listeners de transporte de cliente de su códec binario de pa
 
 | Modo | Configuración | Caso de uso |
 | --- | --- | --- |
-| **TCP puro** (predeterminado) | `nano.WithIsWebsocket(false)` | Clientes nativos móviles, de escritorio y juegos en Unity/Unreal. |
+| **TCP puro** (predeterminado) | `nano.WithWebSocket(false)` | Clientes nativos móviles, de escritorio y juegos en Unity/Unreal. |
 | **TCP nativo + TLS 1.2+** | `nano.WithTLSConfig(cert, key)` | Conexiones TCP cifradas que exigen TLS 1.2 como mínimo sin necesidad de un proxy sidecar. |
-| **WebSocket (WS / WSS)** | `nano.WithIsWebsocket(true)` + `nano.WithWSPath("/nano")` (+ `WithTLSConfig` para WSS) | Navegadores, HTML5, Cocos Creator y miniaplicaciones. |
+| **WebSocket (WS / WSS)** | `nano.WithWebSocket(true)` + `nano.WithWSPath("/nano")` (+ `WithTLSConfig` para WSS) | Navegadores, HTML5, Cocos Creator y miniaplicaciones. |
 | **Híbrido TCP + WS en un solo puerto** | `nano.WithHybridTransport(true)` + `nano.WithWSPath("/nano")` | Atiende simultáneamente clientes TCP puro y WebSocket en un único puerto de escucha. |
 | **`cluster.Transport` intercambiable** | `nano.WithTransport(t)` | Transportes de flujo personalizados como KCP, QUIC o sockets de dominio Unix. |
 
@@ -119,4 +119,4 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 
 - **Expulsión automática por inicio de sesión duplicado**: Activa `nano.WithSingleSession("duplicate login")` para que, al vincular un UID que ya está conectado en el nodo, se expulsen automáticamente las sesiones anteriores con una trama `packet.Kick` a nivel de protocolo (`{"reason":"duplicate login"}`).
 - **Expulsión manual**: Llama a `s.Kick("maintenance")` sobre una sesión concreta, o utiliza `node.SessionsByUID(uid)` y `node.KickByUID(uid, "account suspended")` en un nodo Gate o Standalone.
-- **TLS para gRPC entre nodos**: Por defecto, la comunicación gRPC entre nodos utiliza credenciales sin cifrar pensadas para VPCs privadas o redes Docker de confianza. En entornos zero-trust, proporciona credenciales mTLS mediante `nano.WithGrpcOptions(grpc.WithTransportCredentials(creds))`.
+- **TLS para gRPC entre nodos**: Por defecto, la comunicación gRPC entre nodos utiliza credenciales sin cifrar pensadas para VPCs privadas o redes Docker de confianza. En entornos zero-trust, proporciona credenciales mTLS mediante `nano.WithGRPCOptions(grpc.WithTransportCredentials(creds))`.

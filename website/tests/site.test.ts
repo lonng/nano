@@ -11,6 +11,7 @@ const DIST_ROOT = join(SITE_ROOT, 'dist');
 
 const NON_EN_LOCALES = ['zh-CN', 'zh-TW', 'ja', 'ko', 'es'] as const;
 const EXPECTED_GUIDES = [
+  'cli.md',
   'clustering.md',
   'communication_protocol.md',
   'configuration_reference.md',
@@ -65,7 +66,7 @@ function findBrokenRelativeLinks(mdFiles: string[]): string[] {
 }
 
 describe('Multilingual documentation parity (6 locales)', () => {
-  test('English docs/ has all 8 canonical guides with valid frontmatter', () => {
+  test('English docs/ has all 9 canonical guides with valid frontmatter', () => {
     const files = readdirSync(DOCS_ROOT).filter((f) => f.endsWith('.md')).sort();
     expect(files).toEqual(EXPECTED_GUIDES);
     for (const file of EXPECTED_GUIDES) {
@@ -78,7 +79,7 @@ describe('Multilingual documentation parity (6 locales)', () => {
   });
 
   for (const locale of NON_EN_LOCALES) {
-    test(`docs/${locale}/ mirrors README.md + all 8 guides with matching group/order`, () => {
+    test(`docs/${locale}/ mirrors README.md + all 9 guides with matching group/order`, () => {
       const dir = join(DOCS_ROOT, locale);
       expect(existsSync(join(dir, 'README.md'))).toBe(true);
       const guides = readdirSync(dir).filter((f) => f.endsWith('.md') && f !== 'README.md').sort();
@@ -200,7 +201,7 @@ describe('Built static site (dist/) integrity', () => {
 
   test('zero broken internal href/src references in dist/ HTML files', () => {
     const htmlFiles = walkFiles(DIST_ROOT, '.html');
-    expect(htmlFiles.length).toBeGreaterThanOrEqual(54);
+    expect(htmlFiles.length).toBeGreaterThanOrEqual(60);
 
     const broken: string[] = [];
     const attrRe = /\b(?:href|src)="(\/[^"]*)"/g;

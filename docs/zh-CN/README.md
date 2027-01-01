@@ -32,7 +32,8 @@ Nano 非常适合实时多人在线游戏、社交游戏、手游后端以及各
 - **组件化架构**：将业务处理函数组织为可复用的组件，提供完整的生命周期钩子（`Init`、`AfterInit`、`BeforeShutdown`、`Shutdown`）、环绕式中间件（`WithMiddleware`）、统一错误处理（`WithErrorHandler`）以及基于反射的自动路由注册。
 - **单协程顺序调度**：默认在单一主逻辑协程中顺序执行所有处理器与定时器，天然消除游戏业务逻辑中的锁竞争；同时提供按组件绑定的 `scheduler.LocalScheduler` 和 `scheduler.KeyedQueue`，满足高并发场景的横向扩展需求。
 - **灵活的传输层与连接治理**：原生支持裸 TCP（明文与 TLS）、WebSocket（WS/WSS）、单端口 TCP+WebSocket 混合复用（`WithHybridTransport`）以及可插拔 `cluster.Transport`（如 KCP/QUIC），并内置最大连接数限制（`WithMaxConnections`）、握手超时控制与 IP 过滤。
-- **内置分布式集群**：从单机服务器无缝平滑扩展至分布式集群（支持内置 Master 或自定义 `cluster.Discovery`、Gate 网关与 Backend 后端节点），提供粘性会话路由、会话状态同步（`s.Sync`）、会话级请求-响应 RPC（`s.Call`）、跨网关批量推送及服务端主动踢人（`s.Kick`）。
+- **内置分布式集群**：从单机服务器无缝平滑扩展至分布式集群（支持内置 Coordinator 或自定义 `cluster.Discovery`、Gate 网关与 Backend 后端节点），提供粘性会话路由、会话状态同步（`s.Sync`）、会话级请求-响应 RPC（`s.Call`）、跨网关批量推送及服务端主动踢人（`s.Kick`）。
+- **官方零依赖 CLI（`nano`）**：快速初始化单机或集群项目（`nano init`）、生成组件与集群节点（`nano add`）、在本地通过 `/readyz` 就绪门控与热重载运行多节点拓扑（`nano dev`），以及实时查看 `/stats` 状态（`nano stats`）。
 - **可插拔序列化、管道与可观测性**：内置 Protocol Buffers（默认）与 JSON 序列化器、带版本缓存的路由字典压缩、支持合并广播/组播的会话分组、上下行消息管道、指标采集钩子（`WithMetrics`）以及 `/healthz` / `/readyz` / `/stats` 探针端点（`WithHealthAddr`）。
 
 ## 架构概览
@@ -54,9 +55,21 @@ Nano 将传输层分帧、消息拦截管道、单协程组件执行引擎与可
 
 ## 安装
 
+安装 Go 框架库：
+
 ```bash
 go get github.com/nano-ecosystem/nano
 ```
+
+你还可以选装官方零依赖 `nano` CLI，用于快速初始化项目、本地编排多节点集群（`nano dev`）以及查看实时 `/stats`（`nano stats`）：
+
+```bash
+go install github.com/nano-ecosystem/nano/cmd/nano@latest
+nano init --template cluster --module github.com/acme/mygame mygame
+cd mygame && go mod tidy && nano dev
+```
+
+完整命令列表（`init`、`add`、`dev`、`stats`、`proto`、`template`、`doctor`）请参阅 [Nano CLI 指南](./cli.md)。
 
 ## 快速上手
 
@@ -123,7 +136,7 @@ func main() {
 	)
 
 	nano.Listen(":3250",
-		nano.WithIsWebsocket(true),
+		nano.WithWebSocket(true),
 		nano.WithWSPath("/nano"),
 		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
 		nano.WithSerializer(json.NewSerializer()),
@@ -172,6 +185,7 @@ Nano 原生支持多节点集群部署。Gate 网关节点负责承载客户端 
 | `serialize` | 可插拔 `Serializer` 序列化接口，内置 `protobuf` 与 `json` 实现 |
 | `service` | 实时连接数统计与分布式 Snowflake 会话 ID 生成器 |
 | `mock` | 基于内存的 `NetworkEntity` 测试替身，便于编写处理器单元测试 |
+| `cmd/nano` | 官方零依赖 `nano` CLI 工具（`init`、`add`、`dev`、`stats`、`proto`、`template`、`doctor`） |
 
 ## 文档导航
 
@@ -180,10 +194,11 @@ Nano 原生支持多节点集群部署。Gate 网关节点负责承载客户端 
 | 指南 | 内容概览 |
 | --- | --- |
 | [快速开始](./get_started.md) | 核心概念、组件、处理器、会话、分组及完整聊天室实战 |
+| [Nano CLI](./cli.md) | 项目脚手架（`init`）、代码生成（`add`）、本地集群编排（`dev`）、`stats` 与 `doctor` |
 | [设计模式](./design_patterns.md) | 单协程调度、异步 I/O、`LocalScheduler`、`KeyedQueue`、中间件与管道 |
 | [通信协议](./communication_protocol.md) | 报文分帧、握手协商（`user`、`500`/`501`、`dictVersion`）、心跳与 `Kick` |
 | [路由压缩](./route_compression.md) | 2 字节路由字典编码与基于 SHA-256 `dictVersion` 的重连缓存 |
-| [分布式集群](./clustering.md) | Master/Gate/Backend 拓扑、`Session.Sync`、`Session.Call`、自定义分片、批量推送与 `Discovery` |
+| [分布式集群](./clustering.md) | Coordinator/Gate/Backend 拓扑、`Session.Sync`、`Session.Call`、自定义分片、批量推送与 `Discovery` |
 | [传输层与安全](./transports_and_security.md) | TCP、原生 TCP TLS 1.2+、WS/WSS、单端口混合传输、自定义 `Transport`、连接治理与 `SingleSession` |
 | [可观测性与运维](./observability_and_operations.md) | `MetricsHooks`、`/healthz`/`/readyz`/`/stats`、Kubernetes 部署、优雅退出与 E2E 测试 |
 | [配置参考](./configuration_reference.md) | 完整的 `nano.Option`、`component.Option`、`session` 与 `scheduler` API 参考 |
@@ -204,7 +219,7 @@ Nano 原生支持多节点集群部署。Gate 网关节点负责承载客户端 
 
 - [WebSocket 聊天室](../../examples/demo/chat) — 约 100 行 Go 代码实现的完整聊天服务器
 - [小蝌蚪实时互动 Demo](../../examples/demo/tadpole) — 实时多人浏览器互动示例
-- [分布式集群聊天室](../../examples/cluster) — 多节点 Master、Gate 与 Chat 服务协作示例
+- [分布式集群聊天室](../../examples/cluster) — 多节点 Coordinator、Gate 与 Chat 服务协作示例
 - [自定义远端服务路由](../../examples/customerroute) — 自定义后端分片路由选择示例
 - [Nano 麻将服务器](https://github.com/nano-ecosystem/nanoserver) — 真实生产级多人棋牌游戏后端
 

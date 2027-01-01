@@ -13,9 +13,9 @@ Nano 將用戶端傳輸監聽器與二進位封包編解碼器及元件執行期
 
 | 模式 | 設定方式 | 適用場景 |
 | --- | --- | --- |
-| **純 TCP**（預設） | `nano.WithIsWebsocket(false)` | 原生行動裝置、桌面與 Unity/Unreal 遊戲用戶端。 |
+| **純 TCP**（預設） | `nano.WithWebSocket(false)` | 原生行動裝置、桌面與 Unity/Unreal 遊戲用戶端。 |
 | **原生 TCP + TLS 1.2+** | `nano.WithTLSConfig(cert, key)` | 無須 Sidecar 代理即可強制啟用 TLS 1.2 以上版本的加密 TCP 連線。 |
-| **WebSocket（WS / WSS）** | `nano.WithIsWebsocket(true)` + `nano.WithWSPath("/nano")`（WSS 另加 `WithTLSConfig`） | 瀏覽器、HTML5、Cocos Creator 與小遊戲用戶端。 |
+| **WebSocket（WS / WSS）** | `nano.WithWebSocket(true)` + `nano.WithWSPath("/nano")`（WSS 另加 `WithTLSConfig`） | 瀏覽器、HTML5、Cocos Creator 與小遊戲用戶端。 |
 | **單一連線埠混合 TCP + WS** | `nano.WithHybridTransport(true)` + `nano.WithWSPath("/nano")` | 在同一個監聽連線埠同時服務純 TCP 與 WebSocket 用戶端。 |
 | **可插拔 `cluster.Transport`** | `nano.WithTransport(t)` | 自訂串流傳輸層，例如 KCP、QUIC 或 Unix Domain Socket。 |
 
@@ -119,4 +119,4 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 
 - **自動重複登入踢除**：啟用 `nano.WithSingleSession("duplicate login")` 後，若某個 UID 在該節點上已處於線上狀態，再次綁定同一 UID 時會自動以協定層級的 `packet.Kick` 封包（`{"reason":"duplicate login"}`）踢除舊連線。
 - **手動踢除**：可對特定 Session 呼叫 `s.Kick("maintenance")`，或在 Gate／單機節點上使用 `node.SessionsByUID(uid)` 與 `node.KickByUID(uid, "account suspended")`。
-- **節點間 gRPC TLS**：預設情況下，節點間 gRPC 使用非加密憑證，適用於受信任的私有 VPC 或 Docker 內部網路。在零信任環境中，請透過 `nano.WithGrpcOptions(grpc.WithTransportCredentials(creds))` 傳入 mTLS 憑證。
+- **節點間 gRPC TLS**：預設情況下，節點間 gRPC 使用非加密憑證，適用於受信任的私有 VPC 或 Docker 內部網路。在零信任環境中，請透過 `nano.WithGRPCOptions(grpc.WithTransportCredentials(creds))` 傳入 mTLS 憑證。

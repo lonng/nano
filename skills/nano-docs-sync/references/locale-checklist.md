@@ -1,19 +1,20 @@
 # 6-Locale Documentation & Website Checklist
 
-## Canonical 8 User Guides
+## Canonical 9 User Guides
 
-Each of these 8 files must exist in `docs/` (English) and in all 5 localized directories (`docs/zh-CN/`, `docs/zh-TW/`, `docs/ja/`, `docs/ko/`, `docs/es/`), plus `README.md` at repo root and in each locale directory:
+Each of these 9 files must exist in `docs/` (English) and in all 5 localized directories (`docs/zh-CN/`, `docs/zh-TW/`, `docs/ja/`, `docs/ko/`, `docs/es/`), plus `README.md` at repo root and in each locale directory:
 
 | File | `group` | `order` |
 | --- | --- | --- |
-| `get_started.md` | `start` | `1` |
-| `design_patterns.md` | `start` | `2` |
-| `communication_protocol.md` | `protocol` | `1` |
-| `route_compression.md` | `protocol` | `2` |
-| `clustering.md` | `production` | `1` |
-| `transports_and_security.md` | `production` | `2` |
-| `observability_and_operations.md` | `production` | `3` |
-| `configuration_reference.md` | `reference` | `1` |
+| `get_started.md` | `start` | `10` |
+| `cli.md` | `start` | `15` |
+| `design_patterns.md` | `start` | `20` |
+| `communication_protocol.md` | `protocol` | `10` |
+| `route_compression.md` | `protocol` | `20` |
+| `clustering.md` | `production` | `10` |
+| `transports_and_security.md` | `production` | `20` |
+| `observability_and_operations.md` | `production` | `30` |
+| `configuration_reference.md` | `reference` | `10` |
 
 ## Relative Link Rules
 

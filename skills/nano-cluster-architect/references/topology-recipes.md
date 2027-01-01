@@ -1,6 +1,6 @@
 # Cluster Topology & Production Recipes
 
-## 1. Deterministic Sharding (`WithCustomerRemoteServiceRoute`)
+## 1. Deterministic Sharding (`WithRemoteServiceRoute`)
 
 Route requests for a sharded service (`room`) deterministically across backend replicas using session state or UID:
 
@@ -26,15 +26,15 @@ routeFn := func(service string, s *session.Session, members []*cluster.Member) *
 }
 
 nano.Listen(serviceAddr,
-	nano.WithAdvertiseAddr(masterAddr),
+	nano.WithAdvertiseAddr(coordinatorAddr),
 	nano.WithClientAddr(clientAddr),
-	nano.WithCustomerRemoteServiceRoute(routeFn),
+	nano.WithRemoteServiceRoute(routeFn),
 )
 ```
 
 ## 2. Pluggable Service Discovery (`cluster.Discovery`)
 
-Replace Nano's built-in Master node with etcd, Consul, NATS, or Kubernetes by implementing `cluster.Discovery` (`cluster/discovery.go`) and passing `nano.WithDiscovery(d)`:
+Replace Nano's built-in Coordinator node with etcd, Consul, NATS, or Kubernetes by implementing `cluster.Discovery` (`cluster/discovery.go`) and passing `nano.WithDiscovery(d)`:
 
 ```go
 type Discovery interface {

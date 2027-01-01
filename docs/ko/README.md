@@ -32,7 +32,8 @@ Nano는 실시간 멀티플레이어 게임, 소셜 게임, 모바일 게임 백
 - **컴포넌트 기반 아키텍처**: 라이프사이클 훅(`Init`, `AfterInit`, `BeforeShutdown`, `Shutdown`), 래핑 방식 미들웨어(`WithMiddleware`), 통합 오류 처리(`WithErrorHandler`), 리플렉션 기반 자동 라우트 탐색 기능을 갖춘 재사용 가능한 컴포넌트로 핸들러를 구성합니다.
 - **순차적 로직 스케줄링**: 기본적으로 모든 핸들러와 타이머가 단일 메인 로직 고루틴에서 순차적으로 실행되어 게임 로직의 락 경합을 제거합니다. 동시성 워크로드가 필요한 경우 컴포넌트별 `scheduler.LocalScheduler` 라우팅과 `scheduler.KeyedQueue`를 선택적으로 활용할 수 있습니다.
 - **유연한 전송 계층 및 연결 거버넌스**: 순수 TCP(일반 및 TLS), WebSocket(WS/WSS), 단일 포트 TCP+WebSocket 멀티플렉싱(`WithHybridTransport`), 확장 가능한 `cluster.Transport`(KCP/QUIC 지원), 최대 연결 수 제한(`WithMaxConnections`), 핸드셰이크 타임아웃, IP 필터링을 기본 제공합니다.
-- **내장 클러스터링**: 단일 서버에서 분산 클러스터(내장 Master 또는 확장 가능한 `cluster.Discovery`, Gate, Backend 노드)로 손쉽게 확장할 수 있으며, 고정 세션 라우팅(Sticky Session Routing), 세션 동기화(`s.Sync`), 세션 범위 요청-응답 RPC(`s.Call`), Gate 간 일괄 푸시, 서버 주도 연결 종료(`s.Kick`)를 지원합니다.
+- **내장 클러스터링**: 단일 서버에서 분산 클러스터(내장 Coordinator 또는 확장 가능한 `cluster.Discovery`, Gate, Backend 노드)로 손쉽게 확장할 수 있으며, 고정 세션 라우팅(Sticky Session Routing), 세션 동기화(`s.Sync`), 세션 범위 요청-응답 RPC(`s.Call`), Gate 간 일괄 푸시, 서버 주도 연결 종료(`s.Kick`)를 지원합니다.
+- **외부 의존성 없는 공식 CLI (`nano`)**: 단독 또는 클러스터 프로젝트를 스캐폴딩하고(`nano init`), 컴포넌트와 노드를 생성하며(`nano add`), `/readyz` 준비 상태 확인과 핫 리로드로 로컬 멀티 노드 토폴로지를 실행하고(`nano dev`), 실시간 `/stats`를 점검합니다(`nano stats`).
 - **확장 가능한 직렬화, 파이프라인 및 관측 가능성**: Protocol Buffers(기본값)와 JSON 직렬화기, 버전 관리 기반 라우트 사전 압축, 병합 멀티캐스트/브로드캐스트를 위한 세션 그룹, 인바운드/아웃바운드 파이프라인, 메트릭 훅(`WithMetrics`), `/healthz` · `/readyz` · `/stats` 상태 점검 프로브(`WithHealthAddr`)를 내장하고 있습니다.
 
 ## 아키텍처 개요
@@ -54,9 +55,21 @@ Nano 서버는 하나 이상의 [컴포넌트](./get_started.md#컴포넌트)로
 
 ## 설치
 
+Go 라이브러리를 설치합니다.
+
 ```bash
 go get github.com/nano-ecosystem/nano
 ```
+
+선택적으로 외부 의존성이 없는 공식 `nano` CLI를 설치하여 프로젝트를 스캐폴딩하고, 로컬 멀티 노드 클러스터를 오케스트레이션하며(`nano dev`), 실시간 `/stats`를 점검(`nano stats`)할 수 있습니다.
+
+```bash
+go install github.com/nano-ecosystem/nano/cmd/nano@latest
+nano init --template cluster --module github.com/acme/mygame mygame
+cd mygame && go mod tidy && nano dev
+```
+
+모든 명령어(`init`, `add`, `dev`, `stats`, `proto`, `template`, `doctor`)는 [Nano CLI 가이드](./cli.md)를 참고하십시오.
 
 ## 빠른 시작
 
@@ -123,7 +136,7 @@ func main() {
 	)
 
 	nano.Listen(":3250",
-		nano.WithIsWebsocket(true),
+		nano.WithWebSocket(true),
 		nano.WithWSPath("/nano"),
 		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
 		nano.WithSerializer(json.NewSerializer()),
@@ -172,6 +185,7 @@ Nano는 멀티 노드 클러스터를 기본으로 지원합니다. Gate 노드�
 | `serialize` | `protobuf` 및 `json` 구현체를 포함하는 확장 가능한 `Serializer` 인터페이스 |
 | `service` | 연결 수 집계 및 분산 Snowflake 세션 ID 생성 |
 | `mock` | 핸들러 단위 테스트를 위한 인메모리 `NetworkEntity` 테스트 더블 |
+| `cmd/nano` | 외부 의존성 없는 공식 `nano` CLI (`init`, `add`, `dev`, `stats`, `proto`, `template`, `doctor`) |
 
 ## 문서
 
@@ -180,10 +194,11 @@ Nano는 멀티 노드 클러스터를 기본으로 지원합니다. Gate 노드�
 | 가이드 | 주제 |
 | --- | --- |
 | [시작하기](./get_started.md) | 핵심 개념, 컴포넌트, 핸들러, 세션, 그룹 및 채팅 서버 구축 실습 |
+| [Nano CLI](./cli.md) | 프로젝트 스캐폴딩(`init`), 코드 생성기(`add`), 로컬 클러스터 오케스트레이터(`dev`), `stats` 및 `doctor` |
 | [설계 패턴](./design_patterns.md) | 단일 고루틴 스케줄링, 비동기 I/O, `LocalScheduler`, `KeyedQueue`, 미들웨어 및 파이프라인 |
 | [통신 프로토콜](./communication_protocol.md) | 패킷 프레이밍, 핸드셰이크 협상(`user`, `500`/`501`, `dictVersion`), 하트비트 및 `Kick` |
 | [라우트 압축](./route_compression.md) | 2바이트 사전 라우트 코드 및 SHA-256 `dictVersion` 재연결 캐싱 |
-| [분산 클러스터링](./clustering.md) | Master/Gate/Backend 토폴로지, `Session.Sync`, `Session.Call`, 사용자 정의 샤딩, 일괄 푸시 및 `Discovery` |
+| [분산 클러스터링](./clustering.md) | Coordinator/Gate/Backend 토폴로지, `Session.Sync`, `Session.Call`, 사용자 정의 샤딩, 일괄 푸시 및 `Discovery` |
 | [전송 계층 및 보안](./transports_and_security.md) | TCP, 네이티브 TCP TLS 1.2+, WS/WSS, 하이브리드 TCP+WS, 사용자 정의 `Transport`, 거버넌스 및 `SingleSession` |
 | [관측 가능성 및 운영](./observability_and_operations.md) | `MetricsHooks`, `/healthz`/`/readyz`/`/stats`, Kubernetes 배포, 우아한 종료 및 E2E 테스트 |
 | [설정 레퍼런스](./configuration_reference.md) | 모든 `nano.Option`, `component.Option`, `session`, `scheduler` API 전체 레퍼런스 |
@@ -204,7 +219,7 @@ Nano는 멀티 노드 클러스터를 기본으로 지원합니다. Gate 노드�
 
 - [WebSocket 채팅방](../../examples/demo/chat) — 약 100줄의 Go 코드로 구현한 완전한 채팅 서버
 - [Tadpole 데모](../../examples/demo/tadpole) — 실시간 멀티플레이어 브라우저 데모
-- [분산 클러스터 채팅](../../examples/cluster) — 멀티 노드 Master, Gate, Chat 서비스 구성
+- [분산 클러스터 채팅](../../examples/cluster) — 멀티 노드 Coordinator, Gate, Chat 서비스 구성
 - [사용자 정의 원격 서비스 라우팅](../../examples/customerroute) — 백엔드 샤드 직접 선택 예제
 - [Nano 마작 서버](https://github.com/nano-ecosystem/nanoserver) — 실무 수준의 멀티플레이어 게임 서버 구현체
 
