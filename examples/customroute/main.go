@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"time"
 
 	"github.com/nano-ecosystem/nano"
@@ -17,111 +18,87 @@ import (
 	"github.com/nano-ecosystem/nano/examples/customroute/edge"
 	"github.com/nano-ecosystem/nano/examples/customroute/room"
 	"github.com/nano-ecosystem/nano/session"
-	"github.com/urfave/cli"
+	"github.com/spf13/cobra"
 )
 
-func main() {
-	app := cli.NewApp()
-	app.Name = "NanoCustomRouteDemo"
-	app.Author = "Lonng"
-	app.Email = "heng@lonng.org"
-	app.Description = "Nano custom remote routing demo (Seed + Edge + sharded Domain nodes)"
-	app.Commands = []cli.Command{
-		{
-			Name: "seed",
-			Flags: []cli.Flag{
-				cli.StringFlag{
-					Name:   "listen,l",
-					Usage:  "Seed gRPC service listen address",
-					Value:  "127.0.0.1:34567",
-					EnvVar: "NANO_LISTEN",
-				},
-				cli.StringFlag{
-					Name:   "health-addr",
-					Usage:  "HTTP health and stats listen address",
-					Value:  "",
-					EnvVar: "NANO_HEALTH_ADDR",
-				},
-				cli.StringFlag{
-					Name:   "web-addr",
-					Usage:  "Demo static web UI listen address (empty to disable)",
-					Value:  ":12345",
-					EnvVar: "NANO_WEB_ADDR",
-				},
-			},
-			Action: runSeed,
-		},
-		{
-			Name: "edge",
-			Flags: []cli.Flag{
-				cli.StringFlag{
-					Name:   "seed",
-					Usage:  "Seed node address",
-					Value:  "127.0.0.1:34567",
-					EnvVar: "NANO_SEED",
-				},
-				cli.StringFlag{
-					Name:   "listen,l",
-					Usage:  "Edge gRPC service listen address",
-					Value:  "",
-					EnvVar: "NANO_LISTEN",
-				},
-				cli.StringFlag{
-					Name:   "client-addr",
-					Usage:  "Client listen address",
-					Value:  "",
-					EnvVar: "NANO_CLIENT_ADDR",
-				},
-				cli.Uint64Flag{
-					Name:   "node-id",
-					Usage:  "Unique Snowflake node ID",
-					Value:  2,
-					EnvVar: "NANO_NODE_ID",
-				},
-				cli.StringFlag{
-					Name:   "transport",
-					Usage:  "Client transport mode: ws, tcp, or hybrid",
-					Value:  "ws",
-					EnvVar: "NANO_TRANSPORT",
-				},
-				cli.StringFlag{
-					Name:   "health-addr",
-					Usage:  "HTTP health and stats listen address",
-					Value:  "",
-					EnvVar: "NANO_HEALTH_ADDR",
-				},
-			},
-			Action: runEdge,
-		},
-		{
-			Name: "chat",
-			Flags: []cli.Flag{
-				cli.StringFlag{
-					Name:   "seed",
-					Usage:  "Seed node address",
-					Value:  "127.0.0.1:34567",
-					EnvVar: "NANO_SEED",
-				},
-				cli.StringFlag{
-					Name:   "listen,l",
-					Usage:  "Chat domain service listen address",
-					Value:  "",
-					EnvVar: "NANO_LISTEN",
-				},
-				cli.StringFlag{
-					Name:   "health-addr",
-					Usage:  "HTTP health and stats listen address",
-					Value:  "",
-					EnvVar: "NANO_HEALTH_ADDR",
-				},
-			},
-			Action: runChat,
-		},
+func envString(key, fallback string) string {
+	if v := os.Getenv(key); v != "" {
+		return v
 	}
+	return fallback
+}
+
+func envUint64(key string, fallback uint64) uint64 {
+	if v := os.Getenv(key); v != "" {
+		if n, err := strconv.ParseUint(v, 10, 64); err == nil {
+			return n
+		}
+	}
+	return fallback
+}
+
+func main() {
+	root := &cobra.Command{
+		Use:   "NanoCustomRouteDemo",
+		Short: "Nano custom remote routing demo (Seed + Edge + sharded Domain nodes)",
+	}
+	root.AddCommand(newSeedCmd(), newEdgeCmd(), newChatCmd())
+
 	log.SetFlags(log.LstdFlags | log.Lshortfile)
-	if err := app.Run(os.Args); err != nil {
+	if err := root.Execute(); err != nil {
 		log.Fatalf("Startup server error: %+v", err)
 	}
+}
+
+func newSeedCmd() *cobra.Command {
+	var listen, healthAddr, webAddr string
+	cmd := &cobra.Command{
+		Use:   "seed",
+		Short: "Run the Seed coordinator node",
+		RunE: func(_ *cobra.Command, _ []string) error {
+			return runSeed(listen, healthAddr, webAddr)
+		},
+	}
+	cmd.Flags().StringVarP(&listen, "listen", "l", envString("NANO_LISTEN", "127.0.0.1:34567"), "Seed gRPC service listen address")
+	cmd.Flags().StringVar(&healthAddr, "health-addr", envString("NANO_HEALTH_ADDR", ""), "HTTP health and stats listen address")
+	cmd.Flags().StringVar(&webAddr, "web-addr", envString("NANO_WEB_ADDR", ":12345"), "Demo static web UI listen address (empty to disable)")
+	return cmd
+}
+
+func newEdgeCmd() *cobra.Command {
+	var (
+		seedAddr, listen, clientAddr, transport, healthAddr string
+		nodeID                                              uint64
+	)
+	cmd := &cobra.Command{
+		Use:   "edge",
+		Short: "Run an Edge gateway node with custom remote routing",
+		RunE: func(_ *cobra.Command, _ []string) error {
+			return runEdge(seedAddr, listen, clientAddr, transport, healthAddr, nodeID)
+		},
+	}
+	cmd.Flags().StringVar(&seedAddr, "seed", envString("NANO_SEED", "127.0.0.1:34567"), "Seed node address")
+	cmd.Flags().StringVarP(&listen, "listen", "l", envString("NANO_LISTEN", ""), "Edge gRPC service listen address")
+	cmd.Flags().StringVar(&clientAddr, "client-addr", envString("NANO_CLIENT_ADDR", ""), "Client listen address")
+	cmd.Flags().Uint64Var(&nodeID, "node-id", envUint64("NANO_NODE_ID", 2), "Unique Snowflake node ID")
+	cmd.Flags().StringVar(&transport, "transport", envString("NANO_TRANSPORT", "ws"), "Client transport mode: ws, tcp, or hybrid")
+	cmd.Flags().StringVar(&healthAddr, "health-addr", envString("NANO_HEALTH_ADDR", ""), "HTTP health and stats listen address")
+	return cmd
+}
+
+func newChatCmd() *cobra.Command {
+	var seedAddr, listen, healthAddr string
+	cmd := &cobra.Command{
+		Use:   "chat",
+		Short: "Run a sharded Chat Domain node",
+		RunE: func(_ *cobra.Command, _ []string) error {
+			return runChat(seedAddr, listen, healthAddr)
+		},
+	}
+	cmd.Flags().StringVar(&seedAddr, "seed", envString("NANO_SEED", "127.0.0.1:34567"), "Seed node address")
+	cmd.Flags().StringVarP(&listen, "listen", "l", envString("NANO_LISTEN", ""), "Chat domain service listen address")
+	cmd.Flags().StringVar(&healthAddr, "health-addr", envString("NANO_HEALTH_ADDR", ""), "HTTP health and stats listen address")
+	return cmd
 }
 
 func srcPath() string {
@@ -129,13 +106,12 @@ func srcPath() string {
 	return filepath.Dir(file)
 }
 
-func runSeed(args *cli.Context) error {
-	listen := args.String("listen")
+func runSeed(listen, healthAddr, webAddr string) error {
 	if listen == "" {
 		return errors.New("seed listen address cannot be empty")
 	}
 
-	if webAddr := args.String("web-addr"); webAddr != "" {
+	if webAddr != "" {
 		webDir := filepath.Join(srcPath(), "onemaster", "web")
 		if _, err := os.Stat(webDir); err == nil {
 			log.Println("Nano seed node web directory:", webDir)
@@ -159,25 +135,20 @@ func runSeed(args *cli.Context) error {
 		nano.WithCodec(codec.JSON()),
 		nano.WithDebug(),
 	}
-	if addr := args.String("health-addr"); addr != "" {
-		opts = append(opts, nano.WithHealthAddr(addr))
+	if healthAddr != "" {
+		opts = append(opts, nano.WithHealthAddr(healthAddr))
 	}
 	nano.Listen(listen, opts...)
 	return nil
 }
 
-func runEdge(args *cli.Context) error {
-	listen := args.String("listen")
+func runEdge(seedAddr, listen, clientAddr, transport, healthAddr string, nodeID uint64) error {
 	if listen == "" {
 		return errors.New("edge listen address cannot be empty")
 	}
-
-	seedAddr := args.String("seed")
 	if seedAddr == "" {
 		return errors.New("seed address cannot be empty")
 	}
-
-	clientAddr := args.String("client-addr")
 	if clientAddr == "" {
 		return errors.New("client address cannot be empty")
 	}
@@ -191,12 +162,12 @@ func runEdge(args *cli.Context) error {
 		nano.WithCheckOrigin(func(_ *http.Request) bool { return true }),
 		nano.WithDebug(),
 		nano.WithRemoteServiceRoute(customRemoteServiceRoute),
-		nano.WithNodeID(args.Uint64("node-id")),
+		nano.WithNodeID(nodeID),
 		nano.WithErrorHandler(func(_ context.Context, s *session.Session, route string, err error) {
 			log.Printf("edge handler error route=%s sid=%d err=%v", route, s.ID(), err)
 		}),
 	}
-	switch args.String("transport") {
+	switch transport {
 	case "tcp":
 		// TCP is the default transport.
 	case "hybrid":
@@ -204,21 +175,18 @@ func runEdge(args *cli.Context) error {
 	default:
 		opts = append(opts, nano.WithWebSocket())
 	}
-	if addr := args.String("health-addr"); addr != "" {
-		opts = append(opts, nano.WithHealthAddr(addr))
+	if healthAddr != "" {
+		opts = append(opts, nano.WithHealthAddr(healthAddr))
 	}
 
 	nano.Listen(listen, opts...)
 	return nil
 }
 
-func runChat(args *cli.Context) error {
-	listen := args.String("listen")
+func runChat(seedAddr, listen, healthAddr string) error {
 	if listen == "" {
 		return errors.New("chat listen address cannot be empty")
 	}
-
-	seedAddr := args.String("seed")
 	if seedAddr == "" {
 		return errors.New("seed address cannot be empty")
 	}
@@ -231,8 +199,8 @@ func runChat(args *cli.Context) error {
 		nano.WithCodec(codec.JSON()),
 		nano.WithDebug(),
 	}
-	if addr := args.String("health-addr"); addr != "" {
-		opts = append(opts, nano.WithHealthAddr(addr))
+	if healthAddr != "" {
+		opts = append(opts, nano.WithHealthAddr(healthAddr))
 	}
 
 	nano.Listen(listen, opts...)

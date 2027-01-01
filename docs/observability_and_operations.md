@@ -59,7 +59,7 @@ nano.WithMetrics(&cluster.MetricsHooks{
 })
 ```
 
-You can also inspect global scheduler backpressure at any time with `scheduler.QueueLen()` and live connection counts with `service.Connections.Count()`. Reusable Prometheus and OpenTelemetry exporters belong in the [Nano Ecosystem](https://github.com/nano-ecosystem) organization.
+You can also inspect global scheduler backpressure at any time with `scheduler.QueueLen()` and live connection counts with `session.Connections.Count()`. Reusable Prometheus and OpenTelemetry exporters belong in the [Nano Ecosystem](https://github.com/nano-ecosystem) organization.
 
 ## Graceful Shutdown Sequence
 
@@ -68,9 +68,9 @@ When a Nano process receives `SIGINT`, `SIGQUIT`, or `SIGTERM` (or when `nano.Sh
 1. Sets `ready = false` so `/readyz` immediately returns `503 Service Unavailable` and load balancers stop routing new traffic.
 2. Runs component `BeforeShutdown()` and `Shutdown()` hooks in reverse registration order.
 3. Stops cluster heartbeat goroutines.
-4. On Edge/Unified nodes, drains active client sessions, delivers `SessionClosed` to all visited Domain nodes, and closes client connections.
+4. On Edge/Unified nodes, drains active client sessions, delivers `SessionClosed` to all visited Domain nodes (triggering same-lane `component.SessionCloser` cleanup), and closes client connections.
 5. Unregisters the node from the Seed node (or external `cluster.Discovery`).
-6. Closes outbound gRPC connection pools, client listeners, HTTP health server, and calls `grpc.Server.GracefulStop()`.
+6. Closes outbound gRPC connection pools, client listeners, HTTP health server, calls `grpc.Server.GracefulStop()`, and drains component scheduler lanes alongside `scheduler.Close()`.
 
 ## Kubernetes Deployment Example
 

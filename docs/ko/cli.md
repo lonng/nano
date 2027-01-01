@@ -65,7 +65,7 @@ nano stats --watch 2s
 | --- | --- |
 | `nano init [flags] <dir>` | 내장 또는 사용자 정의 템플릿으로 새 Nano 프로젝트를 스캐폴딩합니다 |
 | `nano template list` / `export` | 내장 템플릿 목록을 조회하거나 로컬 커스터마이징을 위해 내보냅니다 |
-| `nano add component [flags] <Name>` | Nano 컴포넌트(`component.Base` + 핸들러 + 단위 테스트)를 생성합니다 |
+| `nano add component [flags] <Name>` | Nano 컴포넌트(`component.Base` + 3인자 핸들러 + `nanotest` 단위 테스트)를 생성합니다 |
 | `nano add node [flags] <name>` | `seed`, `edge` 또는 `domain` 진입점을 추가하고 `nano.yaml`을 업데이트합니다 |
 | `nano dev [flags]` | `/readyz` 준비 상태 확인 및 핫 리로드와 함께 `nano.yaml` 토폴로지를 로컬에서 빌드·실행합니다 |
 | `nano stats [flags] [addr...]` | `nano.yaml` 노드 또는 명시적 주소 전반의 `/healthz`, `/readyz`, `/stats`를 조회합니다 |
@@ -82,9 +82,9 @@ Nano에는 CI 검증을 거친 3개의 내장 템플릿이 포함되어 있습�
 
 | 템플릿 | 모드 | 포함 구성 |
 | --- | --- | --- |
-| `unified` (기본값) | `unified` | 단일 프로세스 **Unified** 하이브리드 TCP + WebSocket 노드, 로깅 미들웨어, 통합 오류 핸들러, `/healthz`/`/readyz`/`/stats`, `nano.yaml`, `AGENTS.md`, `mock` 기반 단위 테스트 |
-| `cluster` | `cluster` | 고유 Edge `node_id`, `Session.Sync`, `nano.yaml`, `Dockerfile`, `docker-compose.yml`, 단위 테스트를 갖춘 멀티 노드 **Seed + Edge + Room Domain** 토폴로지 |
-| `ws-chat` | `unified` | 내장 브라우저 디버그 클라이언트가 포함된 최소 WebSocket 채팅 Unified 노드 |
+| `unified` (기본값) | `unified` | 단일 프로세스 **Unified** 하이브리드 TCP + WebSocket 노드, `nano.WithCodec`, `component.SessionCloser`, 로깅 미들웨어, 통합 오류 핸들러, `/healthz`/`/readyz`/`/stats`, `nano.yaml`, `AGENTS.md`, `nanotest` 기반 단위 테스트 |
+| `cluster` | `cluster` | 고유 Edge `node_id`, 자동 더티 세션 동기화, `component.SessionCloser`, `nano.yaml`, `Dockerfile`, `docker-compose.yml`, `nanotest` 기반 단위 테스트를 갖춘 멀티 노드 **Seed + Edge + Room Domain** 토폴로지 |
+| `ws-chat` | `unified` | 내장 브라우저 디버그 클라이언트와 `nanotest` 테스트가 포함된 최소 WebSocket 채팅 Unified 노드(`nano.WithComponent` + `codec.JSON()`) |
 
 ### 주요 플래그
 
@@ -96,7 +96,7 @@ nano init --template ws-chat --no-ai ./quick-demo
 
 - `--template <name>`: 내장 템플릿 이름(`unified`, `cluster`, `ws-chat`).
 - `--module <path>`: `go.mod`와 `nano.yaml`에 기록할 Go 모듈 경로(기본값은 디렉터리 이름).
-- `--serializer <json|protobuf>`: 기본 페이로드 직렬화기(기본값 `json`).
+- `--serializer <json|protobuf>`: `nano.WithCodec(codec.JSON())` 또는 `nano.WithCodec(codec.Protobuf())`로 연결되는 기본 페이로드 코덱(스캐폴딩된 프로젝트의 기본값은 `json`).
 - `--no-ai`: 프로젝트 수준의 `AGENTS.md` 생성을 건너뜁니다.
 - `--template-dir <path>`: 내장 템플릿 대신 사용자 정의 로컬 템플릿 디렉터리에서 렌더링합니다.
 - `--force`: 비어 있지 않은 디렉터리에도 스캐폴딩을 허용합니다.
@@ -157,7 +157,7 @@ nodes:
 
 ### `nano add component`
 
-`component.Base`를 임베딩하는 즉시 등록 가능한 컴포넌트와 `mock.NewNetworkEntity` 기반 단위 테스트를 함께 생성합니다.
+`component.Base`를 임베딩하고 표준 3인자 핸들러를 갖춘 즉시 등록 가능한 컴포넌트와 `nanotest`(`nanotest.NewSession` 및 `nanotest.NewRequestContext`) 기반 단위 테스트를 함께 생성합니다.
 
 ```bash
 nano add component MatchMaker
@@ -170,7 +170,7 @@ nano add component MatchMaker
 
 ### `nano add node`
 
-`cmd/<name>/main.go`를 생성하고, 충돌하지 않는 포트, 적절한 `depends_on`, 그리고 Edge 노드의 경우 자동으로 증가된 Snowflake `node_id`를 포함하여 `nano.yaml`에 노드를 추가합니다.
+`cmd/<name>/main.go`(`nano.WithCodec`, `nano.WithRegistry`, Edge용 `nano.WithNodeID` 포함)를 생성하고, 충돌하지 않는 포트, 적절한 `depends_on`, 그리고 Edge 노드의 경우 자동으로 증가된 Snowflake `node_id`를 포함하여 `nano.yaml`에 노드를 추가합니다.
 
 ```bash
 nano add node --role domain chat
@@ -248,6 +248,7 @@ edge-1  edge    127.0.0.1:28081  ready   42     42        0      3        -
 
 ## 다음 단계
 
-- [시작하기](./get_started.md)에서 컴포넌트, 핸들러, 세션, 그룹을 더 깊이 살펴보십시오.
-- [분산 클러스터링](./clustering.md)에서 샤딩, `Session.Call`, `Session.Sync`, 확장 가능한 `cluster.Discovery` 구성 방법을 확인하십시오.
+- [시작하기](./get_started.md)에서 컴포넌트, 3인자 핸들러, 세션, 그룹을 더 깊이 살펴보십시오.
+- [설계 패턴](./design_patterns.md)에서 4계층 스케줄링, `scheduler.Async`/`Result`, `scheduler.Actor`, 위치 투명한 `Session.Call`을 학습하십시오.
+- [분산 클러스터링](./clustering.md)에서 샤딩, `Session.Call`, 자동 더티 동기화(`Session.SyncIfDirty` / `Session.Sync`), 확장 가능한 `cluster.Discovery` 구성 방법을 확인하십시오.
 - [관측 가능성 및 운영](./observability_and_operations.md)에서 Kubernetes 프로브 및 컨테이너 기반 E2E 테스트를 살펴보십시오.

@@ -15,10 +15,10 @@ Nano implementa una **Unified Node Architecture**: cada proceso ejecuta el mismo
 
 | Rol | Configuración | Responsabilidad |
 | --- | --- | --- |
-| **Unified** | `nano.Listen(addr, nano.WithComponents(...))` (o añade `nano.WithSeed()` + `nano.WithClientAddr(...)` para escalado elástico) | Ejecuta la entrada de clientes y todos los componentes de dominio dentro de un solo proceso. En el modo predeterminado, no se inicia ningún servidor gRPC y las llamadas se despachan localmente sin sobrecarga de serialización. |
-| **Seed** | `nano.WithSeed()` | Plano de control de clúster integrado: mantiene la membresía del clúster, difunde actualizaciones `NewMember` / `DelMember`, supervisa los heartbeats de los pares (expulsión tras `4 * Heartbeat`) y autorrecupera los pares tras un reinicio del Seed. No transporta tráfico de negocio y puede sustituirse por completo mediante `nano.WithDiscovery`. |
+| **Unified** | `nano.Listen(addr, nano.WithRegistry(...))` / `nano.WithComponent(...)` (o añade `nano.WithSeed()` + `nano.WithClientAddr(...)` para escalado elástico) | Ejecuta la entrada de clientes y todos los componentes de dominio dentro de un solo proceso. En el modo predeterminado, no se inicia ningún servidor gRPC y `s.Call` despacha localmente al carril del planificador del componente de destino sin sobrecarga RPC. |
+| **Seed** | `nano.WithSeed()` | Plano de control de clúster integrado: mantiene la membresía del clúster, difunde actualizaciones `NewMember` / `DelMember`, supervisa los heartbeats de los pares (expulsión tras `4 * Heartbeat`, hook opcional `nano.WithOnMemberRemoved`) y autorrecupera los pares tras un reinicio del Seed. No transporta tráfico de negocio y puede sustituirse por completo mediante `nano.WithDiscovery`. |
 | **Edge** | `nano.WithSeedAddr(seed)` (o `nano.WithDiscovery`) + `nano.WithClientAddr(addr)` | Entrada de transporte con estado orientada a clientes que termina conexiones TCP, TLS, WebSocket, WSS, híbridas o `cluster.Transport` personalizadas. Gestiona handshakes y heartbeats, asigna IDs de sesión Snowflake, reenvía rutas remotas por gRPC y distribuye difusiones `HandleBatchPush`. |
-| **Domain** | `nano.WithSeedAddr(seed)` (o `nano.WithDiscovery`) + `nano.WithComponents(...)` (sin `ClientAddr`) | Nodo interno del clúster que aloja componentes de dominio con o sin estado (`Room`, `Match`, `Inventory`, `Chat`) que responden, envían eventos push y colaboran de forma transparente a través de los nodos Edge de origen. |
+| **Domain** | `nano.WithSeedAddr(seed)` (o `nano.WithDiscovery`) + `nano.WithRegistry(...)` / `nano.WithComponent(...)` (sin `ClientAddr`) | Nodo interno del clúster que aloja componentes de dominio con o sin estado (`Room`, `Match`, `Inventory`, `Chat`) que responden, envían eventos push y colaboran de forma transparente a través de los nodos Edge de origen. |
 
 > [!IMPORTANT]
 > Al ejecutar múltiples nodos Edge, asigna a cada Edge un ID de nodo Snowflake único mediante `nano.WithNodeID(id)` para garantizar IDs de sesión globalmente únicos en todo el clúster.
@@ -26,7 +26,7 @@ Nano implementa una **Unified Node Architecture**: cada proceso ejecuta el mismo
 ## Topologías de despliegue admitidas
 
 1. **Unified (pila completa en un solo proceso)**: Un único proceso atiende tanto las conexiones de clientes como todos los componentes de dominio sin sobrecarga de gRPC. Ideal para desarrollo local, juegos independientes o despliegues particionados de un reino por proceso.
-2. **Elastic Unified (inicio en un solo proceso, listo para escalar)**: Combina `nano.WithSeed()` + `nano.WithClientAddr(addr)` + `nano.WithComponents(...)` en un solo proceso. Ejecuta inicialmente un único binario y acopla después nodos `Edge` o `Domain` adicionales apuntando a su `ServiceAddr` en cuanto crezca el tráfico.
+2. **Elastic Unified (inicio en un solo proceso, listo para escalar)**: Combina `nano.WithSeed()` + `nano.WithClientAddr(addr)` + `nano.WithRegistry(...)` (o `nano.WithComponent(...)`) en un solo proceso. Ejecuta inicialmente un único binario y acopla después nodos `Edge` o `Domain` adicionales apuntando a su `ServiceAddr` en cuanto crezca el tráfico.
 3. **Seed Cluster (clúster de tres capas sin dependencias externas)**: Plano de control `Seed` dedicado + entrada `Edge` escalada horizontalmente + nodos `Domain` particionados horizontalmente que se comunican directamente sobre una malla gRPC.
 4. **Discovery Mesh (clúster nativo en la nube / sin Seed)**: Omite por completo el nodo `Seed` integrado y configura `nano.WithDiscovery(d)` (etcd, Consul, NATS o endpoints de Kubernetes) en todos los nodos `Edge` y `Domain`.
 
@@ -47,7 +47,7 @@ nano.Listen("seed:24560",
 nano.Listen("room-1:24562",
 	nano.WithSeedAddr("seed:24560", 500*time.Millisecond),
 	nano.WithLabel("room-1"),
-	nano.WithComponents(roomComponents),
+	nano.WithComponent(&Room{}),
 	nano.WithHealthAddr(":28082"),
 )
 
@@ -55,15 +55,15 @@ nano.Listen("room-1:24562",
 nano.Listen("edge-1:24561",
 	nano.WithSeedAddr("seed:24560", 500*time.Millisecond),
 	nano.WithClientAddr(":24590"),
-	nano.WithHybridTransport(true),
+	nano.WithHybridTransport(),
 	nano.WithNodeID(1),
 	nano.WithLabel("edge-1"),
-	nano.WithComponents(edgeComponents),
+	nano.WithRegistry(edgeRegistry),
 	nano.WithHealthAddr(":28081"),
 )
 ```
 
-## Espejo auténtico de sesión y `Session.Sync()`
+## Espejo auténtico de sesión y `Session.Sync()` automático
 
 Cuando un nodo Edge reenvía una solicitud o notificación de cliente a un nodo Domain, Nano refleja la identidad auténtica del cliente en el `*session.Session` del nodo Domain:
 
@@ -71,28 +71,29 @@ Cuando un nodo Edge reenvía una solicitud o notificación de cliente a un nodo 
 - `s.UID()` refleja el ID de usuario vinculado.
 - `s.RemoteAddr()` devuelve la dirección de red real del cliente (no `0.0.0.0:0`).
 
-Si un nodo Domain vincula un UID (`s.Bind(uid)`) o actualiza estado clave-valor en la sesión (`s.Set("tier", "vip")`) que debe persistirse de vuelta en el nodo Edge de origen, llama a **`s.Sync()`**:
+Cada vez que un manejador de un nodo Domain vincula un UID (`s.Bind(uid)`) o actualiza el estado clave-valor de la sesión (`s.Set`, `s.Delete`, `s.Restore`, `s.Clear`), la sesión se marca como modificada (*dirty*) y Nano invoca automáticamente **`s.SyncIfDirty()`** al finalizar el manejador para persistir esos cambios de vuelta en el nodo Edge de origen. Solo necesitas llamar manualmente a **`s.Sync()`** si deseas sincronizar cambios de inmediato a mitad del manejador (por ejemplo, antes de una llamada aguas abajo) o desde un temporizador o callback asíncrono:
 
 ```go
-func (r *Room) Join(s *session.Session, req *JoinReq) error {
+func (r *Room) Join(ctx context.Context, s *session.Session, req *JoinReq) (*JoinResp, error) {
 	if err := s.Bind(req.UID); err != nil {
-		return err
+		return nil, err
 	}
 	s.Set("room", req.Room)
-	if err := s.Sync(); err != nil {
-		return err
-	}
-	return s.Response(&JoinResp{UID: s.UID()})
+	// Nano invoca s.SyncIfDirty() automáticamente cuando termina este manejador.
+	return &JoinResp{UID: s.UID()}, nil
 }
 ```
 
-## RPC entre servicios en el ámbito de la sesión: `Session.Call` frente a `Session.RPC`
+## Llamadas y notificaciones transparentes a la ubicación: `Session.Call` frente a `Session.Notify`
 
-Todas las llamadas entre nodos en Nano permanecen vinculadas a un `*session.Session`, conservando la propiedad del usuario, la afinidad de enrutamiento y la limpieza del ciclo de vida:
+Todas las llamadas entre servicios en Nano permanecen vinculadas a un `*session.Session`, conservando la propiedad del usuario, la afinidad de enrutamiento y la limpieza del ciclo de vida —tanto si el componente de destino se ejecuta en el mismo proceso como en un nodo Domain remoto:
 
 ### Solicitud-respuesta síncrona (`s.Call`)
 
-Utiliza `s.Call(ctx, route, req, &resp)` cuando necesites una respuesta tipada o un error remoto estructurado desde otro servicio (Edge -> Domain o Domain -> Domain):
+Utiliza `s.Call(ctx, route, req, &resp)` cuando necesites una respuesta tipada o un error estructurado desde otro componente (en proceso Unified, Edge -> Domain o Domain -> Domain):
+
+- **Destino local**: Despacha al carril del planificador configurado del componente de destino (ejecutándose en línea si ya está en el mismo carril para evitar auto-interbloqueos), conservando exactamente el mismo aislamiento serie que las llamadas remotas.
+- **Destino remoto**: Reenvía sobre gRPC anclado a la identidad de esta sesión, su UID vinculado y su enrutador persistente.
 
 ```go
 var resp ComputeResp
@@ -102,13 +103,13 @@ if err != nil {
 }
 ```
 
-### Notificación de disparo y olvido (`s.RPC`)
+### Notificación de disparo y olvido (`s.Notify`)
 
-Utiliza `s.RPC(route, payload)` para notificaciones asíncronas que no devuelven una carga útil de respuesta. Los errores de enrutamiento y transporte se devuelven directamente al invocador:
+Utiliza `s.Notify(route, payload)` para notificaciones asíncronas que no devuelven una carga útil de respuesta. Los errores de enrutamiento y transporte se devuelven directamente al invocador:
 
 ```go
-if err := s.RPC("audit.RecordLogin", &LoginEvent{UID: s.UID()}); err != nil {
-	log.Printf("audit RPC failed: %v", err)
+if err := s.Notify("audit.RecordLogin", &LoginEvent{UID: s.UID()}); err != nil {
+	log.Printf("audit notify failed: %v", err)
 }
 ```
 
@@ -153,9 +154,9 @@ Cuando un componente Domain llama a `group.Broadcast(route, v)` o `group.Multica
 
 ## Recuperación ante fallos y limpieza ordenada
 
-- **Conmutación por error ante caída de un nodo Domain**: Cuando un nodo Domain deja de enviar heartbeats durante `4 * Heartbeat`, el nodo Seed lo expulsa y difunde `DelMember` a todos los pares. Cada Edge invalida automáticamente las asociaciones persistentes obsoletas en `s.Router()` que apunten a la dirección caída, permitiendo que las sesiones activas se reenruten de forma transparente a los nodos Domain operativos.
+- **Conmutación por error ante caída de un nodo Domain**: Cuando un nodo Domain deja de enviar heartbeats durante `4 * Heartbeat`, el nodo Seed lo expulsa (invocando cualquier hook configurado mediante `nano.WithOnMemberRemoved`) y difunde `DelMember` a todos los pares. Cada Edge invalida automáticamente las asociaciones persistentes obsoletas en `s.Router()` que apunten a la dirección caída, permitiendo que las sesiones activas se reenruten de forma transparente a los nodos Domain operativos.
 - **Autorrecuperación ante reinicio del Seed**: Los nodos Edge y Domain existentes siguen enviando heartbeats periódicos y se registran automáticamente de nuevo cuando el nodo Seed se reinicia, sin cortar las conexiones activas de los clientes.
-- **Propagación en cascada de `SessionClosed`**: Cuando un cliente se desconecta —o cuando un Edge recibe `SIGTERM` y ejecuta `Node.Shutdown()`—, Nano entrega `SessionClosed` únicamente a los nodos Domain visitados por esa sesión, y los nodos Domain propagan `SessionClosed` a cualquier par aguas abajo en `s.Router()`, garantizando cero fugas de sesiones en cadenas de llamadas de varios saltos.
+- **Propagación en cascada de `SessionClosed` y limpieza en el mismo carril**: Cuando un cliente se desconecta —o cuando un Edge recibe `SIGTERM` y ejecuta `Node.Shutdown()`—, Nano entrega `SessionClosed` únicamente a los nodos Domain visitados por esa sesión, y los nodos Domain propagan `SessionClosed` a cualquier par aguas abajo en `s.Router()`, garantizando cero fugas de sesiones en cadenas de llamadas de varios saltos. En cada nodo, los componentes que implementan `component.SessionCloser` reciben `OnSessionClosed(s *session.Session)` exactamente en el mismo carril serie del planificador que sus manejadores de mensajes, permitiendo una limpieza de estado por sesión libre de condiciones de carrera.
 
 ## Descubrimiento de servicios intercambiable (`cluster.Discovery`)
 

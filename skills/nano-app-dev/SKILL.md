@@ -1,15 +1,15 @@
 ---
 name: nano-app-dev
-description: 'Build, configure, and unit-test real-time game servers, chat services, and stateful TCP/WebSocket servers using github.com/nano-ecosystem/nano in Go. Use when creating or modifying Nano components, handlers, sessions, groups, async I/O flows, middlewares, transports, route compression, or handler unit tests.'
+description: 'Build, configure, and unit-test real-time game servers, chat services, and stateful TCP/WebSocket servers using github.com/nano-ecosystem/nano in Go. Use when creating or modifying Nano components, 3-arg context handlers, sessions, groups, 4-tier component schedulers, scheduler.Async/Actor flows, codecs, middlewares, transports, route compression, or nanotest unit tests.'
 ---
 
 # Developing Applications with Nano (`github.com/nano-ecosystem/nano`)
 
-Nano is a Go networking framework built around **components**, a **single-goroutine logic scheduler**, a **compact binary wire protocol**, and a **Unified Node Architecture** (`Unified`, `Seed`, `Edge`, `Domain`) with built-in gRPC clustering.
+Nano is a Go networking framework built around **components**, **4-tier component-bound schedulers** (`Global`, dedicated `Lane`, keyed `KeyedQueue`, and `Concurrent`), a **compact binary wire protocol**, and a **Unified Node Architecture** (`Unified`, `Seed`, `Edge`, `Domain`) with built-in gRPC clustering.
 
 Resolve `references/` paths relative to this skill directory, not the target project directory:
 
-- [Handler, Async & Testing Patterns](references/handler-patterns.md) — valid handler signatures, async `LastMid`/`ResponseMID`, `LocalScheduler`, `KeyedQueue[K]`, `Group`, `Middleware`, `ErrorHandler`, and `mock` unit tests
+- [Handler, Async & Testing Patterns](references/handler-patterns.md) — canonical 3-arg handlers, immutable `ctx`-carried MID (`s.Respond(ctx, v)`), 4-tier schedulers, `component.SessionCloser`, `scheduler.Async`/`Result[T]`/`ThenMap`/`Actor[K, S]`, `Group`, `Middleware`, `ErrorHandler`, and `nanotest` unit tests
 - [Options Cheat Sheet](references/options-cheat-sheet.md) — verified reference of all `nano.Option` and `component.Option` builders
 
 Online canonical references:
@@ -22,7 +22,7 @@ Online canonical references:
 
 ## Scaffolding with the `nano` CLI
 
-When starting a brand-new Nano application or adding components/nodes to an existing `nano.yaml` project, prefer the official Cobra-powered `nano` CLI:
+When starting a brand-new Nano application or adding components/nodes to an existing `nano.yaml` project, prefer the official `spf13/cobra`-powered `nano` CLI:
 
 ```bash
 go install github.com/nano-ecosystem/nano/cmd/nano@latest
@@ -35,16 +35,17 @@ nano stats --watch 2s                                                 # includes
 
 ## Non-Negotiable Rules
 
-1. **Never invent Nano APIs.** Verify every option, method, and signature against [references/options-cheat-sheet.md](references/options-cheat-sheet.md), `go doc github.com/nano-ecosystem/nano`, or the project's resolved module source.
-2. **Never block the global scheduler goroutine.** All component handlers and `scheduler` timers run sequentially on one goroutine by default. Offload database queries, external HTTP/RPC calls, and disk I/O to worker goroutines or `scheduler.KeyedQueue[K]`, then marshal state mutations back via `scheduler.PushTask(...)`.
-3. **Capture `mid := s.LastMid()` before spawning async work.** When replying asynchronously to a client `Request`, capture `mid := s.LastMid()` synchronously inside the handler and reply later using `s.ResponseMID(mid, resp)` inside `scheduler.PushTask`. Never call `s.Response(resp)` from an async goroutine because `LastMid()` advances as soon as another request arrives.
-4. **Match the exact handler signature.** Nano discovers exported component methods only when they match:
-   - `func (c *MyComp) Method(s *session.Session, req *MyReq) error`
-   - `func (c *MyComp) Method(s *session.Session, raw []byte) error`
+1. **Never invent Nano APIs.** Verify every option, method, and signature against [references/options-cheat-sheet.md](references/options-cheat-sheet.md), `go doc github.com/nano-ecosystem/nano`, or the project's resolved module source. Root `nano` stays minimal — invoke session RPCs directly via `s.Call(ctx, route, req, &resp)` / `s.Notify(route, payload)` on `*session.Session` and import async/concurrency primitives (`Async`, `Result[T]`, `ThenMap`, `Lane`, `KeyedQueue[K]`, `Actor[K, S]`, `Do`, `Post`) directly from `scheduler`.
+2. **Never block the global scheduler goroutine.** By default, component handlers and `scheduler` timers (`Every`, `After`, `Repeat`, `ScheduleCondition`) execute sequentially on Nano's single global goroutine. Either assign the component an isolated scheduler (`component.WithDedicatedScheduler()`, `WithUIDScheduler()`, `WithSessionScheduler()`, `WithKeyedScheduler(fn)`, `WithConcurrent()`, or `WithSchedulerResolver(fn)`) or offload slow I/O with `scheduler.Async(ctx, fn)` and handle the result on the originating lane via `.Then(...)` / `scheduler.ThenMap(...)` (or `.Await(ctx)` inside keyed/concurrent lanes).
+3. **Use return values or `s.Respond(ctx, v)` with immutable `ctx`-carried MIDs.** Request handlers returning `(*Resp, error)` (or `([]byte, error)`) send the response automatically. When replying asynchronously or explicitly, pass the handler's `ctx` to `s.Respond(ctx, resp)` — `ctx` carries the immutable request MID (`session.MIDFromContext(ctx)` for tracing/logs), and `s.Context()` cancels automatically when the session closes or is kicked.
+4. **Match the canonical 3-arg handler signature.** Nano discovers exported component methods only when they match:
+   - `func (c *MyComp) Method(ctx context.Context, s *session.Session, req *MyReq) (*MyResp, error)`
+   - `func (c *MyComp) Method(ctx context.Context, s *session.Session, req *MyReq) error`
+   - Raw `[]byte` variants: `[]byte` in place of `*MyReq` and/or `*MyResp`
    Other signatures are silently ignored during registration.
-5. **Always clean up session references on close.** Register a `session.Lifetime.OnClosed` hook (typically in `AfterInit()`) to call `group.Leave(s)` and release per-session application state.
-6. **Choose serializer intentionally.** Protocol Buffers (`serialize/protobuf`) is the default. For JSON clients (browsers / WebSocket demos), explicitly pass `nano.WithSerializer(json.NewSerializer())`.
-7. **Always test concurrent logic with `-race`.** Run `go test -race -count=1 ./...` after every change.
+5. **Clean up per-session state safely on close.** Implement `component.SessionCloser` (`OnSessionClosed(s *session.Session)`) on stateful components so disconnect cleanup runs on the exact same serial scheduler lane as the component's handlers (eliminating races on dedicated/keyed schedulers). Use `session.Lifetime.OnClosed` only for global cross-cutting hooks.
+6. **Choose codec intentionally.** Protocol Buffers (`codec.Protobuf()`) is the default. For JSON clients (browsers / WebSocket demos), explicitly pass `nano.WithCodec(codec.JSON())`.
+7. **Always test concurrent logic with `-race` and `nanotest`.** Use `nanotest.NewSession()` and `nanotest.NewRequestContext(...)` for fast socket-free handler tests, and run `go test -race -count=1 ./...` after every change.
 
 ## Minimal Production-Ready Server Recipe
 
@@ -52,15 +53,16 @@ nano stats --watch 2s                                                 # includes
 package main
 
 import (
+	"context"
 	"log"
 	"net/http"
 	"strings"
 	"time"
 
 	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/codec"
 	"github.com/nano-ecosystem/nano/component"
 	"github.com/nano-ecosystem/nano/pipeline"
-	"github.com/nano-ecosystem/nano/serialize/json"
 	"github.com/nano-ecosystem/nano/session"
 )
 
@@ -82,23 +84,23 @@ func NewRoom() *Room {
 	return &Room{group: nano.NewGroup("lobby")}
 }
 
-func (r *Room) AfterInit() {
-	session.Lifetime.OnClosed(func(s *session.Session) {
-		_ = r.group.Leave(s)
-	})
+// OnSessionClosed implements component.SessionCloser and runs on Room's
+// dedicated scheduler lane, staying race-free with Join and Say.
+func (r *Room) OnSessionClosed(s *session.Session) {
+	_ = r.group.Leave(s)
 }
 
-func (r *Room) Join(s *session.Session, _ []byte) error {
+func (r *Room) Join(ctx context.Context, s *session.Session, _ []byte) (*JoinResp, error) {
 	if err := s.Bind(s.ID()); err != nil {
-		return err
+		return nil, err
 	}
 	if err := r.group.Add(s); err != nil {
-		return err
+		return nil, err
 	}
-	return s.Response(&JoinResp{Code: 0})
+	return &JoinResp{Code: 0}, nil
 }
 
-func (r *Room) Say(s *session.Session, req *ChatReq) error {
+func (r *Room) Say(ctx context.Context, s *session.Session, req *ChatReq) error {
 	return r.group.Broadcast("onChat", &ChatNotice{
 		UID:     s.UID(),
 		Content: req.Content,
@@ -106,27 +108,29 @@ func (r *Room) Say(s *session.Session, req *ChatReq) error {
 }
 
 func main() {
-	comps := &component.Components{}
-	comps.Register(NewRoom(), component.WithName("room"), component.WithNameFunc(strings.ToLower))
-
 	loggingMW := func(next pipeline.HandlerFunc) pipeline.HandlerFunc {
-		return func(s *session.Session, msg *pipeline.Message) error {
+		return func(ctx context.Context, s *session.Session, msg *pipeline.Message) error {
 			start := time.Now()
-			err := next(s, msg)
+			err := next(ctx, s, msg)
 			log.Printf("route=%s uid=%d dur=%s err=%v", msg.Route, s.UID(), time.Since(start), err)
 			return err
 		}
 	}
 
 	nano.Listen(":3250",
-		nano.WithHybridTransport(true), // Single-port TCP + WebSocket
+		nano.WithHybridTransport(), // Single-port TCP + WebSocket
 		nano.WithWSPath("/nano"),
-		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
-		nano.WithSerializer(json.NewSerializer()),
-		nano.WithComponents(comps),
+		nano.WithCheckOrigin(func(_ *http.Request) bool { return true }),
+		nano.WithCodec(codec.JSON()),
+		nano.WithComponent(
+			NewRoom(),
+			component.WithName("room"),
+			component.WithNameFunc(strings.ToLower),
+			component.WithDedicatedScheduler(),
+		),
 		nano.WithMiddleware(loggingMW),
-		nano.WithErrorHandler(func(s *session.Session, route string, err error) {
-			_ = s.Response(&JoinResp{Code: 500})
+		nano.WithErrorHandler(func(ctx context.Context, s *session.Session, route string, err error) {
+			_ = s.Respond(ctx, &JoinResp{Code: 500})
 		}),
 		nano.WithMaxConnections(10000),
 		nano.WithHandshakeTimeout(10*time.Second),
@@ -140,10 +144,13 @@ func main() {
 
 | Workload | Recommended Pattern |
 | --- | --- |
-| Fast in-memory state updates (match state, inventory, lobby) | Default global single-goroutine scheduler (lock-free) |
-| Slow I/O (DB query, payment/auth HTTP call) | Capture `mid := s.LastMid()`, run I/O in goroutine or `KeyedQueue[int64]`, reply via `scheduler.PushTask` + `s.ResponseMID(mid, resp)` |
-| Per-UID or per-room serialized async tasks | `scheduler.NewKeyedQueue[int64]()` (`Enqueue` / `Submit`, and `Close()` in `Shutdown()`) |
-| High-throughput independent rooms/tables | Attach a `scheduler.LocalScheduler` per room with `component.WithSchedulerName("room_sched")` |
+| Fast shared in-memory state (small lobby, global config) | Default global single-goroutine scheduler (`Global`, lock-free) |
+| Isolated stateful component (lobby, matchmaking, chat room) | `component.WithDedicatedScheduler()` (dedicated `scheduler.Lane`, auto-drained on shutdown) + `component.SessionCloser` |
+| Per-player or per-entity serialized state across CPU cores | `component.WithUIDScheduler()`, `component.WithSessionScheduler()`, or `component.WithKeyedScheduler(fn)` (backed by managed `scheduler.KeyedQueue[string]`) |
+| Stateless, I/O-bound service (auth proxy, REST gateway) | `component.WithConcurrent()` (one goroutine per request) |
+| Custom session-to-lane mapping | `component.WithSchedulerResolver(fn)` returning a `scheduler.Scheduler` (e.g. a room's `*scheduler.Lane` or `actor.Lane(roomID)`) |
+| Slow I/O from a serial lane (DB query, external HTTP/RPC) | `scheduler.Async(ctx, fn)` returning `*scheduler.Result[T]`, chained via `.Then(...)` / `scheduler.ThenMap(...)` + `s.Respond(ctx, resp)` (or `.Await(ctx)` in keyed/concurrent lanes) |
+| Keyed domain entity state machine (matches, rooms, guilds) | `scheduler.Actor[K, S]` (created with `scheduler.NewActor`) using `scheduler.Do`, `Exec`, `Post`, `Delete`, `After`, `Every`, and `Close()` in `Shutdown()` |
 
 ## Verification Loop
 
@@ -156,4 +163,6 @@ go test -race -count=1 ./...
 go build ./...
 ```
 
-For distributed multi-node architectures (Unified Node Architecture: `Unified`, `Seed`, `Edge`, `Domain`, `Session.Sync`, `Session.Call`, sharding, `cluster.Discovery`), load the `nano-cluster-architect` skill.
+For hot-path performance checks, run `go test -run=^$ -bench=. -benchmem ./...`.
+
+For distributed multi-node architectures (Unified Node Architecture: `Unified`, `Seed`, `Edge`, `Domain`, auto dirty sync `Session.SyncIfDirty`, `Session.Sync`, `Session.Call`, `Session.Notify`, sharding, `cluster.Discovery`), load the `nano-cluster-architect` skill.

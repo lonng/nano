@@ -55,7 +55,7 @@ dict := map[string]uint16{
 
 nano.Listen(":3250",
 	nano.WithDictionary(dict),
-	nano.WithComponents(components),
+	nano.WithRegistry(registry),
 )
 ```
 
@@ -63,4 +63,4 @@ nano.Listen(":3250",
 
 - **Configura el diccionario una sola vez al arrancar**: `nano.WithDictionary` rellena la tabla de rutas a nivel de paquete de Nano antes de atender tráfico. Nunca modifiques el mapa después de llamar a `nano.Listen`.
 - **Mantén códigos únicos y estables**: Cada cadena de ruta debe asociarse a un código `uint16` único (`1..65535`). Añade nuevas rutas con IDs libres en lugar de renumerar las existentes durante actualizaciones progresivas.
-- **Combina con Protocol Buffers y coalescencia de escrituras**: Empareja `WithDictionary` con el serializador predeterminado de Protocol Buffers de Nano y `nano.WithWriteFlushInterval` para lograr el máximo rendimiento en sincronizaciones de estado de alta frecuencia.
+- **Combina con Protocol Buffers y coalescencia de escrituras**: Empareja `WithDictionary` con el códec predeterminado de Protocol Buffers de Nano (`codec.Protobuf()`) y `nano.WithWriteFlushInterval` para lograr el máximo rendimiento en sincronizaciones de estado de alta frecuencia.

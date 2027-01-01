@@ -65,7 +65,7 @@ nano stats --watch 2s
 | --- | --- |
 | `nano init [flags] <dir>` | 基于内置或自定义模板初始化新的 Nano 项目 |
 | `nano template list` / `export` | 列出内置模板，或导出模板到本地进行自定义 |
-| `nano add component [flags] <Name>` | 生成 Nano 业务组件（`component.Base` + 处理器 + 单元测试） |
+| `nano add component [flags] <Name>` | 生成 Nano 业务组件（`component.Base` + 三参数处理器 + `nanotest` 单元测试） |
 | `nano add node [flags] <name>` | 新增 `seed`、`edge` 或 `domain` 节点入口并自动更新 `nano.yaml` |
 | `nano dev [flags]` | 在本地编译并运行 `nano.yaml` 拓扑，内置 `/readyz` 就绪门控与热重载 |
 | `nano stats [flags] [addr...]` | 轮询 `nano.yaml` 中所有节点或指定地址的 `/healthz`、`/readyz` 与 `/stats` |
@@ -82,9 +82,9 @@ Nano 内置三个经过 CI 持续验证的项目模板：
 
 | 模板 | 模式 | 包含内容 |
 | --- | --- | --- |
-| `unified`（默认） | `unified` | 单进程 **Unified** 节点，支持单端口 TCP + WebSocket 混合传输、日志中间件、统一错误处理器、`/healthz`/`/readyz`/`/stats`、`nano.yaml`、`AGENTS.md` 以及基于 `mock` 的单元测试 |
-| `cluster` | `cluster` | 多节点 **Seed + Edge + Room Domain** 拓扑，包含唯一 Edge `node_id`、`Session.Sync`、`nano.yaml`、`Dockerfile`、`docker-compose.yml` 与单元测试 |
-| `ws-chat` | `unified` | 极简 WebSocket 聊天室 Unified 节点，内置浏览器调试客户端 |
+| `unified`（默认） | `unified` | 单进程 **Unified** 节点，支持单端口 TCP + WebSocket 混合传输、`nano.WithCodec`、`component.SessionCloser`、日志中间件、统一错误处理器、`/healthz`/`/readyz`/`/stats`、`nano.yaml`、`AGENTS.md` 以及基于 `nanotest` 的单元测试 |
+| `cluster` | `cluster` | 多节点 **Seed + Edge + Room Domain** 拓扑，包含唯一 Edge `node_id`、自动脏会话同步、`component.SessionCloser`、`nano.yaml`、`Dockerfile`、`docker-compose.yml` 与基于 `nanotest` 的单元测试 |
+| `ws-chat` | `unified` | 极简 WebSocket 聊天室 Unified 节点（`nano.WithComponent` + `codec.JSON()`），内置浏览器调试客户端与 `nanotest` 单元测试 |
 
 ### 常用标志
 
@@ -96,7 +96,7 @@ nano init --template ws-chat --no-ai ./quick-demo
 
 - `--template <name>`：内置模板名称（`unified`、`cluster`、`ws-chat`）。
 - `--module <path>`：写入 `go.mod` 与 `nano.yaml` 的 Go 模块路径（默认使用目标目录名）。
-- `--serializer <json|protobuf>`：默认载荷序列化器（默认为 `json`）。
+- `--serializer <json|protobuf>`：通过 `nano.WithCodec(codec.JSON())` 或 `nano.WithCodec(codec.Protobuf())` 装配的默认载荷编解码器（脚手架项目默认为 `json`）。
 - `--no-ai`：跳过生成项目级 `AGENTS.md`。
 - `--template-dir <path>`：使用自定义本地模板目录替代内置模板进行渲染。
 - `--force`：允许在非空目录中生成项目文件。
@@ -157,7 +157,7 @@ nodes:
 
 ### `nano add component`
 
-生成嵌入 `component.Base`、可直接注册的业务组件，以及配套的 `mock.NewNetworkEntity` 单元测试：
+生成嵌入 `component.Base`、采用标准三参数处理器、可直接注册的业务组件，以及配套的 `nanotest` 单元测试（使用 `nanotest.NewSession` 与 `nanotest.NewRequestContext`）：
 
 ```bash
 nano add component MatchMaker
@@ -170,7 +170,7 @@ nano add component MatchMaker
 
 ### `nano add node`
 
-生成 `cmd/<name>/main.go`，并将该节点追加到 `nano.yaml` 中，同时自动分配无冲突端口、合适的 `depends_on` 以及针对 Edge 节点自动递增的 Snowflake `node_id`：
+生成 `cmd/<name>/main.go`（自动装配 `nano.WithCodec`、`nano.WithRegistry`，并为 Edge 节点配置 `nano.WithNodeID`），并将该节点追加到 `nano.yaml` 中，同时自动分配无冲突端口、合适的 `depends_on` 以及针对 Edge 节点自动递增的 Snowflake `node_id`：
 
 ```bash
 nano add node --role domain chat
@@ -248,6 +248,7 @@ edge-1  edge    127.0.0.1:28081  ready   42     42        0      3        -
 
 ## 下一步
 
-- 阅读[快速开始](./get_started.md)，深入了解组件、处理器、会话与分组等核心原语。
-- 阅读[分布式集群](./clustering.md)，掌握自定义分片、`Session.Call`、`Session.Sync` 与可插拔 `cluster.Discovery`。
+- 阅读[快速开始](./get_started.md)，深入了解组件、三参数处理器、会话与分组等核心原语。
+- 阅读[设计模式](./design_patterns.md)，学习四级调度、`scheduler.Async`/`Result`、`scheduler.Actor` 与位置透明的 `Session.Call`。
+- 阅读[分布式集群](./clustering.md)，掌握自定义分片、`Session.Call`、自动脏会话同步（`Session.SyncIfDirty` / `Session.Sync`）与可插拔 `cluster.Discovery`。
 - 阅读[可观测性与运维](./observability_and_operations.md)，了解 Kubernetes 健康探针与容器化 E2E 测试。

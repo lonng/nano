@@ -19,35 +19,38 @@
 [license-badge]: https://img.shields.io/badge/license-MIT-blue.svg
 [license-url]: ../../LICENSE
 
-Nano 是一个轻量级、高性能的 Go 游戏服务器网络框架。它提供清晰的组件化架构、紧凑的二进制通信协议、单协程逻辑调度以及开箱即用的 gRPC 分布式集群能力，让你专注于玩法与业务逻辑，而无需反复编写繁琐的网络底层代码。
+Nano 是一个轻量级、高性能的 Go 游戏服务器网络框架。它提供清晰的组件化架构、紧凑的二进制通信协议、开箱即无竞态（Pit-of-Success）的组件级并发调度以及内置的 gRPC 分布式集群能力，让你专注于玩法与业务逻辑，而无需反复编写繁琐的网络底层代码。
 
 完整在线文档请访问 **[nanogg.dev](https://nanogg.dev)**，或直接在仓库中阅读 [`docs/zh-CN/`](./get_started.md)（支持六种语言）。
 
-Nano 非常适合实时多人在线游戏、社交游戏、手游后端以及各类高并发交互式 WebSocket 服务。
+Nano 非常适合实时多人在线游戏、社交游戏、手游后端以及各类规模的交互式 WebSocket 服务。
 
 欢迎加入社区交流：[Discord](https://discord.gg/eHEDrBH5PV) | [Reddit](https://www.reddit.com/r/nanolabs/)
 
 ## 核心特性
 
-- **组件化架构**：将业务处理函数组织为可复用的组件，提供完整的生命周期钩子（`Init`、`AfterInit`、`BeforeShutdown`、`Shutdown`）、环绕式中间件（`WithMiddleware`）、统一错误处理（`WithErrorHandler`）以及基于反射的自动路由注册。
-- **单协程顺序调度**：默认在单一主逻辑协程中顺序执行所有处理器与定时器，天然消除游戏业务逻辑中的锁竞争；同时提供按组件绑定的 `scheduler.LocalScheduler` 和 `scheduler.KeyedQueue`，满足高并发场景的横向扩展需求。
-- **灵活的传输层与连接治理**：原生支持裸 TCP（明文与 TLS）、WebSocket（WS/WSS）、单端口 TCP+WebSocket 混合复用（`WithHybridTransport`）以及可插拔 `cluster.Transport`（如 KCP/QUIC），并内置最大连接数限制（`WithMaxConnections`）、握手超时控制与 IP 过滤。
-- **Unified Node 架构与内置分布式集群**：既可在单个零 RPC 开销的 **Unified** 进程内运行全部角色，也可通过 gRPC 水平扩展至 **Seed**（或可插拔 `cluster.Discovery`）、**Edge** 与 **Domain** 节点，提供粘性会话路由、会话状态同步（`s.Sync`）、会话级请求-响应 RPC（`s.Call`）、跨 Edge 批量推送及服务端主动踢人（`s.Kick`）。
+- **组件化架构**：将业务处理函数组织为可复用的组件，提供完整的生命周期钩子（`Init`、`AfterInit`、`BeforeShutdown`、`Shutdown`）、同车道断线清理（`component.SessionCloser`）、上下文感知的环绕式中间件（`WithMiddleware`）、统一错误处理（`WithErrorHandler`）以及基于反射的标准三参数路由自动发现。
+- **开箱即无竞态并发与四级调度**：默认在可重启的单一主逻辑协程（`scheduler.Global()`）上顺序执行处理器——天然消除游戏业务逻辑中的锁竞争；也可按组件灵活扩展为专属串行车道（`component.WithDedicatedScheduler()`）、按 Key 串行车道（`component.WithKeyedScheduler`、`WithUIDScheduler`、`WithSessionScheduler`）或无状态并发执行（`component.WithConcurrent()`），并由 `scheduler.Async`/`Result`、`scheduler.KeyedQueue[K]` 与 `scheduler.Actor[K, S]` 提供支撑。
+- **灵活的传输层与连接治理**：原生支持裸 TCP（明文及通过 `WithTLS` 启用的 TLS）、WebSocket（`WithWebSocket`）、单端口 TCP+WebSocket 混合复用（`WithHybridTransport`）、可插拔 `cluster.Transport`（如 KCP/QUIC），并内置最大连接数限制（`WithMaxConnections`）、握手超时控制与 IP 过滤。
+- **Unified Node 架构与内置分布式集群**：既可在单个零 RPC 开销的 **Unified** 进程内运行全部角色，也可通过 gRPC 水平扩展至 **Seed**（或可插拔 `cluster.Discovery`）、**Edge** 与 **Domain** 节点——支持位置透明的 `s.Call`、单向异步通知 `s.Notify`、自动脏会话同步（`s.SyncIfDirty` / `s.Sync`）、粘性会话路由、跨 Edge 批量推送及服务端主动踢人（`s.Kick`）。
 - **官方 CLI（`nano`）**：基于 Cobra（`spf13/cobra`）构建并内置 Shell 自动补全；支持快速初始化 Unified 或集群项目（`nano init`）、生成组件与集群节点（`nano add`）、在本地通过 `/readyz` 就绪门控与热重载运行多节点拓扑（`nano dev`），以及实时查看 `/stats` 状态（`nano stats`）。
-- **可插拔序列化、管道与可观测性**：内置 Protocol Buffers（默认）与 JSON 序列化器、带版本缓存的路由字典压缩、支持合并广播/组播的会话分组、上下行消息管道、指标采集钩子（`WithMetrics`）以及 `/healthz` / `/readyz` / `/stats` 探针端点（`WithHealthAddr`）。
+- **可插拔编解码、管道与可观测性**：通过 `nano.WithCodec` 内置 Protocol Buffers（`codec.Protobuf()`，默认）与 JSON（`codec.JSON()`）编解码器、带版本缓存的路由字典压缩、支持合并组播/广播的会话分组、上下文感知的上下行消息管道、指标采集钩子（`WithMetrics`）以及 `/healthz` / `/readyz` / `/stats` 探针端点（`WithHealthAddr`）。
 
 ## 架构概览
 
-Nano 将传输层分帧、消息拦截管道、单协程组件执行引擎与可选的 gRPC 集群路由清晰解耦：
+Nano 将传输层分帧、消息拦截管道、组件级调度器与可选的 gRPC 集群路由清晰解耦：
 
 ![Nano 架构图](../../media/architecture.svg)
 
-一个 Nano 服务器由一个或多个[组件](./get_started.md#组件)构成，每个组件通过 `<Component>.<Handler>` 路由对外暴露处理方法。当客户端发送请求（Request）或通知（Notify）时，Nano 会解码数据包、执行上行管道钩子、将载荷反序列化为处理器参数类型，并分发至本地调度器执行，或通过 gRPC 转发至远端 Domain 节点：
+一个 Nano 服务器由一个或多个[组件](./get_started.md#组件)构成，每个组件通过 `<Component>.<Handler>` 路由对外暴露处理方法。当客户端发送请求（Request）或通知（Notify）时，Nano 会解码数据包、执行上行管道钩子、通过已配置的 `codec.Codec` 反序列化载荷，并将调用分发至目标组件的调度车道，或通过 gRPC 转发至远端 Domain 节点。
 
-- `*session.Session`：代表已连接的客户端会话，维护连接级状态数据。
-- `*PayloadType` 或 `[]byte`：反序列化后的请求结构体，或原始二进制字节切片。
+处理器采用标准的 Go 三参数签名：
 
-在处理器内部，你可以使用 `s.Response(payload)` 响应客户端、使用 `s.Push("eventName", payload)` 主动推送事件、使用 `s.Call(ctx, "Service.Method", req, &resp)` 或 `s.RPC("Service.Method", payload)` 发起会话级远端服务调用，或使用 `s.Kick("reason")` 优雅踢出客户端。
+- `ctx context.Context`：携带 `*session.Session`、不可变的请求消息 ID（`session.MIDFromContext`）、路由（`session.RouteFromContext`）以及当前活跃的 `scheduler.Scheduler`，并在会话关闭时自动取消。
+- `s *session.Session`：代表已连接的客户端会话，保存并发安全的连接级状态数据。
+- `req *PayloadType` 或 `raw []byte`：反序列化后的请求载荷结构体，或原始网络层二进制字节切片。
+
+在处理器中直接返回 `(*Resp, error)` 即可自动使用 `ctx` 中的不可变消息 ID 回复客户端，也可通过 `s.Respond(ctx, payload)` 显式回复；使用 `s.Push("eventName", payload)` 主动推送服务端事件；使用 `s.Call(ctx, "Service.Method", req, &resp)` 或 `s.Notify("Service.Method", payload)` 位置透明地调用本地或远端服务；使用 `s.Kick("reason")` 优雅踢出客户端。
 
 ## 环境要求
 
@@ -77,12 +80,13 @@ cd mygame && go mod tidy && nano dev
 package main
 
 import (
+	"context"
 	"net/http"
 	"strings"
 
 	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/codec"
 	"github.com/nano-ecosystem/nano/component"
-	"github.com/nano-ecosystem/nano/serialize/json"
 	"github.com/nano-ecosystem/nano/session"
 )
 
@@ -107,68 +111,62 @@ func NewRoom() *Room {
 	return &Room{group: nano.NewGroup("room")}
 }
 
-func (r *Room) AfterInit() {
-	session.Lifetime.OnClosed(func(s *session.Session) {
-		_ = r.group.Leave(s)
-	})
+// OnSessionClosed 在客户端断开时于 Room 自身的调度车道上执行。
+func (r *Room) OnSessionClosed(s *session.Session) {
+	_ = r.group.Leave(s)
 }
 
-func (r *Room) Join(s *session.Session, _ []byte) error {
+func (r *Room) Join(_ context.Context, s *session.Session, _ []byte) (*JoinResponse, error) {
 	if err := s.Bind(s.ID()); err != nil {
-		return err
+		return nil, err
 	}
 	if err := r.group.Add(s); err != nil {
-		return err
+		return nil, err
 	}
-	return s.Response(&JoinResponse{Result: "success"})
+	return &JoinResponse{Result: "success"}, nil
 }
 
-func (r *Room) Message(_ *session.Session, msg *UserMessage) error {
+func (r *Room) Message(_ context.Context, _ *session.Session, msg *UserMessage) error {
 	return r.group.Broadcast("onMessage", msg)
 }
 
 func main() {
-	components := &component.Components{}
-	components.Register(
-		NewRoom(),
-		component.WithName("room"),
-		component.WithNameFunc(strings.ToLower),
-	)
-
 	nano.Listen(":3250",
-		nano.WithWebSocket(true),
+		nano.WithWebSocket(),
 		nano.WithWSPath("/nano"),
-		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
-		nano.WithSerializer(json.NewSerializer()),
-		nano.WithComponents(components),
+		nano.WithCheckOrigin(func(_ *http.Request) bool { return true }),
+		nano.WithCodec(codec.JSON()),
+		nano.WithComponent(
+			NewRoom(),
+			component.WithName("room"),
+			component.WithNameFunc(strings.ToLower),
+		),
 	)
 }
 ```
 
 ### 处理异步耗时任务
 
-请勿在主逻辑协程中直接执行阻塞 I/O（如数据库查询或外部 HTTP 请求）。应当在独立协程中完成耗时操作，再通过 `scheduler.PushTask` 将状态变更安全切回主调度协程：
+切勿在串行调度车道上直接执行阻塞式 I/O（如数据库查询或外部 HTTP 请求）。使用 `scheduler.Async` 发起异步操作，并通过 `.Then(...)` 自动切回**原发起请求的精确调度车道**继续执行——无需手动启动 goroutine、加互斥锁或手动记录 MID：
 
 ```go
-func (m *PlayerManager) Login(s *session.Session, req *LoginRequest) error {
-	go func() {
-		player, err := db.QueryPlayer(req.PlayerID)
-		scheduler.PushTask(func() {
-			if err != nil {
-				_ = s.Response(&LoginResponse{Error: err.Error()})
-				return
-			}
-			m.players[player.ID] = player
-			_ = s.Push("Player.LoginSuccess", &LoginResponse{Player: player})
-		})
-	}()
+func (m *PlayerManager) Login(ctx context.Context, s *session.Session, req *LoginRequest) error {
+	scheduler.Async(ctx, func(ctx context.Context) (*Player, error) {
+		return db.QueryPlayer(ctx, req.PlayerID)
+	}).Then(func(player *Player, err error) error {
+		if err != nil {
+			return err // 自动在当前调度车道上交由 nano.WithErrorHandler 处理
+		}
+		m.players[player.ID] = player
+		return s.Respond(ctx, &LoginResponse{Player: player})
+	})
 	return nil
 }
 ```
 
 ### 分布式集群
 
-Nano 采用 **Unified Node 架构**（`Unified`、`Seed`、`Edge`、`Domain`）。你可以从单个 Unified 进程起步，随后无需重写组件处理器，即可将有状态的 **Edge** 接入节点与 **Domain** 业务服务节点拆分为基于 gRPC 通信的水平扩展集群。
+Nano 采用 **Unified Node 架构**（`Unified`、`Seed`、`Edge`、`Domain`）。你可以从单个 Unified 进程起步，随后无需重写组件处理器，即可将有状态的 **Edge** 接入节点与 **Domain** 业务服务节点拆分为基于 gRPC 通信的水平扩展集群——`s.Call` 会位置透明地在本地目标车道执行或经由 gRPC 转发至远端，且会话变更在处理器返回时自动同步回 Edge。
 
 完整可运行的集群代码请参考[分布式聊天室集群示例](../../examples/cluster)与[自定义远端服务路由示例](../../examples/customroute)。
 
@@ -176,15 +174,14 @@ Nano 采用 **Unified Node 架构**（`Unified`、`Seed`、`Edge`、`Domain`）�
 
 | 包名 | 职责说明 |
 | --- | --- |
-| `nano` | 服务器启动与优雅退出入口（`Listen`、`Shutdown`）、函数式配置项 `Option` 及会话分组 `Group` |
-| `cluster` | 集群节点 `Node` 生命周期、TCP/WebSocket 接入处理、gRPC 成员管理与连接池 |
-| `component` | 组件生命周期接口及基于反射的处理器自动发现机制 |
-| `session` | 客户端会话状态管理、UID 绑定、粘性服务路由器及断开回调钩子 |
-| `scheduler` | 单协程任务队列、定时器以及 `LocalScheduler` 扩展接口 |
-| `pipeline` | 可组合的上行与下行消息拦截器 |
-| `serialize` | 可插拔 `Serializer` 序列化接口，内置 `protobuf` 与 `json` 实现 |
-| `service` | 实时连接数统计与分布式 Snowflake 会话 ID 生成器 |
-| `mock` | 基于内存的 `NetworkEntity` 测试替身，便于编写处理器单元测试 |
+| `nano` | 服务器启动与优雅退出入口（`Listen`、`Shutdown`）、函数式配置项 `Option`、`Logger` 及会话分组 `Group` |
+| `cluster` | 集群节点 `Node` 生命周期、TCP/WebSocket/Hybrid 接入处理、gRPC 成员管理与连接池 |
+| `component` | 组件生命周期接口（`Base`、`SessionCloser`）、`Registry` 注册表、四级调度选项及处理器自动发现 |
+| `session` | 客户端会话状态管理、UID 绑定、不可变请求上下文、自动脏状态同步、Snowflake `Connections`、粘性路由器及关闭回调钩子 |
+| `scheduler` | 可重启的全局调度器（`Run`、`Post`）、定时器（`Every`、`After`、`Repeat`、`ScheduleCondition`）、`Lane`、`KeyedQueue[K]`、`Actor[K, S]` 与 `Async`/`Result` |
+| `pipeline` | 可组合的上下文感知上行/下行拦截器（`HandlerFunc`）与环绕式中间件 `Middleware` |
+| `codec` | 可插拔 `Codec` 编解码接口，内置 `Protobuf()`（默认）与 `JSON()` 实现 |
+| `nanotest` | 并发安全的内存级 `NetworkEntity`、`NewSession` 与 `NewRequestContext`，便于编写处理器单元测试 |
 | `cmd/nano` | 官方基于 Cobra 的 `nano` CLI 工具（`init`、`add`、`dev`、`stats`、`proto`、`template`、`doctor`、`completion`） |
 
 ## 文档导航
@@ -193,15 +190,15 @@ Nano 采用 **Unified Node 架构**（`Unified`、`Seed`、`Edge`、`Domain`）�
 
 | 指南 | 内容概览 |
 | --- | --- |
-| [快速开始](./get_started.md) | 核心概念、组件、处理器、会话、分组及完整聊天室实战 |
+| [快速开始](./get_started.md) | 核心概念、三参数处理器、组件、会话、分组及完整聊天室实战 |
 | [Nano CLI](./cli.md) | 项目脚手架（`init`）、代码生成（`add`）、本地集群编排（`dev`）、`stats` 与 `doctor` |
-| [设计模式](./design_patterns.md) | 单协程调度、异步 I/O、`LocalScheduler`、`KeyedQueue`、中间件与管道 |
+| [设计模式](./design_patterns.md) | 开箱即无竞态并发、四级调度、`Async`/`Result`、`Actor`、`SessionCloser` 与位置透明 `s.Call` |
 | [通信协议](./communication_protocol.md) | 报文分帧、握手协商（`user`、`500`/`501`、`dictVersion`）、心跳与 `Kick` |
 | [路由压缩](./route_compression.md) | 2 字节路由字典编码与基于 SHA-256 `dictVersion` 的重连缓存 |
-| [分布式集群](./clustering.md) | Unified Node 架构（`Unified`/`Seed`/`Edge`/`Domain`）、`Session.Sync`、`Session.Call`、自定义分片、批量推送与 `Discovery` |
+| [分布式集群](./clustering.md) | Unified Node 架构（`Unified`/`Seed`/`Edge`/`Domain`）、自动脏状态同步、`Session.Call`、自定义分片、批量推送与 `Discovery` |
 | [传输层与安全](./transports_and_security.md) | TCP、原生 TCP TLS 1.2+、WS/WSS、单端口混合传输、自定义 `Transport`、连接治理与 `SingleSession` |
 | [可观测性与运维](./observability_and_operations.md) | `MetricsHooks`、`/healthz`/`/readyz`/`/stats`、Kubernetes 部署、优雅退出与 E2E 测试 |
-| [配置参考](./configuration_reference.md) | 完整的 `nano.Option`、`component.Option`、`session` 与 `scheduler` API 参考 |
+| [配置参考](./configuration_reference.md) | 完整的 `nano.Option`、`component.Option`、`session`、`scheduler`、`codec`、`pipeline` 与 `nanotest` API 参考 |
 | [API 参考（pkg.go.dev）](https://pkg.go.dev/github.com/nano-ecosystem/nano) | 自动生成的 Go 包文档 |
 
 ## 客户端 SDK 与示例项目
@@ -213,7 +210,7 @@ Nano 采用 **Unified Node 架构**（`Unified`、`Seed`、`Edge`、`Domain`）�
 
 ### 生态与第三方插件
 
-官方第三方插件、外部集成（如基于 etcd / Consul / NATS / Kubernetes 的 `cluster.Discovery` 服务发现插件、KCP / QUIC 等自定义 `cluster.Transport` 传输插件、Prometheus / OpenTelemetry `cluster.Metrics` 导出器以及扩展序列化器）和客户端 SDK 统一维护在 **[Nano Ecosystem](https://github.com/nano-ecosystem)** 组织下，以确保核心库 `github.com/nano-ecosystem/nano` 始终保持轻量与极简依赖。
+官方第三方插件、外部集成（如基于 etcd / Consul / NATS / Kubernetes 的 `cluster.Discovery` 服务发现插件、KCP / QUIC 等自定义 `cluster.Transport` 传输插件、Prometheus / OpenTelemetry `cluster.Metrics` 导出器以及自定义编解码器）和客户端 SDK 统一维护在 **[Nano Ecosystem](https://github.com/nano-ecosystem)** 组织下，以确保核心库 `github.com/nano-ecosystem/nano` 始终保持轻量与极简依赖。
 
 ### 示例项目
 

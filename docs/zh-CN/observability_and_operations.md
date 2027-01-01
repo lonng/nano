@@ -59,7 +59,7 @@ nano.WithMetrics(&cluster.MetricsHooks{
 })
 ```
 
-此外，你可以随时通过 `scheduler.QueueLen()` 观测全局调度队列背压深度，或通过 `service.Connections.Count()` 获取当前活跃连接数。可复用的 Prometheus / OpenTelemetry 指标导出器插件统一归属 [Nano Ecosystem](https://github.com/nano-ecosystem) 组织。
+此外，你可以随时通过 `scheduler.QueueLen()` 观测全局调度队列背压深度，或通过 `session.Connections.Count()` 获取当前活跃连接数。可复用的 Prometheus / OpenTelemetry 指标导出器插件统一归属 [Nano Ecosystem](https://github.com/nano-ecosystem) 组织。
 
 ## 优雅退出流程
 
@@ -68,9 +68,9 @@ nano.WithMetrics(&cluster.MetricsHooks{
 1. 将节点状态置为 `ready = false`，`/readyz` 立即返回 `503 Service Unavailable`，通知负载均衡摘除新流量。
 2. 按注册顺序的逆序依次执行所有组件的 `BeforeShutdown()` 与 `Shutdown()` 钩子。
 3. 停止集群心跳保活协程。
-4. 在 Edge/Unified 节点上排空活跃客户端会话，向各会话访问过的所有 Domain 节点投递 `SessionClosed` 通知，并关闭客户端连接。
+4. 在 Edge/Unified 节点上排空活跃客户端会话，向各会话访问过的所有 Domain 节点投递 `SessionClosed` 通知（触发同车道的 `component.SessionCloser` 清理），并关闭客户端连接。
 5. 向 Seed 节点（或外部 `cluster.Discovery`）注销当前节点。
-6. 关闭出向 gRPC 连接池、客户端监听器与 HTTP 健康检查服务，并调用 `grpc.Server.GracefulStop()`。
+6. 关闭出向 gRPC 连接池、客户端监听器与 HTTP 健康检查服务，调用 `grpc.Server.GracefulStop()`，并排空组件调度车道与 `scheduler.Close()`。
 
 ## Kubernetes 部署示例
 

@@ -15,10 +15,10 @@ Nano 實作了 **Unified Node 架構**：每個行程執行同一套 `cluster.No
 
 | 角色 | 設定方式 | 職責 |
 | --- | --- | --- |
-| **Unified** | `nano.Listen(addr, nano.WithComponents(...))`（或搭配 `nano.WithSeed()` + `nano.WithClientAddr(...)` 以支援彈性擴展） | 在單一行程中同時提供用戶端接入與所有領域元件。預設模式下不啟動 gRPC 伺服器，所有呼叫直接於本機分派，零序列化開銷。 |
-| **Seed** | `nano.WithSeed()` | 內建叢集控制面：維護叢集成員清單、廣播 `NewMember` / `DelMember` 異動、監控對等節點心跳（逾 `4 * Heartbeat` 驅逐），並於 Seed 重啟後自動重新註冊既有節點。不承載業務流量，且可完全由 `nano.WithDiscovery` 取代。 |
+| **Unified** | `nano.Listen(addr, nano.WithRegistry(...))` / `nano.WithComponent(...)`（或搭配 `nano.WithSeed()` + `nano.WithClientAddr(...)` 以支援彈性擴展） | 在單一行程中同時提供用戶端接入與所有領域元件。預設模式下不啟動 gRPC 伺服器，`s.Call` 直接於本機分派至目標元件的排程車道，零 RPC 開銷。 |
+| **Seed** | `nano.WithSeed()` | 內建叢集控制面：維護叢集成員清單、廣播 `NewMember` / `DelMember` 異動、監控對等節點心跳（逾 `4 * Heartbeat` 驅逐，可選配 `nano.WithOnMemberRemoved` 掛鉤），並於 Seed 重啟後自動重新註冊既有節點。不承載業務流量，且可完全由 `nano.WithDiscovery` 取代。 |
 | **Edge** | `nano.WithSeedAddr(seed)`（或 `nano.WithDiscovery`）+ `nano.WithClientAddr(addr)` | 面向用戶端的有狀態傳輸接入層，負責終止 TCP、TLS、WebSocket、WSS、Hybrid 或自訂 `cluster.Transport` 連線；處理交握與心跳、分配 Snowflake Session ID、透過 gRPC 轉送遠端路由，並扇出 `HandleBatchPush` 批次廣播。 |
-| **Domain** | `nano.WithSeedAddr(seed)`（或 `nano.WithDiscovery`）+ `nano.WithComponents(...)`（不設定 `ClientAddr`） | 叢集內部節點，託管有狀態或無狀態的領域元件（`Room`、`Match`、`Inventory`、`Chat`），並透過來源 Edge 節點透明回覆、推播與協同運作。 |
+| **Domain** | `nano.WithSeedAddr(seed)`（或 `nano.WithDiscovery`）+ `nano.WithRegistry(...)` / `nano.WithComponent(...)`（不設定 `ClientAddr`） | 叢集內部節點，託管有狀態或無狀態的領域元件（`Room`、`Match`、`Inventory`、`Chat`），並透過來源 Edge 節點透明回覆、推播與協同運作。 |
 
 > [!IMPORTANT]
 > 執行多個 Edge 節點時，請務必透過 `nano.WithNodeID(id)` 為每個 Edge 指定唯一的 Snowflake 節點 ID，以確保整個叢集內的 Session ID 全域唯一。
@@ -26,7 +26,7 @@ Nano 實作了 **Unified Node 架構**：每個行程執行同一套 `cluster.No
 ## 支援的部署拓撲
 
 1. **Unified（單一行程全端部署）**：單一行程同時處理用戶端連線與所有領域元件，零 gRPC 開銷。非常適合本機開發、獨立遊戲，或以單一行程分區的伺服器架構。
-2. **Elastic Unified（單一行程起步，隨時彈性擴展）**：在同一個行程中結合 `nano.WithSeed()` + `nano.WithClientAddr(addr)` + `nano.WithComponents(...)`。初期作為單一執行檔運作，待流量成長後即可將額外的 `Edge` 或 `Domain` 節點指向其 `ServiceAddr` 無縫加入叢集。
+2. **Elastic Unified（單一行程起步，隨時彈性擴展）**：在同一個行程中結合 `nano.WithSeed()` + `nano.WithClientAddr(addr)` + `nano.WithRegistry(...)`（或 `nano.WithComponent(...)`）。初期作為單一執行檔運作，待流量成長後即可將額外的 `Edge` 或 `Domain` 節點指向其 `ServiceAddr` 無縫加入叢集。
 3. **Seed Cluster（零外部相依三層叢集）**：獨立的 `Seed` 控制面 + 水平擴展的 `Edge` 接入層 + 水平分片的 `Domain` 節點，彼此透過 gRPC 網格直接通訊。
 4. **Discovery Mesh（雲原生／無 Seed 叢集）**：完全省略內建 `Seed` 節點，並在所有 `Edge` 與 `Domain` 節點上設定 `nano.WithDiscovery(d)`（etcd、Consul、NATS 或 Kubernetes Endpoints）。
 
@@ -47,7 +47,7 @@ nano.Listen("seed:24560",
 nano.Listen("room-1:24562",
 	nano.WithSeedAddr("seed:24560", 500*time.Millisecond),
 	nano.WithLabel("room-1"),
-	nano.WithComponents(roomComponents),
+	nano.WithComponent(&Room{}),
 	nano.WithHealthAddr(":28082"),
 )
 
@@ -55,15 +55,15 @@ nano.Listen("room-1:24562",
 nano.Listen("edge-1:24561",
 	nano.WithSeedAddr("seed:24560", 500*time.Millisecond),
 	nano.WithClientAddr(":24590"),
-	nano.WithHybridTransport(true),
+	nano.WithHybridTransport(),
 	nano.WithNodeID(1),
 	nano.WithLabel("edge-1"),
-	nano.WithComponents(edgeComponents),
+	nano.WithRegistry(edgeRegistry),
 	nano.WithHealthAddr(":28081"),
 )
 ```
 
-## 真實 Session 鏡像與 `Session.Sync()`
+## 真實 Session 鏡像與自動 `Session.Sync()`
 
 當 Edge 節點將用戶端請求或通知轉送至 Domain 節點時，Nano 會在 Domain 端的 `*session.Session` 上忠實鏡像用戶端資訊：
 
@@ -71,28 +71,29 @@ nano.Listen("edge-1:24561",
 - `s.UID()` 反映已綁定的使用者 ID。
 - `s.RemoteAddr()` 回報真實的用戶端網路位址（而非 `0.0.0.0:0`）。
 
-若 Domain 節點綁定了 UID（`s.Bind(uid)`）或更新了必須持久寫回來源 Edge 節點的 Session 鍵值狀態（`s.Set("tier", "vip")`），請呼叫 **`s.Sync()`**：
+每當 Domain 處理函式綁定 UID（`s.Bind(uid)`）或更新 Session 鍵值狀態（`s.Set`、`s.Delete`、`s.Restore`、`s.Clear`）時，Session 會自動將自身標記為髒，且 Nano 會在處理函式執行結束後自動呼叫 **`s.SyncIfDirty()`** 將異動寫回來源 Edge 節點。只有在需要於處理函式執行中途立即同步（例如於下游呼叫之前），或於計時器／非同步回呼中修改狀態時，才需要手動呼叫 **`s.Sync()`**：
 
 ```go
-func (r *Room) Join(s *session.Session, req *JoinReq) error {
+func (r *Room) Join(ctx context.Context, s *session.Session, req *JoinReq) (*JoinResp, error) {
 	if err := s.Bind(req.UID); err != nil {
-		return err
+		return nil, err
 	}
 	s.Set("room", req.Room)
-	if err := s.Sync(); err != nil {
-		return err
-	}
-	return s.Response(&JoinResp{UID: s.UID()})
+	// 此處理函式完成後，Nano 會自動呼叫 s.SyncIfDirty() 同步至 Edge。
+	return &JoinResp{UID: s.UID()}, nil
 }
 ```
 
-## Session 範疇跨服務 RPC：`Session.Call` 與 `Session.RPC`
+## 位置透明呼叫與通知：`Session.Call` 與 `Session.Notify`
 
-Nano 中所有跨節點呼叫皆錨定於 `*session.Session`，以保留使用者歸屬、路由親和性與生命週期清理語意：
+Nano 中所有跨服務呼叫皆錨定於 `*session.Session`，完整保留使用者歸屬、路由親和性與生命週期清理語意——不論目標元件執行在同一個行程或遠端 Domain 節點上：
 
 ### 同步請求回應（`s.Call`）
 
-當你需要從另一個服務取得具型別回應或結構化遠端錯誤時（Edge -> Domain 或 Domain -> Domain），使用 `s.Call(ctx, route, req, &resp)`：
+當你需要從另一個元件取得具型別回應或結構化錯誤時（Unified 行程內、Edge -> Domain 或 Domain -> Domain），使用 `s.Call(ctx, route, req, &resp)`：
+
+- **本機目標**：分派至目標元件設定的排程車道（若已位於同一條車道則直接內聯執行，避免自我死結），維持與遠端呼叫完全一致的循序隔離語意。
+- **遠端目標**：攜帶此 Session 的身分識別、已綁定 UID 與黏性路由器資訊，透過 gRPC 轉送至遠端節點。
 
 ```go
 var resp ComputeResp
@@ -102,13 +103,13 @@ if err != nil {
 }
 ```
 
-### 射後不理通知（`s.RPC`）
+### 射後不理通知（`s.Notify`）
 
-若為不需回傳酬載的非同步通知，請使用 `s.RPC(route, payload)`。路由與傳輸錯誤會直接回傳給呼叫端：
+若為不需回傳酬載的非同步通知，請使用 `s.Notify(route, payload)`。路由與傳輸錯誤會直接回傳給呼叫端：
 
 ```go
-if err := s.RPC("audit.RecordLogin", &LoginEvent{UID: s.UID()}); err != nil {
-	log.Printf("audit RPC failed: %v", err)
+if err := s.Notify("audit.RecordLogin", &LoginEvent{UID: s.UID()}); err != nil {
+	log.Printf("audit notify failed: %v", err)
 }
 ```
 
@@ -153,9 +154,9 @@ nano.WithRemoteServiceRoute(func(
 
 ## 故障復原與優雅清理
 
-- **Domain 崩潰容錯移轉**：當 Domain 節點超過 `4 * Heartbeat` 未發送心跳時，Seed 節點會將其驅逐並向所有節點廣播 `DelMember`。所有 Edge 會自動清除 `s.Router()` 中指向該失效位址的陳舊黏性綁定，讓線上用戶端 Session 能透明重新路由至存活的 Domain 節點。
+- **Domain 崩潰容錯移轉**：當 Domain 節點超過 `4 * Heartbeat` 未發送心跳時，Seed 節點會將其驅逐（觸發選配的 `nano.WithOnMemberRemoved` 掛鉤）並向所有節點廣播 `DelMember`。所有 Edge 會自動清除 `s.Router()` 中指向該失效位址的陳舊黏性綁定，讓線上用戶端 Session 能透明重新路由至存活的 Domain 節點。
 - **Seed 重啟自我修復**：既有的 Edge 與 Domain 節點會持續發送週期性心跳，並在 Seed 節點重啟後自動重新註冊，過程中不會中斷任何作用中的用戶端連線。
-- **連鎖 `SessionClosed` 通知**：當用戶端斷線——或 Edge 節點收到 `SIGTERM` 執行 `Node.Shutdown()` 時——Nano 只會向該 Session 實際存取過的 Domain 節點投遞 `SessionClosed`，而 Domain 節點亦會向 `s.Router()` 中的下游節點連鎖傳遞 `SessionClosed`，確保跨多跳呼叫鏈絕不洩漏任何 Session。
+- **連鎖 `SessionClosed` 與同車道清理**：當用戶端斷線——或 Edge 節點收到 `SIGTERM` 執行 `Node.Shutdown()` 時——Nano 只會向該 Session 實際存取過的 Domain 節點投遞 `SessionClosed`，而 Domain 節點亦會向 `s.Router()` 中的下游節點連鎖傳遞 `SessionClosed`，確保跨多跳呼叫鏈絕不洩漏任何 Session。在每個節點上，實作 `component.SessionCloser` 的元件會在與其訊息處理函式完全相同的循序排程車道上收到 `OnSessionClosed(s *session.Session)`，實現無競態的 Session 層級狀態清理。
 
 ## 可插拔服務探索（`cluster.Discovery`）
 

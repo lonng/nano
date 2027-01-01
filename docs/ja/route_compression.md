@@ -55,7 +55,7 @@ dict := map[string]uint16{
 
 nano.Listen(":3250",
 	nano.WithDictionary(dict),
-	nano.WithComponents(components),
+	nano.WithRegistry(registry),
 )
 ```
 
@@ -63,4 +63,4 @@ nano.Listen(":3250",
 
 - **起動時に 1 度だけ設定する**: `nano.WithDictionary` はトラフィック受付前に Nano のパッケージレベルルートテーブルを構築します。`nano.Listen` を呼び出した後にマップを変更しないでください。
 - **コードの一意性と安定性を保つ**: 各ルート文字列には一意な `uint16` コード（`1..65535`）を割り当てます。ローリングアップデート中に既存コードの番号を振り直すのではなく、新しいルートには未使用の ID を追加してください。
-- **Protocol Buffers および書き込み結合と併用する**: 高頻度の状態同期で最大スループットを得るには、`WithDictionary` を Nano デフォルトの Protocol Buffers シリアライザーおよび `nano.WithWriteFlushInterval` と組み合わせて使用してください。
+- **Protocol Buffers および書き込み結合と併用する**: 高頻度の状態同期で最大スループットを得るには、`WithDictionary` を Nano デフォルトの Protocol Buffers コーデック（`codec.Protobuf()`）および `nano.WithWriteFlushInterval` と組み合わせて使用してください。

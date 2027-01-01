@@ -48,8 +48,11 @@ function findBrokenRelativeLinks(mdFiles: string[]): string[] {
   const linkRe = /!?\[[^\]]*\]\(([^)]+)\)/g;
 
   for (const file of mdFiles) {
-    // Strip fenced code blocks before scanning links.
-    const text = readFileSync(file, 'utf8').replace(/```[\s\S]*?```/g, '');
+    // Strip fenced code blocks and inline code spans (e.g. Go generic calls like
+    // `NewActor[K, S](factory)`) before scanning Markdown links.
+    const text = readFileSync(file, 'utf8')
+      .replace(/```[\s\S]*?```/g, '')
+      .replace(/`[^`\n]+`/g, '');
     const baseDir = dirname(file);
     for (const m of text.matchAll(linkRe)) {
       const raw = m[1].trim().split(/\s+/)[0];

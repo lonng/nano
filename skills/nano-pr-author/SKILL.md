@@ -16,8 +16,8 @@ When working inside a `nano-ecosystem/nano` checkout, also consult `AGENTS.md`, 
 
 Before writing code, verify the change belongs in **`nano-ecosystem/nano` Core** rather than **`nano-ecosystem`**:
 
-- **Belongs in `nano-ecosystem/nano` Core**: Wire protocol, transports (TCP/TLS/WS/Hybrid/`cluster.Transport` interface), scheduler, session/group lifecycle, component reflection, Unified Node Architecture (`Unified`, `Seed`, `Edge`, `Domain`) + gRPC clustering (`clusterpb` `service Seed`, `edgeAddr`), `cluster.Discovery`/`cluster.Metrics` interfaces, protobuf/JSON serializers, Cobra-powered `nano` CLI (`cmd/nano`, `internal/cli`), examples, E2E tests, docs, website, and Agent Skills.
-- **Belongs in [`github.com/nano-ecosystem`](https://github.com/nano-ecosystem)**: External-dependency plugins (etcd, Consul, NATS, Kubernetes discovery; KCP/QUIC transports; Prometheus/OpenTelemetry exporters; Redis/database adapters; client SDKs). Do **not** add heavy external SDK dependencies to `nano-ecosystem/nano`'s `go.mod`.
+- **Belongs in `nano-ecosystem/nano` Core**: Wire protocol (`internal/packet`, `internal/message`, `internal/framing`), transports (TCP/TLS/WS/Hybrid/`cluster.Transport` interface), 4-tier component schedulers and `scheduler` primitives (`Lane`, `KeyedQueue`, `Actor`, `Async`/`Result`, restartable global scheduler), session/group lifecycle (`session.Connections`, `component.SessionCloser`, auto dirty `SyncIfDirty`), component reflection (3-arg context handlers), Unified Node Architecture (`Unified`, `Seed`, `Edge`, `Domain`) + gRPC clustering (`clusterpb` `service Seed`, `edgeAddr`), `cluster.Discovery`/`cluster.Metrics` interfaces, `codec` (`codec.Protobuf()`, `codec.JSON()`), `nanotest`, `spf13/cobra`-powered `nano` CLI (`cmd/nano`, `internal/cli`) and examples (`examples/cluster`, `examples/customroute`, `examples/demo`), benchmarks, fuzz tests, E2E tests, docs, website, and Agent Skills.
+- **Belongs in [`github.com/nano-ecosystem`](https://github.com/nano-ecosystem)**: External-dependency plugins (etcd, Consul, NATS, Kubernetes discovery; KCP/QUIC transports; Prometheus/OpenTelemetry exporters; Redis/database adapters; client SDKs). Do **not** add heavy external SDK or duplicate CLI framework dependencies to `nano-ecosystem/nano`'s `go.mod`.
 - **One concern per PR**: Keep PRs small, focused, and independently reviewable. Do not mix unrelated refactors or formatting churn with a bug fix or feature.
 
 ## 2. Branch & Worktree Hygiene
@@ -36,9 +36,10 @@ Before writing code, verify the change belongs in **`nano-ecosystem/nano` Core**
 
 - **English only**: All code comments, package docs, identifiers, error strings, logs, commit messages, PR descriptions, and canonical English docs must be written in clear, idiomatic English. (Localized mirrors live strictly under `docs/{zh-CN,zh-TW,ja,ko,es}/`.)
 - **Go doc comments**: Every exported type, function, method, constant, and variable must have a Go doc comment starting with the symbol's name.
-- **Backward compatibility**: Do not break released wire framing (`internal/packet`, `internal/message`) or public Go signatures without an explicit versioned migration. Keep `cmd/nano` and `internal/cli` lightweight (built on `spf13/cobra` without pulling heavy runtime dependencies).
-- **Concurrency & zero leaks**: Never block the global scheduler goroutine; restore any mutated `internal/env` globals in `t.Cleanup(...)` inside tests; ensure goroutines and session maps drain cleanly on disconnect/shutdown.
-- **Tests for every behavior change**: Add unit tests (including `-race` coverage for concurrent code) for every bug fix or feature.
+- **Keep root `nano` clean**: Keep session RPC methods on `session.Session` (`s.Call`, `s.Notify`) and async/concurrency primitives in `scheduler` rather than adding duplicate top-level wrappers in `package nano`.
+- **Wire & CLI hygiene**: Preserve wire framing (`internal/packet`, `internal/message`, `internal/framing`) and public Go signatures without an explicit versioned migration. Keep `cmd/nano`, `internal/cli`, and examples built exclusively on `spf13/cobra` without adding extra CLI frameworks or heavy runtime dependencies.
+- **Concurrency & zero leaks**: Never block the global scheduler goroutine; use 4-tier component schedulers, `scheduler.Async`, and `component.SessionCloser` for race-free cleanup; restore any mutated `internal/env` globals in `t.Cleanup(...)` inside tests; ensure goroutines and session maps drain cleanly on disconnect/shutdown.
+- **Tests for every behavior change**: Add unit tests using `nanotest` (including `-race` coverage for concurrent code) for every bug fix or feature, plus benchmarks or fuzz tests when touching hot paths or decoders.
 
 ## 4. Mandatory Local Verification
 
@@ -50,7 +51,13 @@ gofmt -l .                     # must output nothing
 make vet                       # go vet ./... && go vet -tags e2e ./tests/e2e
 make lint                      # golangci-lint (default + e2e build tag)
 make build                     # go build -v ./...
-make test                      # go test -v -race -count=1 ./... (ALWAYS -count=1!)
+make test                      # go test -v -race -count=1 ./...
+
+# When touching hot paths (framing, message, scheduler, group, cluster) or parsers:
+make bench                     # go test -run=^$ -bench=. -benchmem ./...
+go test -fuzz=FuzzDecoderDecode -fuzztime=10s ./internal/framing
+go test -fuzz=FuzzMessageDecode -fuzztime=10s ./internal/message
+go test -fuzz=FuzzParseManifest -fuzztime=10s ./internal/cli
 
 # When touching tests/e2e/:
 make e2e-build                 # verifies //go:build e2e compilation
@@ -60,7 +67,7 @@ make e2e-build                 # verifies //go:build e2e compilation
 make website-test              # builds Astro + Pagefind and runs bun run test
 ```
 
-> **Pitfall**: Always pass `-count=1` to `go test ./...` because `cluster/node_test.go` (`TestNodeStartup`) closes Nano's package-level one-shot scheduler channel.
+> **Note**: Nano's global scheduler (`scheduler.Run()` / `scheduler.Close()`) is restartable, so repeated `-count=N` runs work cleanly for flake detection; `make test` uses `-count=1` to bypass Go's test cache.
 
 ## 5. Commit Message & PR Title Format
 
@@ -74,7 +81,7 @@ Allowed types: `feat`, `fix`, `refactor`, `docs`, `test`, `perf`, `build`, `ci`,
 
 Examples:
 - `fix(cluster): drain mirrored domain sessions on edge disconnect`
-- `feat(session): add synchronous request-response Session.Call RPC`
+- `feat(scheduler): add typed Result.ThenMap continuation helper`
 - `docs(clustering): document custom cluster.Discovery interface`
 - `test(e2e): add domain kill failover chaos test`
 
@@ -98,7 +105,7 @@ Explain the bug, root cause, or feature gap in 2–4 sentences.
 - Explicitly state any Public API additions or backward-compatibility considerations
 
 ### Verification
-- Exact local commands executed and their outcomes (e.g. `make vet`, `make lint`, `make test`, `make website-test`)
+- Exact local commands executed and their outcomes (e.g. `make vet`, `make lint`, `make test`, `make bench`, `make website-test`)
 - Note any checks delegated to GitHub Actions (e.g. Docker E2E workflows when local Docker is unavailable)
 
 ### Checklist

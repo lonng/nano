@@ -55,7 +55,7 @@ dict := map[string]uint16{
 
 nano.Listen(":3250",
 	nano.WithDictionary(dict),
-	nano.WithComponents(components),
+	nano.WithRegistry(registry),
 )
 ```
 
@@ -63,4 +63,4 @@ nano.Listen(":3250",
 
 - **Configure once at startup**: `nano.WithDictionary` populates Nano's package-level route table before traffic is served. Never mutate the map after calling `nano.Listen`.
 - **Keep codes unique and stable**: Every route string should map to a unique `uint16` code (`1..65535`). Append new routes with unused IDs rather than renumbering existing ones during rolling upgrades.
-- **Combine with Protocol Buffers and write coalescing**: Pair `WithDictionary` with Nano's default Protocol Buffers serializer and `nano.WithWriteFlushInterval` for maximum throughput on high-frequency state sync.
+- **Combine with Protocol Buffers and write coalescing**: Pair `WithDictionary` with Nano's default Protocol Buffers codec (`codec.Protobuf()`) and `nano.WithWriteFlushInterval` for maximum throughput on high-frequency state sync.

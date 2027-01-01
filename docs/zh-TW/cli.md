@@ -65,7 +65,7 @@ nano stats --watch 2s
 | --- | --- |
 | `nano init [flags] <dir>` | 使用內建或自訂範本建立新的 Nano 專案骨架 |
 | `nano template list` / `export` | 列出內嵌範本，或匯出範本以供本機客製化 |
-| `nano add component [flags] <Name>` | 產生 Nano 元件（`component.Base` + 處理函式 + 單元測試） |
+| `nano add component [flags] <Name>` | 產生 Nano 元件（`component.Base` + 三參數處理函式 + `nanotest` 單元測試） |
 | `nano add node [flags] <name>` | 新增 `seed`、`edge` 或 `domain` 進入點並更新 `nano.yaml` |
 | `nano dev [flags]` | 在本機建置並執行 `nano.yaml` 拓撲，支援 `/readyz` 就緒把關與熱重載 |
 | `nano stats [flags] [addr...]` | 輪詢 `nano.yaml` 所有節點或指定位址的 `/healthz`、`/readyz` 與 `/stats` |
@@ -82,9 +82,9 @@ Nano 內建三套經 CI 驗證的內嵌範本：
 
 | 範本 | 模式 | 包含內容 |
 | --- | --- | --- |
-| `unified`（預設） | `unified` | 單一行程 **Unified** 混合 TCP + WebSocket 節點，含日誌中介軟體、統一錯誤處理器、`/healthz`/`/readyz`/`/stats`、`nano.yaml`、`AGENTS.md` 以及基於 `mock` 的單元測試 |
-| `cluster` | `cluster` | 多節點 **Seed + Edge + Room Domain** 拓撲，含唯一 Edge `node_id`、`Session.Sync`、`nano.yaml`、`Dockerfile`、`docker-compose.yml` 與單元測試 |
-| `ws-chat` | `unified` | 極簡 WebSocket 聊天 Unified 節點，內建瀏覽器除錯用戶端 |
+| `unified`（預設） | `unified` | 單一行程 **Unified** 混合 TCP + WebSocket 節點，含 `nano.WithCodec`、`component.SessionCloser`、日誌中介軟體、統一錯誤處理器、`/healthz`/`/readyz`/`/stats`、`nano.yaml`、`AGENTS.md` 以及基於 `nanotest` 的單元測試 |
+| `cluster` | `cluster` | 多節點 **Seed + Edge + Room Domain** 拓撲，含唯一 Edge `node_id`、自動髒 Session 同步、`component.SessionCloser`、`nano.yaml`、`Dockerfile`、`docker-compose.yml` 與基於 `nanotest` 的單元測試 |
+| `ws-chat` | `unified` | 極簡 WebSocket 聊天 Unified 節點（`nano.WithComponent` + `codec.JSON()`），內建瀏覽器除錯用戶端與 `nanotest` 單元測試 |
 
 ### 常用旗標
 
@@ -96,7 +96,7 @@ nano init --template ws-chat --no-ai ./quick-demo
 
 - `--template <name>`：指定內建範本（`unified`、`cluster`、`ws-chat`）。
 - `--module <path>`：寫入 `go.mod` 與 `nano.yaml` 的 Go module 路徑（預設為目錄名稱）。
-- `--serializer <json|protobuf>`：預設酬載序列化器（預設為 `json`）。
+- `--serializer <json|protobuf>`：透過 `nano.WithCodec(codec.JSON())` 或 `nano.WithCodec(codec.Protobuf())` 掛載的預設酬載編解碼器（範本專案預設為 `json`）。
 - `--no-ai`：略過產生專案層級的 `AGENTS.md`。
 - `--template-dir <path>`：改從本機自訂範本目錄渲染，而非使用內建範本。
 - `--force`：允許在非空目錄中建立專案骨架。
@@ -157,7 +157,7 @@ nodes:
 
 ### `nano add component`
 
-產生可直接註冊的元件（嵌入 `component.Base`）與搭配 `mock.NewNetworkEntity` 的單元測試：
+產生可直接註冊的元件（嵌入 `component.Base` 與標準三參數處理函式）以及配套的 `nanotest` 單元測試（`nanotest.NewSession` 與 `nanotest.NewRequestContext`）：
 
 ```bash
 nano add component MatchMaker
@@ -170,7 +170,7 @@ nano add component MatchMaker
 
 ### `nano add node`
 
-產生 `cmd/<name>/main.go`，並將節點附加至 `nano.yaml`，同時自動指派不衝突的連線埠、適當的 `depends_on`，以及為 Edge 節點自動遞增 Snowflake `node_id`：
+產生 `cmd/<name>/main.go`（已組裝 `nano.WithCodec`、`nano.WithRegistry`，並為 Edge 節點設定 `nano.WithNodeID`），並將節點附加至 `nano.yaml`，同時自動指派不衝突的連線埠、適當的 `depends_on`，以及為 Edge 節點自動遞增 Snowflake `node_id`：
 
 ```bash
 nano add node --role domain chat
@@ -248,6 +248,7 @@ edge-1  edge    127.0.0.1:28081  ready   42     42        0      3        -
 
 ## 下一步
 
-- 閱讀[快速入門](./get_started.md)，深入學習元件、處理函式、Session 與群組。
-- 閱讀[分散式叢集](./clustering.md)，了解分片、`Session.Call`、`Session.Sync` 與可插拔 `cluster.Discovery` 的設定方式。
+- 閱讀[快速入門](./get_started.md)，深入學習元件、三參數處理函式、Session 與群組。
+- 閱讀[設計模式](./design_patterns.md)，掌握四級排程、`scheduler.Async`/`Result`、`scheduler.Actor` 與位置透明的 `Session.Call`。
+- 閱讀[分散式叢集](./clustering.md)，了解分片、`Session.Call`、自動髒 Session 同步（`Session.SyncIfDirty` / `Session.Sync`）與可插拔 `cluster.Discovery` 的設定方式。
 - 閱讀[可觀測性與維運](./observability_and_operations.md)，掌握 Kubernetes 探針與容器化 E2E 測試。

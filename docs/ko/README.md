@@ -19,7 +19,7 @@
 [license-badge]: https://img.shields.io/badge/license-MIT-blue.svg
 [license-url]: ../../LICENSE
 
-Nano는 Go 언어로 작성된 경량 고성능 게임 서버 네트워킹 프레임워크입니다. 깔끔한 컴포넌트 아키텍처, 간결한 바이너리 와이어 프로토콜, 단일 고루틴 기반 로직 스케줄링, 그리고 내장 gRPC 클러스터링을 제공하여 개발자가 반복적인 네트워킹 코드 대신 게임플레이와 핵심 비즈니스 로직에 집중할 수 있도록 돕습니다.
+Nano는 Go 언어로 작성된 경량 고성능 게임 서버 네트워킹 프레임워크입니다. 깔끔한 컴포넌트 아키텍처, 간결한 바이너리 와이어 프로토콜, 자연스럽게 안전한 코드를 작성하도록 이끄는(pit-of-success) 컴포넌트 바인딩 동시성 모델, 그리고 내장 gRPC 클러스터링을 제공하여 개발자가 반복적인 네트워킹 코드 대신 게임플레이와 애플리케이션 로직에 집중할 수 있도록 돕습니다.
 
 전체 문서는 **[nanogg.dev](https://nanogg.dev)** 온라인 사이트 및 저장소의 [`docs/ko/`](./get_started.md)에서 6개 언어로 확인할 수 있습니다.
 
@@ -29,25 +29,28 @@ Nano는 실시간 멀티플레이어 게임, 소셜 게임, 모바일 게임 백
 
 ## 주요 기능
 
-- **컴포넌트 기반 아키텍처**: 라이프사이클 훅(`Init`, `AfterInit`, `BeforeShutdown`, `Shutdown`), 래핑 방식 미들웨어(`WithMiddleware`), 통합 오류 처리(`WithErrorHandler`), 리플렉션 기반 자동 라우트 탐색 기능을 갖춘 재사용 가능한 컴포넌트로 핸들러를 구성합니다.
-- **순차적 로직 스케줄링**: 기본적으로 모든 핸들러와 타이머가 단일 메인 로직 고루틴에서 순차적으로 실행되어 게임 로직의 락 경합을 제거합니다. 동시성 워크로드가 필요한 경우 컴포넌트별 `scheduler.LocalScheduler` 라우팅과 `scheduler.KeyedQueue`를 선택적으로 활용할 수 있습니다.
-- **유연한 전송 계층 및 연결 거버넌스**: 순수 TCP(일반 및 TLS), WebSocket(WS/WSS), 단일 포트 TCP+WebSocket 멀티플렉싱(`WithHybridTransport`), 확장 가능한 `cluster.Transport`(KCP/QUIC 지원), 최대 연결 수 제한(`WithMaxConnections`), 핸드셰이크 타임아웃, IP 필터링을 기본 제공합니다.
-- **Unified Node Architecture 및 내장 클러스터링**: 단일 무-RPC **Unified** 프로세스 안에서 모든 역할을 실행하거나, gRPC를 통해 **Seed**(또는 확장 가능한 `cluster.Discovery`), **Edge**, **Domain** 노드로 수평 확장할 수 있습니다. 고정 세션 라우팅(Sticky Session Routing), 세션 동기화(`s.Sync`), 세션 범위 요청-응답 RPC(`s.Call`), Edge 간 일괄 푸시, 서버 주도 연결 종료(`s.Kick`)를 지원합니다.
+- **컴포넌트 기반 아키텍처**: 라이프사이클 훅(`Init`, `AfterInit`, `BeforeShutdown`, `Shutdown`), 동일 레인 연결 종료 정리(`component.SessionCloser`), 컨텍스트 인지 래핑 방식 미들웨어(`WithMiddleware`), 통합 오류 처리(`WithErrorHandler`), 표준 3인자 리플렉션 기반 라우트 탐색 기능을 갖춘 재사용 가능한 컴포넌트로 핸들러를 구성합니다.
+- **Pit-of-success 동시성 및 4계층 스케줄링**: 기본적으로 재시작 가능한 단일 메인 로직 고루틴(`scheduler.Global()`)에서 핸들러를 순차적으로 실행해 게임 로직의 락 경합을 제거하며, 필요에 따라 전용 레인(`component.WithDedicatedScheduler()`), 키별 순차 레인(`component.WithKeyedScheduler`, `WithUIDScheduler`, `WithSessionScheduler`), 또는 무상태 동시 실행(`component.WithConcurrent()`)으로 확장할 수 있고, `scheduler.Async`/`Result`, `scheduler.KeyedQueue[K]`, `scheduler.Actor[K, S]`가 이를 뒷받침합니다.
+- **유연한 전송 계층 및 연결 거버넌스**: 순수 TCP(일반 및 `WithTLS` 기반 TLS), WebSocket(`WithWebSocket`), 단일 포트 TCP+WebSocket 멀티플렉싱(`WithHybridTransport`), 확장 가능한 `cluster.Transport`(KCP/QUIC 지원), 최대 연결 수 제한(`WithMaxConnections`), 핸드셰이크 타임아웃, IP 필터링을 기본 제공합니다.
+- **Unified Node Architecture 및 내장 클러스터링**: 단일 무-RPC **Unified** 프로세스 안에서 모든 역할을 실행하거나, gRPC를 통해 **Seed**(또는 확장 가능한 `cluster.Discovery`), **Edge**, **Domain** 노드로 수평 확장할 수 있습니다. 위치 투명한 `s.Call`, 단방향 `s.Notify`, 자동 더티 세션 동기화(`s.SyncIfDirty` / `s.Sync`), 고정 세션 라우팅(Sticky Session Routing), Edge 간 일괄 푸시, 서버 주도 연결 종료(`s.Kick`)를 지원합니다.
 - **공식 CLI (`nano`)**: Cobra(`spf13/cobra`) 기반으로 셸 자동 완성을 지원하며, Unified 또는 클러스터 프로젝트를 스캐폴딩하고(`nano init`), 컴포넌트와 노드를 생성하며(`nano add`), `/readyz` 준비 상태 확인과 핫 리로드로 로컬 멀티 노드 토폴로지를 실행하고(`nano dev`), 실시간 `/stats`를 점검합니다(`nano stats`).
-- **확장 가능한 직렬화, 파이프라인 및 관측 가능성**: Protocol Buffers(기본값)와 JSON 직렬화기, 버전 관리 기반 라우트 사전 압축, 병합 멀티캐스트/브로드캐스트를 위한 세션 그룹, 인바운드/아웃바운드 파이프라인, 메트릭 훅(`WithMetrics`), `/healthz` · `/readyz` · `/stats` 상태 점검 프로브(`WithHealthAddr`)를 내장하고 있습니다.
+- **확장 가능한 코덱, 파이프라인 및 관측 가능성**: `nano.WithCodec`을 통한 Protocol Buffers(`codec.Protobuf()`, 기본값) 및 JSON(`codec.JSON()`), 버전 관리 기반 라우트 사전 압축, 병합 멀티캐스트/브로드캐스트를 위한 세션 그룹, 컨텍스트 인지 인바운드/아웃바운드 파이프라인, 메트릭 훅(`WithMetrics`), `/healthz` · `/readyz` · `/stats` 상태 점검 프로브(`WithHealthAddr`)를 내장하고 있습니다.
 
 ## 아키텍처 개요
 
-Nano는 전송 계층 프레이밍, 메시지 파이프라인, 단일 고루틴 컴포넌트 실행, 그리고 선택적 gRPC 클러스터 라우팅을 명확하게 분리합니다.
+Nano는 전송 계층 프레이밍, 메시지 파이프라인, 컴포넌트 바인딩 스케줄링, 그리고 선택적 gRPC 클러스터 라우팅을 명확하게 분리합니다.
 
 ![Nano 아키텍처](../../media/architecture.svg)
 
-Nano 서버는 하나 이상의 [컴포넌트](./get_started.md#컴포넌트)로 구성됩니다. 각 컴포넌트는 `<Component>.<Handler>` 형식의 라우트로 호출할 수 있는 핸들러 메서드를 노출합니다. 클라이언트가 요청(Request)이나 알림(Notify)을 전송하면 Nano는 패킷을 디코딩하고 인바운드 파이프라인 훅을 실행한 뒤, 페이로드를 핸들러 인자 타입으로 역직렬화하여 로컬 스케줄러로 전달하거나 gRPC를 통해 원격 Domain 노드로 포워딩합니다.
+Nano 서버는 하나 이상의 [컴포넌트](./get_started.md#컴포넌트)로 구성됩니다. 각 컴포넌트는 `<Component>.<Handler>` 형식의 라우트로 호출할 수 있는 핸들러 메서드를 노출합니다. 클라이언트가 요청(Request)이나 알림(Notify)을 전송하면 Nano는 패킷을 디코딩하고 인바운드 파이프라인 훅을 실행한 뒤, 설정된 `codec.Codec`으로 페이로드를 언마샬링하여 대상 컴포넌트의 스케줄러 레인으로 디스패치하거나 gRPC를 통해 원격 Domain 노드로 포워딩합니다.
 
-- `*session.Session`: 연결된 클라이언트를 나타내며 연결별 상태를 저장합니다.
-- `*PayloadType` 또는 `[]byte`: 역직렬화된 요청 페이로드 또는 원시 바이너리 바이트입니다.
+핸들러는 표준 3인자 Go 시그니처를 사용합니다.
 
-핸들러 내부에서는 `s.Response(payload)`로 호출자에게 응답하거나, `s.Push("eventName", payload)`로 서버 주도 이벤트를 푸시할 수 있습니다. 또한 `s.Call(ctx, "Service.Method", req, &resp)` 또는 `s.RPC("Service.Method", payload)`로 세션 범위의 원격 서비스를 호출하고, `s.Kick("reason")`으로 클라이언트의 연결을 우아하게 종료할 수 있습니다.
+- `ctx context.Context`: `*session.Session`, 불변 요청 메시지 ID(`session.MIDFromContext`), 라우트(`session.RouteFromContext`), 활성 `scheduler.Scheduler`를 전달하며 세션이 닫히면 자동으로 취소됩니다.
+- `s *session.Session`: 연결된 클라이언트를 나타내며 스레드 안전한 연결별 상태를 저장합니다.
+- `req *PayloadType` 또는 `raw []byte`: 역직렬화된 요청 페이로드 또는 원시 와이어 바이트입니다.
+
+핸들러에서 `(*Resp, error)`를 반환하면 `ctx`의 불변 메시지 ID를 사용해 자동으로 응답하며, 명시적으로 응답하려면 `s.Respond(ctx, payload)`를 호출합니다. 서버 주도 이벤트는 `s.Push("eventName", payload)`로 푸시할 수 있으며, `s.Call(ctx, "Service.Method", req, &resp)` 또는 `s.Notify("Service.Method", payload)`로 로컬 또는 원격 서비스를 투명하게 호출하고, `s.Kick("reason")`으로 클라이언트 연결을 우아하게 종료할 수 있습니다.
 
 ## 요구 사항
 
@@ -77,12 +80,13 @@ cd mygame && go mod tidy && nano dev
 package main
 
 import (
+	"context"
 	"net/http"
 	"strings"
 
 	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/codec"
 	"github.com/nano-ecosystem/nano/component"
-	"github.com/nano-ecosystem/nano/serialize/json"
 	"github.com/nano-ecosystem/nano/session"
 )
 
@@ -107,68 +111,62 @@ func NewRoom() *Room {
 	return &Room{group: nano.NewGroup("room")}
 }
 
-func (r *Room) AfterInit() {
-	session.Lifetime.OnClosed(func(s *session.Session) {
-		_ = r.group.Leave(s)
-	})
+// OnSessionClosed는 클라이언트 연결이 끊길 때 Room 자신의 스케줄러 레인에서 실행됩니다.
+func (r *Room) OnSessionClosed(s *session.Session) {
+	_ = r.group.Leave(s)
 }
 
-func (r *Room) Join(s *session.Session, _ []byte) error {
+func (r *Room) Join(_ context.Context, s *session.Session, _ []byte) (*JoinResponse, error) {
 	if err := s.Bind(s.ID()); err != nil {
-		return err
+		return nil, err
 	}
 	if err := r.group.Add(s); err != nil {
-		return err
+		return nil, err
 	}
-	return s.Response(&JoinResponse{Result: "success"})
+	return &JoinResponse{Result: "success"}, nil
 }
 
-func (r *Room) Message(_ *session.Session, msg *UserMessage) error {
+func (r *Room) Message(_ context.Context, _ *session.Session, msg *UserMessage) error {
 	return r.group.Broadcast("onMessage", msg)
 }
 
 func main() {
-	components := &component.Components{}
-	components.Register(
-		NewRoom(),
-		component.WithName("room"),
-		component.WithNameFunc(strings.ToLower),
-	)
-
 	nano.Listen(":3250",
-		nano.WithWebSocket(true),
+		nano.WithWebSocket(),
 		nano.WithWSPath("/nano"),
-		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
-		nano.WithSerializer(json.NewSerializer()),
-		nano.WithComponents(components),
+		nano.WithCheckOrigin(func(_ *http.Request) bool { return true }),
+		nano.WithCodec(codec.JSON()),
+		nano.WithComponent(
+			NewRoom(),
+			component.WithName("room"),
+			component.WithNameFunc(strings.ToLower),
+		),
 	)
 }
 ```
 
 ### 비동기 작업 처리
 
-데이터베이스 쿼리나 외부 HTTP 호출 같은 블로킹 I/O는 메인 로직 고루틴에서 직접 실행하지 마십시오. 시간이 오래 걸리는 작업은 별도의 고루틴에서 수행하고, 상태 변경 작업은 `scheduler.PushTask`를 통해 스케줄러로 다시 전달합니다.
+데이터베이스 쿼리나 외부 HTTP 호출 같은 블로킹 I/O는 순차 스케줄러 레인 밖에서 실행하십시오. `scheduler.Async`로 비동기 작업을 시작하고 `.Then(...)`을 통해 **정확히 원래의 스케줄러 레인**에서 후속 작업을 이어갈 수 있으므로 수동 고루틴 관리, 뮤텍스, MID 기록이 전혀 필요하지 않습니다.
 
 ```go
-func (m *PlayerManager) Login(s *session.Session, req *LoginRequest) error {
-	go func() {
-		player, err := db.QueryPlayer(req.PlayerID)
-		scheduler.PushTask(func() {
-			if err != nil {
-				_ = s.Response(&LoginResponse{Error: err.Error()})
-				return
-			}
-			m.players[player.ID] = player
-			_ = s.Push("Player.LoginSuccess", &LoginResponse{Player: player})
-		})
-	}()
+func (m *PlayerManager) Login(ctx context.Context, s *session.Session, req *LoginRequest) error {
+	scheduler.Async(ctx, func(ctx context.Context) (*Player, error) {
+		return db.QueryPlayer(ctx, req.PlayerID)
+	}).Then(func(player *Player, err error) error {
+		if err != nil {
+			return err // 이 레인의 nano.WithErrorHandler로 자동 라우팅됩니다
+		}
+		m.players[player.ID] = player
+		return s.Respond(ctx, &LoginResponse{Player: player})
+	})
 	return nil
 }
 ```
 
 ### 분산 클러스터링
 
-Nano는 **Unified Node Architecture**(`Unified`, `Seed`, `Edge`, `Domain`)를 구현합니다. 단일 Unified 프로세스로 시작한 뒤 컴포넌트 핸들러를 다시 작성하지 않고도 상태 저장 **Edge** 인그레스 노드와 **Domain** 서비스 노드를 gRPC 기반으로 분리하여 수평 확장할 수 있습니다.
+Nano는 **Unified Node Architecture**(`Unified`, `Seed`, `Edge`, `Domain`)를 구현합니다. 단일 Unified 프로세스로 시작한 뒤 컴포넌트 핸들러를 다시 작성하지 않고도 상태 저장 **Edge** 인그레스 노드와 **Domain** 서비스 노드를 gRPC 기반으로 분리하여 수평 확장할 수 있습니다. `s.Call`은 로컬 레인 디스패치와 원격 gRPC 포워딩을 투명하게 처리하며, 세션 변경 사항은 핸들러 반환 시 자동으로 Edge에 동기화됩니다.
 
 실행 가능한 전체 구성은 [분산 채팅 클러스터 예제](../../examples/cluster) 및 [사용자 정의 원격 라우팅 예제](../../examples/customroute)를 참고하십시오.
 
@@ -176,15 +174,14 @@ Nano는 **Unified Node Architecture**(`Unified`, `Seed`, `Edge`, `Domain`)를 �
 
 | 패키지 | 역할 |
 | --- | --- |
-| `nano` | 서버 진입점(`Listen`, `Shutdown`), 함수형 `Option`, 세션 `Group` |
-| `cluster` | 클러스터 `Node` 라이프사이클, TCP/WebSocket 핸들러, gRPC 멤버십 및 연결 풀 |
-| `component` | 컴포넌트 라이프사이클 인터페이스 및 리플렉션 기반 핸들러 탐색 |
-| `session` | 클라이언트 세션 상태, UID 바인딩, 고정 서비스 라우터 및 종료 훅 |
-| `scheduler` | 단일 고루틴 작업 큐, 타이머 및 `LocalScheduler` 확장 지점 |
-| `pipeline` | 조합 가능한 인바운드 및 아웃바운드 메시지 인터셉터 |
-| `serialize` | `protobuf` 및 `json` 구현체를 포함하는 확장 가능한 `Serializer` 인터페이스 |
-| `service` | 연결 수 집계 및 분산 Snowflake 세션 ID 생성 |
-| `mock` | 핸들러 단위 테스트를 위한 인메모리 `NetworkEntity` 테스트 더블 |
+| `nano` | 서버 진입점(`Listen`, `Shutdown`), 함수형 `Option`, `Logger` 및 세션 `Group` |
+| `cluster` | 클러스터 `Node` 라이프사이클, TCP/WebSocket/하이브리드 핸들러, gRPC 멤버십 및 연결 풀 |
+| `component` | 컴포넌트 라이프사이클(`Base`, `SessionCloser`), `Registry`, 4계층 스케줄러 옵션 및 핸들러 탐색 |
+| `session` | 클라이언트 세션 상태, UID 바인딩, 불변 요청 컨텍스트, 자동 더티 동기화, Snowflake `Connections`, 고정 라우터 및 종료 훅 |
+| `scheduler` | 재시작 가능한 전역 스케줄러(`Run`, `Post`), 타이머(`Every`, `After`, `Repeat`, `ScheduleCondition`), `Lane`, `KeyedQueue[K]`, `Actor[K, S]` 및 `Async`/`Result` |
+| `pipeline` | 조합 가능한 컨텍스트 인지 인바운드/아웃바운드 인터셉터(`HandlerFunc`) 및 래핑 방식 `Middleware` |
+| `codec` | 내장 `Protobuf()`(기본값) 및 `JSON()` 구현체를 포함한 확장 가능한 `Codec` 인터페이스 |
+| `nanotest` | 핸들러 단위 테스트를 위한 동시성 안전한 인메모리 `NetworkEntity`, `NewSession`, `NewRequestContext` |
 | `cmd/nano` | Cobra 기반 공식 `nano` CLI (`init`, `add`, `dev`, `stats`, `proto`, `template`, `doctor`, `completion`) |
 
 ## 문서
@@ -193,15 +190,15 @@ Nano는 **Unified Node Architecture**(`Unified`, `Seed`, `Edge`, `Domain`)를 �
 
 | 가이드 | 주제 |
 | --- | --- |
-| [시작하기](./get_started.md) | 핵심 개념, 컴포넌트, 핸들러, 세션, 그룹 및 채팅 서버 구축 실습 |
+| [시작하기](./get_started.md) | 핵심 개념, 3인자 핸들러, 컴포넌트, 세션, 그룹 및 채팅 서버 구축 실습 |
 | [Nano CLI](./cli.md) | 프로젝트 스캐폴딩(`init`), 코드 생성기(`add`), 로컬 클러스터 오케스트레이터(`dev`), `stats` 및 `doctor` |
-| [설계 패턴](./design_patterns.md) | 단일 고루틴 스케줄링, 비동기 I/O, `LocalScheduler`, `KeyedQueue`, 미들웨어 및 파이프라인 |
+| [설계 패턴](./design_patterns.md) | Pit-of-success 동시성, 4계층 스케줄링, `Async`/`Result`, `Actor`, `SessionCloser` 및 위치 투명한 `s.Call` |
 | [통신 프로토콜](./communication_protocol.md) | 패킷 프레이밍, 핸드셰이크 협상(`user`, `500`/`501`, `dictVersion`), 하트비트 및 `Kick` |
 | [라우트 압축](./route_compression.md) | 2바이트 사전 라우트 코드 및 SHA-256 `dictVersion` 재연결 캐싱 |
-| [분산 클러스터링](./clustering.md) | Unified Node Architecture(`Unified`/`Seed`/`Edge`/`Domain`), `Session.Sync`, `Session.Call`, 사용자 정의 샤딩, 일괄 푸시 및 `Discovery` |
+| [분산 클러스터링](./clustering.md) | Unified Node Architecture(`Unified`/`Seed`/`Edge`/`Domain`), 자동 더티 동기화, `Session.Call`, 사용자 정의 샤딩, 일괄 푸시 및 `Discovery` |
 | [전송 계층 및 보안](./transports_and_security.md) | TCP, 네이티브 TCP TLS 1.2+, WS/WSS, 하이브리드 TCP+WS, 사용자 정의 `Transport`, 거버넌스 및 `SingleSession` |
 | [관측 가능성 및 운영](./observability_and_operations.md) | `MetricsHooks`, `/healthz`/`/readyz`/`/stats`, Kubernetes 배포, 우아한 종료 및 E2E 테스트 |
-| [설정 레퍼런스](./configuration_reference.md) | 모든 `nano.Option`, `component.Option`, `session`, `scheduler` API 전체 레퍼런스 |
+| [설정 레퍼런스](./configuration_reference.md) | 모든 `nano.Option`, `component.Option`, `session`, `scheduler`, `codec`, `pipeline`, `nanotest` API 전체 레퍼런스 |
 | [API 레퍼런스 (pkg.go.dev)](https://pkg.go.dev/github.com/nano-ecosystem/nano) | 자동 생성된 Go 패키지 문서 |
 
 ## 클라이언트 SDK 및 예제
@@ -213,7 +210,7 @@ Nano는 **Unified Node Architecture**(`Unified`, `Seed`, `Edge`, `Domain`)를 �
 
 ### 에코시스템 및 서드파티 플러그인
 
-공식 서드파티 플러그인과 외부 연동(etcd / Consul / NATS / Kubernetes용 `cluster.Discovery` 백엔드, KCP / QUIC 등 커스텀 `cluster.Transport` 어댑터, Prometheus / OpenTelemetry `cluster.Metrics` 익스포터, 커스텀 직렬화기) 및 클라이언트 SDK는 **[Nano Ecosystem](https://github.com/nano-ecosystem)** 조직에서 관리됩니다. 이를 통해 코어 라이브러리 `github.com/nano-ecosystem/nano`는 가볍고 최소한의 의존성을 유지합니다.
+공식 서드파티 플러그인과 외부 연동(etcd / Consul / NATS / Kubernetes용 `cluster.Discovery` 백엔드, KCP / QUIC 등 커스텀 `cluster.Transport` 어댑터, Prometheus / OpenTelemetry `cluster.Metrics` 익스포터, 커스텀 코덱) 및 클라이언트 SDK는 **[Nano Ecosystem](https://github.com/nano-ecosystem)** 조직에서 관리됩니다. 이를 통해 코어 라이브러리 `github.com/nano-ecosystem/nano`는 가볍고 최소한의 의존성을 유지합니다.
 
 ### 예제
 

@@ -1,13 +1,13 @@
 ---
 title: "快速开始"
-description: "从零构建你的第一个 Nano 实时服务器，掌握组件、处理器、会话、分组与中间件等核心能力。"
+description: "从零构建你的第一个 Nano 实时服务器，掌握组件、三参数处理器、会话、分组与中间件等核心能力。"
 group: start
 order: 10
 ---
 
 # 快速开始
 
-本指南将带你使用 Nano 构建一个完整的实时服务器：一个同时支持 WebSocket 与裸 TCP 的聊天室，全面演练 Nano 的核心原语——组件、处理器、会话、分组、中间件以及统一错误处理。
+本指南将带你使用 Nano 构建一个完整的实时服务器：一个同时支持 WebSocket 与裸 TCP 的聊天室，全面演练 Nano 的核心原语——组件、标准三参数处理器、会话、分组、中间件、基于 `nanotest` 的单元测试以及优雅的错误处理。
 
 ## 前置要求
 
@@ -22,7 +22,7 @@ order: 10
 go get github.com/nano-ecosystem/nano
 ```
 
-如需在数秒内生成包含 `nano.yaml`、中间件、健康探针与单元测试的项目骨架，也可以安装官方 [`nano` CLI](./cli.md)：
+如需在数秒内生成包含 `nano.yaml`、中间件、健康探针与 `nanotest` 单元测试的项目骨架，也可以安装官方 [`nano` CLI](./cli.md)：
 
 ```bash
 go install github.com/nano-ecosystem/nano/cmd/nano@latest
@@ -40,32 +40,43 @@ Nano 应用由一组低耦合的**组件（Component）**拼装而成。每个�
 - `BeforeShutdown()` — 服务器开始优雅退出时，按注册顺序的**逆序**执行。
 - `Shutdown()` — 在所有 `BeforeShutdown()` 钩子完成后，按注册顺序的**逆序**执行。
 
-只需嵌入 `component.Base` 即可获得默认的空实现，按需重写对应钩子：
+只需嵌入 `component.Base` 即可获得默认的空实现，按需重写对应钩子。如果你的组件维护了连接级状态（如房间成员或玩家映射表），请实现 `component.SessionCloser`（`OnSessionClosed(s *session.Session)`），这样断线清理会自动在组件**自身的调度车道**上运行，无需手动加互斥锁：
 
 ```go
 type Room struct {
 	component.Base
 	group *nano.Group
 }
+
+func (r *Room) OnSessionClosed(s *session.Session) {
+	_ = r.group.Leave(s)
+}
 ```
+
+你可以使用 `nano.WithComponent(comp, opts...)` 逐个注册组件，或先通过 `component.NewRegistry()` 组装注册表再传入 `nano.WithRegistry(reg)`。
 
 ### 处理器
 
-**处理器（Handler）**是组件上用于响应客户端消息的导出方法。只要方法满足以下两种签名之一，Nano 即可在启动时通过反射自动注册：
+**处理器（Handler）**是组件上用于响应客户端消息的导出方法。只要方法符合以下四种标准三参数签名之一，Nano 即可在启动时通过反射自动发现并注册：
 
 ```go
-// 强类型载荷处理器（由已配置的 Serializer 自动反序列化）
-func (r *Room) Message(s *session.Session, msg *UserMessage) error {
+// 请求-响应处理器：返回 (*Resp, error) 将使用 ctx 中携带的不可变请求消息 ID 自动回复。
+func (r *Room) Join(ctx context.Context, s *session.Session, req *JoinReq) (*JoinResp, error) {
+	return &JoinResp{Result: "success"}, nil
+}
+
+// 通知（或手动回复）处理器：仅返回 error，或显式调用 s.Respond(ctx, resp)。
+func (r *Room) Message(ctx context.Context, s *session.Session, msg *UserMessage) error {
 	return r.group.Broadcast("onMessage", msg)
 }
 
-// 原始字节载荷处理器（直接接收底层二进制字节）
-func (r *Room) Ping(s *session.Session, raw []byte) error {
-	return s.Response(raw)
+// 原始载荷处理器：直接接收网络层字节切片（返回 ([]byte, error) 或 error）。
+func (r *Room) Ping(ctx context.Context, s *session.Session, raw []byte) ([]byte, error) {
+	return raw, nil
 }
 ```
 
-Nano 默认采用 Protocol Buffers（`serialize/protobuf`）进行序列化；如需使用 JSON，可传入 `nano.WithSerializer(json.NewSerializer())`。
+Nano 默认采用 Protocol Buffers（`codec.Protobuf()`）。如需使用 JSON，可传入 `nano.WithCodec(codec.JSON())`，也可提供任意自定义 `codec.Codec` 实现。
 
 ### 路由
 
@@ -78,32 +89,35 @@ Nano 默认采用 Protocol Buffers（`serialize/protobuf`）进行序列化；�
 
 `*session.Session` 代表一个活跃的客户端连接，提供以下能力：
 
-- 全局唯一的 Snowflake 会话 ID（`s.ID()`）以及可选的业务用户绑定（`s.Bind(uid)` / `s.UID()`）。
-- 并发安全的连接级键值存储（`s.Set`、`s.String`、`s.Int64`、`s.State`、`s.Restore`）。
-- 客户端消息收发（`s.Response`、`s.Push`、`s.Kick("reason")`）以及集群跨节点调用（`s.Call`、`s.RPC`、`s.Sync`）。
+- 全局唯一的 Snowflake 会话 ID（`s.ID()`）以及可选的业务用户绑定（`s.Bind(uid)` / `s.UID()`，当 `uid < 1` 时返回 `session.ErrInvalidUID`）。
+- 并发安全的连接级键值存储（`s.Set`、`s.Has`、`s.Delete`、`s.String`、`s.Int64`、`s.State`、`s.Restore`）。
+- 请求上下文集成：`s.Context()`（在 `Close()` / `Kick()` 时自动取消）、`s.Respond(ctx, v)`（防重复回复返回 `session.ErrReplyAlreadySent`，在 Notify 上下文中调用返回 `session.ErrNoRequestMID`）、`session.MIDFromContext(ctx)`、`session.RouteFromContext(ctx)` 与 `session.FromContext(ctx)`。
+- 客户端消息收发（`s.Push`、`s.Kick("reason")`）以及位置透明的服务调用（`s.Call(ctx, "Service.Method", req, &resp)`、`s.Notify("Service.Method", payload)`）。
+- Domain 节点自动脏会话同步：`s.Bind`、`s.Set` 与 `s.Delete` 会自动标记会话为脏，集群分发器会在处理器执行结束后自动调用 `s.SyncIfDirty()`（如需在处理器中途立即同步，也可显式调用 `s.Sync()`）。
 - 全局生命周期事件钩子（`session.Lifetime.OnClosed`、`session.Lifetime.OnBound`）。
 
 ### 分组
 
-`*nano.Group` 用于维护一组具名会话集合，提供高效的广播（`Broadcast`）和条件组播（`Multicast`）扇出能力。每次调用仅序列化一次消息载荷，并分发至所有匹配的会话。在分布式集群模式下，发往同一 Edge 节点的推送会自动合并为单次批量 RPC（`HandleBatchPush`）。
+`*nano.Group` 用于维护一组具名会话集合，提供高效的广播（`Broadcast`）和条件组播（`Multicast`）扇出能力（在调用 `Close()` 后继续操作将返回 `nano.ErrGroupClosed`）。每次调用仅序列化一次消息载荷，并分发至所有匹配的会话。在分布式集群模式下，发往同一 Edge 节点的推送会自动合并为单次批量 RPC（`HandleBatchPush`）。
 
 ### 消息类型
 
 | 类型 | 方向 | 说明 |
 | --- | --- | --- |
-| **Request** | 客户端 -> 服务端 | 携带消息 ID 用于请求-响应关联，服务端通过 `s.Response(v)` 回复。 |
+| **Request** | 客户端 -> 服务端 | 通过 `ctx` 中不可变的消息 ID 关联；返回 `(*Resp, error)` / `([]byte, error)` 或通过 `s.Respond(ctx, v)` 回复。 |
 | **Response** | 服务端 -> 客户端 | 携带相同消息 ID，用于回复客户端的 `Request`。 |
-| **Notify** | 客户端 -> 服务端 | 单向通知消息（Fire-and-Forget），无需服务端响应。 |
+| **Notify** | 客户端 -> 服务端 | 单向通知消息（Fire-and-Forget），无需服务端响应（调用 `s.Respond` 会返回 `session.ErrNoRequestMID`）。 |
 | **Push** | 服务端 -> 客户端 | 服务端主动推送的事件消息，通过 `s.Push`、`Group.Broadcast` 或 `Group.Multicast` 发送。 |
 
 ## 构建聊天室服务器
 
-下面的示例通过 `nano.WithHybridTransport(true)` 在 `:3250` 单端口同时接入裸 TCP 和 WebSocket 客户端，结合 `nano.WithMiddleware` 记录处理器耗时，并通过 `nano.WithErrorHandler` 返回结构化错误响应：
+下面的示例通过 `nano.WithHybridTransport()` 在 `:3250` 单端口同时接入裸 TCP 和 WebSocket 客户端，结合 `nano.WithMiddleware` 记录处理器耗时，通过 `component.SessionCloser` 在同车道清理断线会话，并通过 `nano.WithErrorHandler` 返回结构化错误响应：
 
 ```go
 package main
 
 import (
+	"context"
 	"fmt"
 	"log"
 	"net/http"
@@ -111,10 +125,10 @@ import (
 	"time"
 
 	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/codec"
 	"github.com/nano-ecosystem/nano/component"
 	"github.com/nano-ecosystem/nano/pipeline"
 	"github.com/nano-ecosystem/nano/scheduler"
-	"github.com/nano-ecosystem/nano/serialize/json"
 	"github.com/nano-ecosystem/nano/session"
 )
 
@@ -153,10 +167,7 @@ func NewRoom() *Room {
 }
 
 func (r *Room) AfterInit() {
-	session.Lifetime.OnClosed(func(s *session.Session) {
-		_ = r.group.Leave(s)
-	})
-	r.timer = scheduler.NewTimer(time.Minute, func() {
+	r.timer = scheduler.Every(time.Minute, func() {
 		log.Printf("active room members: %d", r.group.Count())
 	})
 }
@@ -167,54 +178,59 @@ func (r *Room) BeforeShutdown() {
 	}
 }
 
-func (r *Room) Join(s *session.Session, _ []byte) error {
+// OnSessionClosed 实现 component.SessionCloser，并在 Room 自身的调度车道上执行。
+func (r *Room) OnSessionClosed(s *session.Session) {
+	_ = r.group.Leave(s)
+}
+
+func (r *Room) Join(_ context.Context, s *session.Session, _ []byte) (*JoinResponse, error) {
 	if err := s.Bind(s.ID()); err != nil {
-		return err
+		return nil, err
 	}
 	if err := s.Push("onMembers", &AllMembers{Members: r.group.Members()}); err != nil {
-		return err
+		return nil, err
 	}
 	if err := r.group.Broadcast("onNewUser", &NewUser{
 		Content: fmt.Sprintf("User %d joined the room", s.UID()),
 	}); err != nil {
-		return err
+		return nil, err
 	}
 	if err := r.group.Add(s); err != nil {
-		return err
+		return nil, err
 	}
-	return s.Response(&JoinResponse{Result: "success"})
+	return &JoinResponse{Result: "success"}, nil
 }
 
-func (r *Room) Message(_ *session.Session, msg *UserMessage) error {
+func (r *Room) Message(_ context.Context, _ *session.Session, msg *UserMessage) error {
 	return r.group.Broadcast("onMessage", msg)
 }
 
 func main() {
-	components := &component.Components{}
-	components.Register(
+	reg := component.NewRegistry()
+	reg.Register(
 		NewRoom(),
 		component.WithName("room"),
 		component.WithNameFunc(strings.ToLower),
 	)
 
 	nano.Listen(":3250",
-		nano.WithHybridTransport(true),
+		nano.WithHybridTransport(),
 		nano.WithWSPath("/nano"),
-		nano.WithCheckOriginFunc(func(_ *http.Request) bool { return true }),
-		nano.WithSerializer(json.NewSerializer()),
-		nano.WithComponents(components),
+		nano.WithCheckOrigin(func(_ *http.Request) bool { return true }),
+		nano.WithCodec(codec.JSON()),
+		nano.WithRegistry(reg),
 		nano.WithHealthAddr(":18080"),
 		nano.WithMiddleware(func(next pipeline.HandlerFunc) pipeline.HandlerFunc {
-			return func(s *session.Session, msg *pipeline.Message) error {
+			return func(ctx context.Context, s *session.Session, msg *pipeline.Message) error {
 				start := time.Now()
-				err := next(s, msg)
+				err := next(ctx, s, msg)
 				log.Printf("route=%s sid=%d duration=%s err=%v", msg.Route, s.ID(), time.Since(start), err)
 				return err
 			}
 		}),
-		nano.WithErrorHandler(func(s *session.Session, _ string, err error) {
-			if s.LastMid() > 0 {
-				_ = s.Response(&ErrorResponse{Error: err.Error()})
+		nano.WithErrorHandler(func(ctx context.Context, s *session.Session, _ string, err error) {
+			if _, ok := session.MIDFromContext(ctx); ok {
+				_ = s.Respond(ctx, &ErrorResponse{Error: err.Error()})
 			}
 		}),
 	)
@@ -222,6 +238,28 @@ func main() {
 ```
 
 ## 测试你的服务器
+
+### 使用 `nanotest` 编写处理器单元测试
+
+借助 `nanotest.NewSession()` 与 `nanotest.NewRequestContext(...)`，无需打开真实网络套接字即可直接对组件处理器进行单元测试：
+
+```go
+func TestRoomJoin(t *testing.T) {
+	room := NewRoom()
+	s, entity := nanotest.NewSession()
+	ctx := nanotest.NewRequestContext(s, 1, "room.join", nil)
+
+	resp, err := room.Join(ctx, s, nil)
+	if err != nil {
+		t.Fatalf("Join failed: %v", err)
+	}
+	if resp.Result != "success" || entity.FindResponseByRoute("onMembers") == nil {
+		t.Fatalf("unexpected join result: %+v", resp)
+	}
+}
+```
+
+### 真实客户端连接与运行态诊断
 
 你可以使用任意兼容 Pomelo 协议的 WebSocket/TCP SDK 连接该服务器，也可以直接使用 Nano 内置的多传输测试客户端（`tests/e2e/client`）在 Go 中发起连接：
 
@@ -242,7 +280,7 @@ curl http://127.0.0.1:18080/stats
 
 ## 下一步
 
-- 阅读[Nano CLI](./cli.md)，了解如何快速初始化 Unified 或多节点集群并通过 `nano dev`、`nano stats` 在本地运行调试。
-- 阅读[设计模式](./design_patterns.md)，深入理解单协程调度、异步 I/O、`LocalScheduler` 与 `KeyedQueue`。
+- 阅读 [Nano CLI](./cli.md)，了解如何快速初始化 Unified 或多节点集群并通过 `nano dev`、`nano stats` 在本地运行调试。
+- 阅读[设计模式](./design_patterns.md)，深入掌握 Nano 的四级调度、`scheduler.Async`/`Result`、`scheduler.Actor`、`SessionCloser` 与位置透明 `s.Call`。
 - 阅读[通信协议](./communication_protocol.md)与[路由压缩](./route_compression.md)，掌握底层二进制报文结构。
 - 阅读[分布式集群](./clustering.md)，了解如何水平扩展至 `Unified`、`Seed`、`Edge` 与 `Domain` 节点架构。

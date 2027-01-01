@@ -27,7 +27,7 @@ If an existing issue already covers the problem, add your reproduction details o
 | --- | --- | --- | --- |
 | Reproducible defect, race condition, memory/session leak, or doc inaccuracy | `nano-ecosystem/nano` | `bug` | Minimal repro, expected vs actual, logs/`-race`/stack trace, Nano commit + Go version + OS |
 | Core framework capability, API enhancement, performance, or testing improvement | `nano-ecosystem/nano` | `enhancement` | Problem statement, concrete Go API/behavior proposal, alternatives, backward-compatibility impact |
-| Third-party plugin (etcd/Consul/K8s discovery, KCP/QUIC transport, Prometheus/OTel exporter, client SDK) | [`nano-ecosystem`](https://github.com/nano-ecosystem) | `enhancement` | Integration scope, target Nano extension interface (`cluster.Discovery`, `cluster.Transport`, `cluster.Metrics`, `serialize.Serializer`) |
+| Third-party plugin (etcd/Consul/K8s discovery, KCP/QUIC transport, Prometheus/OTel exporter, client SDK) | [`nano-ecosystem`](https://github.com/nano-ecosystem) | `enhancement` | Integration scope, target Nano extension interface (`cluster.Discovery`, `cluster.Transport`, `cluster.Metrics`, `codec.Codec`) |
 | Usage or architecture question | `nano-ecosystem/nano` | `question` | What you are building, docs/examples already checked, concrete blocker |
 | Multi-PR milestone roadmap | `nano-ecosystem/nano` | `enhancement` + Milestone | Tracking Issue (`vX.Y.Z Tracking: ...`) + native linked Sub-Issues |
 

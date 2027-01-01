@@ -2,7 +2,7 @@
 
 ## 1. Deterministic Sharding (`WithRemoteServiceRoute`)
 
-Route requests for a sharded service (`room`) deterministically across Domain replicas using session state or UID:
+Route requests for a sharded service (`room`) deterministically across Domain replicas using session state or UID (see also `examples/customroute` for a runnable Seed + Edge + sharded Domain demo):
 
 ```go
 routeFn := func(service string, s *session.Session, members []*clusterpb.MemberInfo) *clusterpb.MemberInfo {

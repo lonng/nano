@@ -55,7 +55,7 @@ dict := map[string]uint16{
 
 nano.Listen(":3250",
 	nano.WithDictionary(dict),
-	nano.WithComponents(components),
+	nano.WithRegistry(registry),
 )
 ```
 
@@ -63,4 +63,4 @@ nano.Listen(":3250",
 
 - **시작 시 한 번만 설정하십시오**: `nano.WithDictionary`는 트래픽이 처리되기 전에 Nano의 패키지 수준 라우트 테이블을 초기화합니다. `nano.Listen` 호출 이후에는 맵을 절대 변경하지 마십시오.
 - **코드를 고유하고 일관되게 유지하십시오**: 모든 라우트 문자열은 고유한 `uint16` 코드(`1..65535`)에 매핑되어야 합니다. 무중단 롤링 배포 시 기존 라우트의 번호를 바꾸지 말고 사용하지 않는 새 ID를 추가하십시오.
-- **Protocol Buffers 및 쓰기 병합과 함께 사용하십시오**: 고빈도 상태 동기화 환경에서 최대 처리량을 얻으려면 `WithDictionary`를 Nano 기본 Protocol Buffers 직렬화기 및 `nano.WithWriteFlushInterval`과 조합해 사용하는 것을 권장합니다.
+- **Protocol Buffers 및 쓰기 병합과 함께 사용하십시오**: 고빈도 상태 동기화 환경에서 최대 처리량을 얻으려면 `WithDictionary`를 Nano 기본 Protocol Buffers 코덱(`codec.Protobuf()`) 및 `nano.WithWriteFlushInterval`과 조합해 사용하는 것을 권장합니다.

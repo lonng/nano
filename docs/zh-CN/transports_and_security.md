@@ -7,44 +7,44 @@ order: 20
 
 # 传输层与安全
 
-Nano 将客户端传输监听器与底层二进制编解码器、组件运行时完全解耦，让你使用同一套 Go 业务处理器同时服务原生移动端/桌面端 TCP 客户端、浏览器 WebSocket 客户端以及自定义流式传输协议。
+Nano 将客户端传输监听器与底层二进制报文分帧、组件运行时完全解耦，让你使用同一套 Go 业务处理器同时服务原生移动端/桌面端 TCP 客户端、浏览器 WebSocket 客户端以及自定义流式传输协议。
 
 ## 支持的客户端传输模式
 
 | 模式 | 配置方式 | 适用场景 |
 | --- | --- | --- |
-| **裸 TCP**（默认） | `nano.WithWebSocket(false)` | 原生移动端、桌面端及 Unity/Unreal 游戏客户端。 |
-| **原生 TCP + TLS 1.2+** | `nano.WithTLSConfig(cert, key)` | 无需 Sidecar 代理即可强制启用 TLS 1.2+ 加密的 TCP 连接。 |
-| **WebSocket（WS / WSS）** | `nano.WithWebSocket(true)` + `nano.WithWSPath("/nano")`（WSS 额外配置 `WithTLSConfig`） | 浏览器、HTML5、Cocos Creator 与小游戏/小程序客户端。 |
-| **单端口 TCP + WS 混合复用** | `nano.WithHybridTransport(true)` + `nano.WithWSPath("/nano")` | 在同一个监听端口同时承接裸 TCP 与 WebSocket 客户端。 |
+| **裸 TCP**（默认） | 默认（不启用 `WithWebSocket` / `WithHybridTransport`） | 原生移动端、桌面端及 Unity/Unreal 游戏客户端。 |
+| **原生 TCP + TLS 1.2+** | `nano.WithTLS(cert, key)` | 无需 Sidecar 代理即可强制启用 TLS 1.2+ 加密的 TCP 连接。 |
+| **WebSocket（WS / WSS）** | `nano.WithWebSocket()` + `nano.WithWSPath("/nano")`（WSS 额外配置 `nano.WithTLS`） | 浏览器、HTML5、Cocos Creator 与小游戏/小程序客户端。 |
+| **单端口 TCP + WS 混合复用** | `nano.WithHybridTransport()` + `nano.WithWSPath("/nano")` | 在同一个监听端口同时承接裸 TCP 与 WebSocket 客户端。 |
 | **可插拔 `cluster.Transport`** | `nano.WithTransport(t)` | KCP、QUIC 或 Unix Domain Socket 等自定义流式传输层。 |
 
 ### 单端口混合复用（TCP + WebSocket）
 
-开启 `nano.WithHybridTransport(true)` 后，Nano 会预读每条新连接的首部字节进行协议嗅探：
+开启 `nano.WithHybridTransport()` 后，Nano 会预读每条新连接的首部字节进行协议嗅探：
 
 - 若以 HTTP 升级请求（`GET `）开头，自动交由 `WithWSPath` 对应的 WebSocket 升级处理器接管。
 - 其余连接直接进入裸 TCP 二进制解码流程。
 
 ```go
 nano.Listen(":24590",
-	nano.WithHybridTransport(true),
+	nano.WithHybridTransport(),
 	nano.WithWSPath("/nano"),
-	nano.WithCheckOriginFunc(func(r *http.Request) bool {
+	nano.WithCheckOrigin(func(r *http.Request) bool {
 		return r.Header.Get("Origin") == "https://game.example.com"
 	}),
-	nano.WithComponents(components),
+	nano.WithRegistry(registry),
 )
 ```
 
 ### 原生 TCP TLS 与 WSS
 
-传入 `nano.WithTLSConfig(certFile, keyFile)` 即可为裸 TCP 与 WebSocket（`wss://`）监听器统一启用 TLS 1.2+ 加密传输：
+传入 `nano.WithTLS(certFile, keyFile)` 即可为裸 TCP 与 WebSocket（`wss://`）监听器统一启用 TLS 1.2+ 加密传输：
 
 ```go
 nano.Listen(":3251",
-	nano.WithTLSConfig("/etc/certs/server.crt", "/etc/certs/server.key"),
-	nano.WithComponents(components),
+	nano.WithTLS("/etc/certs/server.crt", "/etc/certs/server.key"),
+	nano.WithRegistry(registry),
 )
 ```
 
@@ -57,7 +57,7 @@ nano.Listen(":3250",
 	nano.WithTransport(cluster.TransportFunc(func(addr string) (net.Listener, error) {
 		return kcp.ListenWithOptions(addr, nil, 10, 3)
 	})),
-	nano.WithComponents(components),
+	nano.WithRegistry(registry),
 )
 ```
 
@@ -78,17 +78,17 @@ nano.Listen(":3250",
 	nano.WithSingleSession("duplicate login"),
 	nano.WithWriteBacklog(128),
 	nano.WithWriteFlushInterval(10*time.Millisecond),
-	nano.WithComponents(components),
+	nano.WithRegistry(registry),
 )
 ```
 
 ### 防护策略行为说明
 
-- **`WithMaxConnections(n)`**：基于 `service.Connections` 精确追踪实时在线连接数。超出上限 `n` 的新连接会在分配会话前立即关闭，断开时计数器准确递减。
+- **`WithMaxConnections(n)`**：基于 `session.Connections` 精确追踪实时在线连接数。超出上限 `n` 的新连接会在分配会话前立即关闭，断开时计数器准确递减。
 - **`WithHandshakeTimeout(d)`**：对刚建立的新连接施加读超时截止时间，直到收到 `HandshakeAck` 后才解除，有效抵御 Slowloris 与恶意空连接耗尽资源。
 - **`WithIPFilter(fn)`**：在 `Accept()` 之后立即执行；返回 `false` 时直接关闭底层套接字，不计入连接指标也不分配会话。
-- **帧合法性校验**：遇到非法包类型（`< 0x01` 或 `> 0x05`）或声明长度超过 `codec.MaxPacketSize`（64 KiB）的畸形数据包，服务端会立即断开该恶意客户端。
-- **`WithWriteBacklog(n)`**：限制每个会话的下行发送缓冲区容量（默认 `16`）。慢消费客户端会快速失败并返回 `cluster.ErrBufferExceed`，防止内存无限膨胀。
+- **帧合法性校验**：遇到非法包类型（`< 0x01` 或 `> 0x05`）或声明长度超过 `framing.MaxPacketSize`（64 KiB，`internal/framing`）的畸形数据包，服务端会立即断开该恶意客户端。
+- **`WithWriteBacklog(n)`**：限制每个会话的下行发送缓冲区容量（默认 `16`）。慢消费客户端会快速失败并返回 `cluster.ErrSendBufferFull`，防止内存无限膨胀。
 - **`WithWriteFlushInterval(d)`**：开启会话级 TCP 写合并缓冲，每隔 `d`（或缓冲区累计达到 64 KiB 时立即）刷写一次，大幅降低高频广播场景下的系统调用开销。
 
 ## 握手鉴权与版本强制校验
@@ -111,7 +111,7 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 			Message: "please update your client to 1.2.0+",
 		}
 	}
-	return map[string]any{"serverVersion": "0.9.0"}, nil
+	return map[string]any{"serverVersion": "0.12.0"}, nil
 })
 ```
 
