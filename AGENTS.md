@@ -5,9 +5,9 @@ It combines a compact binary wire protocol (`internal/packet`, `internal/message
 
 ## Scope: Core vs Ecosystem
 
-Keep `github.com/nano-ecosystem/nano` lean with minimal `go.mod` dependencies (standard library, `grpc`, `protobuf`, `gorilla/websocket`):
+Keep `github.com/nano-ecosystem/nano` lean with minimal `go.mod` dependencies (standard library, `grpc`, `protobuf`, `gorilla/websocket`, plus `spf13/cobra` scoped to `cmd/nano` / `internal/cli`):
 
-- **Core (`github.com/nano-ecosystem/nano`)**: Wire protocol, built-in transports and `cluster.Transport` interface, scheduler (`LocalScheduler`, `KeyedQueue`), session/group lifecycle, component reflection, Unified Node Architecture (`Unified` / `Seed` / `Edge` / `Domain`) + gRPC clustering, `cluster.Discovery` / `cluster.Metrics` interfaces, protobuf/JSON serializers, zero-dependency `nano` CLI (`cmd/nano`, `internal/cli`), examples, E2E tests, docs, website, and Agent Skills.
+- **Core (`github.com/nano-ecosystem/nano`)**: Wire protocol, built-in transports and `cluster.Transport` interface, scheduler (`LocalScheduler`, `KeyedQueue`), session/group lifecycle, component reflection, Unified Node Architecture (`Unified` / `Seed` / `Edge` / `Domain`) + gRPC clustering, `cluster.Discovery` / `cluster.Metrics` interfaces, protobuf/JSON serializers, Cobra-powered `nano` CLI (`cmd/nano`, `internal/cli`), examples, E2E tests, docs, website, and Agent Skills.
 - **Ecosystem ([`github.com/nano-ecosystem`](https://github.com/nano-ecosystem))**: Third-party client SDKs (`nano-websocket-client`, `nano-egret-client`, etc.) and external-dependency plugins (etcd/Consul/NATS/Kubernetes `cluster.Discovery` backends, KCP/QUIC `cluster.Transport` adapters, Prometheus/OpenTelemetry `cluster.Metrics` exporters, extra serializers). Do not add heavy external SDK dependencies to `nano-ecosystem/nano`.
 
 ## Agent Skills Index (`skills/`)

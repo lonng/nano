@@ -24,7 +24,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"net/http"
@@ -32,10 +31,12 @@ import (
 	"sync"
 	"text/tabwriter"
 	"time"
+
+	"github.com/spf13/cobra"
 )
 
 // nodeStatsSnapshot mirrors cluster.StatsSnapshot JSON fields without pulling
-// gRPC/protobuf runtime dependencies into the zero-dependency CLI binary.
+// gRPC/protobuf runtime dependencies into the CLI binary.
 type nodeStatsSnapshot struct {
 	ServiceAddr         string   `json:"serviceAddr"`
 	Label               string   `json:"label,omitempty"`
@@ -80,54 +81,50 @@ type StatsReport struct {
 	Nodes     []NodeStatsReport `json:"nodes"`
 }
 
-func (a *App) runStats(args []string) int {
-	ctx, stop := devNotifyContext(context.Background())
-	defer stop()
-	return a.runStatsContext(ctx, args)
-}
-
-func (a *App) runStatsContext(ctx context.Context, args []string) int {
-	flags := flag.NewFlagSet("stats", flag.ContinueOnError)
-	flags.SetOutput(a.Stderr)
-
+func (a *App) newStatsCmd() *cobra.Command {
 	var (
 		watchInterval time.Duration
 		asJSON        bool
 		timeout       time.Duration
 	)
-	flags.DurationVar(&watchInterval, "watch", 0, "Continuously poll at the given interval (e.g. 1s, 2s)")
-	flags.BoolVar(&asJSON, "json", false, "Emit structured JSON output (NDJSON when combined with --watch)")
-	flags.DurationVar(&timeout, "timeout", 3*time.Second, "Per-node HTTP request timeout")
-	flags.Usage = func() {
-		_, _ = fmt.Fprint(a.Stderr, `Usage: nano stats [flags] [health-addr...]
 
-Inspect live /healthz, /readyz, and /stats diagnostics for Nano nodes.
-When no addresses are specified, targets are discovered from nano.yaml.
-
-Flags:
-`)
-		flags.PrintDefaults()
+	cmd := &cobra.Command{
+		Use:   "stats [health-addr...]",
+		Short: "Inspect live /healthz, /readyz, and /stats across Nano nodes",
+		Long: "Inspect live /healthz, /readyz, and /stats diagnostics for Nano nodes.\n" +
+			"When no addresses are specified, targets are discovered from nano.yaml.",
+		RunE: func(cmd *cobra.Command, args []string) error {
+			ctx := cmd.Context()
+			if ctx == nil || ctx == context.Background() {
+				var stop context.CancelFunc
+				ctx, stop = devNotifyContext(context.Background())
+				defer stop()
+			}
+			return a.executeStats(ctx, args, watchInterval, asJSON, timeout)
+		},
 	}
 
-	if err := flags.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return 0
-		}
-		return 2
-	}
+	cmd.Flags().DurationVarP(&watchInterval, "watch", "w", 0, "Continuously poll at the given interval (e.g. 1s, 2s)")
+	cmd.Flags().BoolVar(&asJSON, "json", false, "Emit structured JSON output (NDJSON when combined with --watch)")
+	cmd.Flags().DurationVar(&timeout, "timeout", 3*time.Second, "Per-node HTTP request timeout")
+	return cmd
+}
+
+func (a *App) runStatsContext(ctx context.Context, args []string) int {
+	return a.RunContext(ctx, append([]string{"stats"}, args...))
+}
+
+func (a *App) executeStats(ctx context.Context, posArgs []string, watchInterval time.Duration, asJSON bool, timeout time.Duration) error {
 	if timeout <= 0 {
-		_, _ = fmt.Fprintln(a.Stderr, "nano stats: --timeout must be positive")
-		return 2
+		return usageErrorf("nano stats: --timeout must be positive")
 	}
 	if watchInterval < 0 {
-		_, _ = fmt.Fprintln(a.Stderr, "nano stats: --watch must be >= 0")
-		return 2
+		return usageErrorf("nano stats: --watch must be >= 0")
 	}
 
-	targets, err := a.resolveStatsTargets(flags.Args())
+	targets, err := a.resolveStatsTargets(posArgs)
 	if err != nil {
-		_, _ = fmt.Fprintf(a.Stderr, "nano stats: %v\n", err)
-		return 1
+		return runtimeErrorf("nano stats: %v", err)
 	}
 
 	client := &http.Client{Timeout: timeout}
@@ -165,9 +162,9 @@ Flags:
 
 	if watchInterval == 0 {
 		if renderOnce(false, 0) {
-			return 0
+			return nil
 		}
-		return 1
+		return silentExit(1)
 	}
 
 	renderOnce(true, 0)
@@ -178,7 +175,7 @@ Flags:
 	for {
 		select {
 		case <-ctx.Done():
-			return 0
+			return nil
 		case <-ticker.C:
 			renderOnce(true, iter)
 			iter++

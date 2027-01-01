@@ -21,94 +21,95 @@
 package cli
 
 import (
-	"flag"
 	"fmt"
 	"io/fs"
 	"os/exec"
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/spf13/cobra"
 )
 
-func (a *App) runProto(args []string) int {
-	fsFlags := flag.NewFlagSet("proto", flag.ContinueOnError)
-	fsFlags.SetOutput(a.Stderr)
-	dirFlag := fsFlags.String("dir", "proto", "directory containing .proto files")
-	outFlag := fsFlags.String("out", ".", "output directory for generated Go files")
-	withGRPC := fsFlags.Bool("grpc", false, "also generate gRPC service stubs via protoc-gen-go-grpc")
-	if err := fsFlags.Parse(args); err != nil {
-		if err == flag.ErrHelp {
-			return 0
-		}
-		return 2
+func (a *App) newProtoCmd() *cobra.Command {
+	var (
+		dirFlag  string
+		outFlag  string
+		withGRPC bool
+	)
+
+	cmd := &cobra.Command{
+		Use:   "proto",
+		Short: "Compile .proto definitions with protoc and Go plugins",
+		Args:  cobra.NoArgs,
+		RunE: func(_ *cobra.Command, _ []string) error {
+			if _, err := exec.LookPath("protoc"); err != nil {
+				return runtimeErrorf("nano proto: protoc not found in PATH (install Protocol Buffers compiler)")
+			}
+			if _, err := exec.LookPath("protoc-gen-go"); err != nil {
+				return runtimeErrorf("nano proto: protoc-gen-go not found (install: go install google.golang.org/protobuf/cmd/protoc-gen-go@latest)")
+			}
+			if withGRPC {
+				if _, err := exec.LookPath("protoc-gen-go-grpc"); err != nil {
+					return runtimeErrorf("nano proto: protoc-gen-go-grpc not found (install: go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest)")
+				}
+			}
+
+			protoDir := dirFlag
+			if !filepath.IsAbs(protoDir) {
+				protoDir = filepath.Join(a.WorkDir, protoDir)
+			}
+			outDir := outFlag
+			if !filepath.IsAbs(outDir) {
+				outDir = filepath.Join(a.WorkDir, outDir)
+			}
+
+			var protoFiles []string
+			err := filepath.WalkDir(protoDir, func(p string, d fs.DirEntry, walkErr error) error {
+				if walkErr != nil {
+					return walkErr
+				}
+				if !d.IsDir() && strings.HasSuffix(d.Name(), ".proto") {
+					protoFiles = append(protoFiles, p)
+				}
+				return nil
+			})
+			if err != nil {
+				return runtimeErrorf("nano proto: failed to scan %s: %v", dirFlag, err)
+			}
+			if len(protoFiles) == 0 {
+				return runtimeErrorf("nano proto: no .proto files found under %s", dirFlag)
+			}
+			sort.Strings(protoFiles)
+
+			protocArgs := []string{
+				"-I", protoDir,
+				"--go_out=" + outDir,
+				"--go_opt=paths=source_relative",
+			}
+			if withGRPC {
+				protocArgs = append(protocArgs,
+					"--go-grpc_out="+outDir,
+					"--go-grpc_opt=paths=source_relative",
+				)
+			}
+			protocArgs = append(protocArgs, protoFiles...)
+
+			execCmd := exec.Command("protoc", protocArgs...)
+			execCmd.Dir = a.WorkDir
+			execCmd.Stdout = a.Stdout
+			execCmd.Stderr = a.Stderr
+			if err := execCmd.Run(); err != nil {
+				return runtimeErrorf("nano proto: protoc failed: %v", err)
+			}
+
+			_, _ = fmt.Fprintf(a.Stdout, "Compiled %d .proto file(s) from %s -> %s\n", len(protoFiles), dirFlag, outFlag)
+			return nil
+		},
 	}
 
-	if _, err := exec.LookPath("protoc"); err != nil {
-		_, _ = fmt.Fprintln(a.Stderr, "nano proto: protoc not found in PATH (install Protocol Buffers compiler)")
-		return 1
-	}
-	if _, err := exec.LookPath("protoc-gen-go"); err != nil {
-		_, _ = fmt.Fprintln(a.Stderr, "nano proto: protoc-gen-go not found (install: go install google.golang.org/protobuf/cmd/protoc-gen-go@latest)")
-		return 1
-	}
-	if *withGRPC {
-		if _, err := exec.LookPath("protoc-gen-go-grpc"); err != nil {
-			_, _ = fmt.Fprintln(a.Stderr, "nano proto: protoc-gen-go-grpc not found (install: go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest)")
-			return 1
-		}
-	}
-
-	protoDir := *dirFlag
-	if !filepath.IsAbs(protoDir) {
-		protoDir = filepath.Join(a.WorkDir, protoDir)
-	}
-	outDir := *outFlag
-	if !filepath.IsAbs(outDir) {
-		outDir = filepath.Join(a.WorkDir, outDir)
-	}
-
-	var protoFiles []string
-	err := filepath.WalkDir(protoDir, func(p string, d fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return walkErr
-		}
-		if !d.IsDir() && strings.HasSuffix(d.Name(), ".proto") {
-			protoFiles = append(protoFiles, p)
-		}
-		return nil
-	})
-	if err != nil {
-		_, _ = fmt.Fprintf(a.Stderr, "nano proto: failed to scan %s: %v\n", *dirFlag, err)
-		return 1
-	}
-	if len(protoFiles) == 0 {
-		_, _ = fmt.Fprintf(a.Stderr, "nano proto: no .proto files found under %s\n", *dirFlag)
-		return 1
-	}
-	sort.Strings(protoFiles)
-
-	protocArgs := []string{
-		"-I", protoDir,
-		"--go_out=" + outDir,
-		"--go_opt=paths=source_relative",
-	}
-	if *withGRPC {
-		protocArgs = append(protocArgs,
-			"--go-grpc_out="+outDir,
-			"--go-grpc_opt=paths=source_relative",
-		)
-	}
-	protocArgs = append(protocArgs, protoFiles...)
-
-	cmd := exec.Command("protoc", protocArgs...)
-	cmd.Dir = a.WorkDir
-	cmd.Stdout = a.Stdout
-	cmd.Stderr = a.Stderr
-	if err := cmd.Run(); err != nil {
-		_, _ = fmt.Fprintf(a.Stderr, "nano proto: protoc failed: %v\n", err)
-		return 1
-	}
-
-	_, _ = fmt.Fprintf(a.Stdout, "Compiled %d .proto file(s) from %s -> %s\n", len(protoFiles), *dirFlag, *outFlag)
-	return 0
+	cmd.Flags().StringVarP(&dirFlag, "dir", "d", "proto", "Directory containing .proto files")
+	cmd.Flags().StringVarP(&outFlag, "out", "o", ".", "Output directory for generated Go files")
+	cmd.Flags().BoolVar(&withGRPC, "grpc", false, "Also generate gRPC service stubs via protoc-gen-go-grpc")
+	return cmd
 }

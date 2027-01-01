@@ -24,7 +24,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"io/fs"
@@ -39,6 +38,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/spf13/cobra"
 )
 
 var nodeColorPalette = []string{
@@ -61,48 +62,46 @@ type devOptions struct {
 	noColor      bool
 }
 
-func (a *App) runDev(args []string) int {
-	ctx, stop := devNotifyContext(context.Background())
-	defer stop()
-	return a.runDevContext(ctx, args)
+func (a *App) newDevCmd() *cobra.Command {
+	var opts devOptions
+
+	cmd := &cobra.Command{
+		Use:   "dev",
+		Short: "Run the local Nano topology defined in nano.yaml with hot reload",
+		Long: "Build and run all nodes declared in nano.yaml in topological depends_on order,\n" +
+			"waiting for each node's /readyz endpoint before starting dependents. Watches\n" +
+			"Go source files and nano.yaml for changes to rebuild and restart automatically.",
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			ctx := cmd.Context()
+			if ctx == nil || ctx == context.Background() {
+				var stop context.CancelFunc
+				ctx, stop = devNotifyContext(context.Background())
+				defer stop()
+			}
+			return a.executeDev(ctx, opts)
+		},
+	}
+
+	cmd.Flags().BoolVar(&opts.noWatch, "no-watch", false, "Disable file watching and automatic rebuild/restart")
+	cmd.Flags().StringVar(&opts.onlyRaw, "only", "", "Comma-separated subset of node names from nano.yaml to run")
+	cmd.Flags().BoolVar(&opts.docker, "docker", false, "Delegate topology execution to docker compose up --build")
+	cmd.Flags().DurationVar(&opts.poll, "poll", 500*time.Millisecond, "Polling interval for file watcher")
+	cmd.Flags().DurationVar(&opts.readyTimeout, "ready-timeout", 30*time.Second, "Maximum time to wait for each node's /readyz probe")
+	cmd.Flags().BoolVar(&opts.noColor, "no-color", false, "Disable ANSI colors on node log prefixes")
+	return cmd
 }
 
 func (a *App) runDevContext(ctx context.Context, args []string) int {
-	flags := flag.NewFlagSet("dev", flag.ContinueOnError)
-	flags.SetOutput(a.Stderr)
+	return a.RunContext(ctx, append([]string{"dev"}, args...))
+}
 
-	var opts devOptions
-	flags.BoolVar(&opts.noWatch, "no-watch", false, "Disable file watching and automatic rebuild/restart")
-	flags.StringVar(&opts.onlyRaw, "only", "", "Comma-separated subset of node names from nano.yaml to run")
-	flags.BoolVar(&opts.docker, "docker", false, "Delegate topology execution to docker compose up --build")
-	flags.DurationVar(&opts.poll, "poll", 500*time.Millisecond, "Polling interval for file watcher")
-	flags.DurationVar(&opts.readyTimeout, "ready-timeout", 30*time.Second, "Maximum time to wait for each node's /readyz probe")
-	flags.BoolVar(&opts.noColor, "no-color", false, "Disable ANSI colors on node log prefixes")
-	flags.Usage = func() {
-		_, _ = fmt.Fprint(a.Stderr, `Usage: nano dev [flags]
-
-Build and run all nodes declared in nano.yaml in topological depends_on order,
-waiting for each node's /readyz endpoint before starting dependents. Watches
-Go source files and nano.yaml for changes to rebuild and restart automatically.
-
-Flags:
-`)
-		flags.PrintDefaults()
-	}
-
-	if err := flags.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return 0
-		}
-		return 2
-	}
+func (a *App) executeDev(ctx context.Context, opts devOptions) error {
 	if opts.poll <= 0 {
-		_, _ = fmt.Fprintln(a.Stderr, "nano dev: --poll must be positive")
-		return 2
+		return usageErrorf("nano dev: --poll must be positive")
 	}
 	if opts.readyTimeout <= 0 {
-		_, _ = fmt.Fprintln(a.Stderr, "nano dev: --ready-timeout must be positive")
-		return 2
+		return usageErrorf("nano dev: --ready-timeout must be positive")
 	}
 	if os.Getenv("NO_COLOR") != "" {
 		opts.noColor = true
@@ -110,8 +109,7 @@ Flags:
 
 	manifestPath, err := FindManifest(a.WorkDir)
 	if err != nil {
-		_, _ = fmt.Fprintf(a.Stderr, "nano dev: %v\n", err)
-		return 1
+		return runtimeErrorf("nano dev: %v", err)
 	}
 	projectDir := filepath.Dir(manifestPath)
 
@@ -121,14 +119,12 @@ Flags:
 
 	manifest, err := LoadManifest(manifestPath)
 	if err != nil {
-		_, _ = fmt.Fprintf(a.Stderr, "nano dev: %v\n", err)
-		return 1
+		return runtimeErrorf("nano dev: %v", err)
 	}
 
 	onlySet, err := parseOnlyFilter(opts.onlyRaw, manifest)
 	if err != nil {
-		_, _ = fmt.Fprintf(a.Stderr, "nano dev: %v\n", err)
-		return 1
+		return runtimeErrorf("nano dev: %v", err)
 	}
 
 	runner := &devRunner{
@@ -141,13 +137,12 @@ Flags:
 	}
 
 	if err := runner.run(ctx, manifest); err != nil {
-		_, _ = fmt.Fprintf(a.Stderr, "nano dev: %v\n", err)
-		return 1
+		return runtimeErrorf("nano dev: %v", err)
 	}
-	return 0
+	return nil
 }
 
-func (a *App) runDevDocker(ctx context.Context, projectDir string) int {
+func (a *App) runDevDocker(ctx context.Context, projectDir string) error {
 	composeFile := ""
 	for _, candidate := range []string{"docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"} {
 		p := filepath.Join(projectDir, candidate)
@@ -157,12 +152,10 @@ func (a *App) runDevDocker(ctx context.Context, projectDir string) int {
 		}
 	}
 	if composeFile == "" {
-		_, _ = fmt.Fprintf(a.Stderr, "nano dev --docker: no docker-compose.yml or compose.yml found in %s\n", projectDir)
-		return 1
+		return runtimeErrorf("nano dev --docker: no docker-compose.yml or compose.yml found in %s", projectDir)
 	}
 	if _, err := exec.LookPath("docker"); err != nil {
-		_, _ = fmt.Fprintln(a.Stderr, "nano dev --docker: docker executable not found in PATH")
-		return 1
+		return runtimeErrorf("nano dev --docker: docker executable not found in PATH")
 	}
 
 	_, _ = fmt.Fprintf(a.Stdout, "[nano] starting Docker Compose topology (%s)...\n", filepath.Base(composeFile))
@@ -171,10 +164,9 @@ func (a *App) runDevDocker(ctx context.Context, projectDir string) int {
 	cmd.Stdout = a.Stdout
 	cmd.Stderr = a.Stderr
 	if err := cmd.Run(); err != nil && ctx.Err() == nil {
-		_, _ = fmt.Fprintf(a.Stderr, "nano dev --docker: %v\n", err)
-		return 1
+		return runtimeErrorf("nano dev --docker: %v", err)
 	}
-	return 0
+	return nil
 }
 
 func parseOnlyFilter(raw string, m *Manifest) (map[string]struct{}, error) {

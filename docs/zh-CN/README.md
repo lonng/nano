@@ -33,7 +33,7 @@ Nano 非常适合实时多人在线游戏、社交游戏、手游后端以及各
 - **单协程顺序调度**：默认在单一主逻辑协程中顺序执行所有处理器与定时器，天然消除游戏业务逻辑中的锁竞争；同时提供按组件绑定的 `scheduler.LocalScheduler` 和 `scheduler.KeyedQueue`，满足高并发场景的横向扩展需求。
 - **灵活的传输层与连接治理**：原生支持裸 TCP（明文与 TLS）、WebSocket（WS/WSS）、单端口 TCP+WebSocket 混合复用（`WithHybridTransport`）以及可插拔 `cluster.Transport`（如 KCP/QUIC），并内置最大连接数限制（`WithMaxConnections`）、握手超时控制与 IP 过滤。
 - **Unified Node 架构与内置分布式集群**：既可在单个零 RPC 开销的 **Unified** 进程内运行全部角色，也可通过 gRPC 水平扩展至 **Seed**（或可插拔 `cluster.Discovery`）、**Edge** 与 **Domain** 节点，提供粘性会话路由、会话状态同步（`s.Sync`）、会话级请求-响应 RPC（`s.Call`）、跨 Edge 批量推送及服务端主动踢人（`s.Kick`）。
-- **官方零依赖 CLI（`nano`）**：快速初始化 Unified 或集群项目（`nano init`）、生成组件与集群节点（`nano add`）、在本地通过 `/readyz` 就绪门控与热重载运行多节点拓扑（`nano dev`），以及实时查看 `/stats` 状态（`nano stats`）。
+- **官方 CLI（`nano`）**：基于 Cobra（`spf13/cobra`）构建并内置 Shell 自动补全；支持快速初始化 Unified 或集群项目（`nano init`）、生成组件与集群节点（`nano add`）、在本地通过 `/readyz` 就绪门控与热重载运行多节点拓扑（`nano dev`），以及实时查看 `/stats` 状态（`nano stats`）。
 - **可插拔序列化、管道与可观测性**：内置 Protocol Buffers（默认）与 JSON 序列化器、带版本缓存的路由字典压缩、支持合并广播/组播的会话分组、上下行消息管道、指标采集钩子（`WithMetrics`）以及 `/healthz` / `/readyz` / `/stats` 探针端点（`WithHealthAddr`）。
 
 ## 架构概览
@@ -61,7 +61,7 @@ Nano 将传输层分帧、消息拦截管道、单协程组件执行引擎与可
 go get github.com/nano-ecosystem/nano
 ```
 
-你还可以选装官方零依赖 `nano` CLI，用于快速初始化项目、本地编排多节点集群（`nano dev`）以及查看实时 `/stats`（`nano stats`）：
+你还可以选装官方 `nano` CLI，用于快速初始化项目、本地编排多节点集群（`nano dev`）以及查看实时 `/stats`（`nano stats`）：
 
 ```bash
 go install github.com/nano-ecosystem/nano/cmd/nano@latest
@@ -185,7 +185,7 @@ Nano 采用 **Unified Node 架构**（`Unified`、`Seed`、`Edge`、`Domain`）�
 | `serialize` | 可插拔 `Serializer` 序列化接口，内置 `protobuf` 与 `json` 实现 |
 | `service` | 实时连接数统计与分布式 Snowflake 会话 ID 生成器 |
 | `mock` | 基于内存的 `NetworkEntity` 测试替身，便于编写处理器单元测试 |
-| `cmd/nano` | 官方零依赖 `nano` CLI 工具（`init`、`add`、`dev`、`stats`、`proto`、`template`、`doctor`） |
+| `cmd/nano` | 官方基于 Cobra 的 `nano` CLI 工具（`init`、`add`、`dev`、`stats`、`proto`、`template`、`doctor`、`completion`） |
 
 ## 文档导航
 

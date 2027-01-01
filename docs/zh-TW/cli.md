@@ -1,13 +1,13 @@
 ---
 title: Nano CLI
-description: "使用零外部相依的 nano CLI，快速建立 Unified 或多節點 Nano 專案骨架、產生元件與叢集節點、於本機編排熱重載拓撲並即時檢視 /stats。"
+description: "使用基於 Cobra 的官方 nano CLI，快速建立 Unified 或多節點 Nano 專案骨架、產生元件與叢集節點、於本機編排熱重載拓撲並即時檢視 /stats。"
 group: start
 order: 15
 ---
 
 # Nano CLI（`nano`）
 
-官方 **`nano`** 命令列工具內建於 `github.com/nano-ecosystem/nano`（`cmd/nano`）中，具備**零外部相依**的特性。它能簡化建立新專案骨架、新增元件與叢集節點（`unified`、`seed`、`edge`、`domain`）、編譯 `.proto` 檔案、在本機以熱重載執行多節點拓撲，以及即時檢視 `/healthz`、`/readyz` 與 `/stats` 端點的開發流程。
+官方 **`nano`** 命令列工具內建於 `github.com/nano-ecosystem/nano`（`cmd/nano`）中，基於 **[Cobra](https://github.com/spf13/cobra)**（`spf13/cobra`）打造。它能簡化建立新專案骨架、新增元件與叢集節點（`unified`、`seed`、`edge`、`domain`）、編譯 `.proto` 檔案、在本機以熱重載執行多節點拓撲、即時檢視 `/healthz`、`/readyz` 與 `/stats` 端點，以及產生 Shell 自動補全腳本的開發流程。
 
 ## 安裝
 
@@ -56,8 +56,8 @@ nano dev
 nano stats --watch 2s
 ```
 
-> [!NOTE]
-> `nano` 使用 Go 標準函式庫的 `flag` 解析器，因此請將旗標放在位置參數**之前**（例如 `nano init --template cluster mygame` 與 `nano add node --role edge edge-2`）。
+> [!TIP]
+> `nano` 基於 Cobra（`spf13/cobra`）打造，支援 POSIX 風格短旗標（`-t`、`-m`、`-r`、`-f`、`-w`）、旗標與位置參數任意順序擺放（例如 `nano init mygame -t cluster -m github.com/acme/mygame`）、各指令專屬的 `--help`，以及透過 `nano completion bash|zsh|fish|powershell` 產生 Shell 自動補全腳本。
 
 ## 指令參考
 
@@ -72,6 +72,7 @@ nano stats --watch 2s
 | `nano proto [flags]` | 透過 `protoc` 編譯 `.proto` 定義（`protoc-gen-go` + 選用 `protoc-gen-go-grpc`） |
 | `nano doctor [--json]` | 檢查 Go 版本、`protoc` 外掛、Docker Compose 與 `nano.yaml` 有效性 |
 | `nano version [--json]` | 輸出 CLI 版本、Go 執行環境、平台、Commit 與建置時間戳記 |
+| `nano completion <shell>` | 為 `bash`、`zsh`、`fish` 或 `powershell` 產生命令列自動補全腳本 |
 
 ---
 

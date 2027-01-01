@@ -33,7 +33,7 @@ Nano は、リアルタイムマルチプレイヤーゲーム、ソーシャル
 - **逐次ロジックスケジューリング**: デフォルトではすべてのハンドラーとタイマーを単一のメインロジック goroutine 上で逐次実行し、ゲームロジック内のロック競合を排除します。並列処理が必要なワークロード向けには、コンポーネント単位の `scheduler.LocalScheduler` ルーティングや `scheduler.KeyedQueue` も選択できます。
 - **柔軟なトランスポートと接続ガバナンス**: 生 TCP（平文・TLS）、WebSocket（WS/WSS）、単一ポートでの TCP+WebSocket 多重化（`WithHybridTransport`）、プラガブルな `cluster.Transport`（KCP/QUIC 対応）、接続数制限（`WithMaxConnections`）、ハンドシェイクタイムアウト、IP フィルタリングを標準サポートしています。
 - **Unified Node Architecture と組み込みクラスタリング**: すべての役割を RPC ゼロの単一 **Unified** プロセス内で実行することも、gRPC 経由で **Seed**（またはプラガブルな `cluster.Discovery`）、**Edge**、**Domain** ノードへ水平スケールすることもできます。スティッキーセッションルーティング、セッション同期（`s.Sync`）、セッションスコープのリクエスト・レスポンス型 RPC（`s.Call`）、クロスエッジ一括プッシュ、サーバー主導の切断（`s.Kick`）を備えています。
-- **外部依存ゼロの公式 CLI（`nano`）**: Unified／クラスタープロジェクトのスキャフォールド（`nano init`）、コンポーネントやノードの生成（`nano add`）、`/readyz` 待機とホットリロード付きのローカルマルチノード起動（`nano dev`）、リアルタイム `/stats` 検査（`nano stats`）をサポートします。
+- **公式 CLI（`nano`）**: Cobra（`spf13/cobra`）ベースでシェル補完も内蔵。Unified／クラスタープロジェクトのスキャフォールド（`nano init`）、コンポーネントやノードの生成（`nano add`）、`/readyz` 待機とホットリロード付きのローカルマルチノード起動（`nano dev`）、リアルタイム `/stats` 検査（`nano stats`）をサポートします。
 - **プラガブルなシリアライズ、パイプライン、オブザーバビリティ**: Protocol Buffers（デフォルト）と JSON のシリアライザー、バージョン管理対応のルート辞書圧縮、結合マルチキャスト／ブロードキャスト向けセッショングループ、インバウンド／アウトバウンドパイプライン、メトリクスフック（`WithMetrics`）、`/healthz`・`/readyz`・`/stats` プローブ（`WithHealthAddr`）を標準搭載しています。
 
 ## アーキテクチャ概要
@@ -61,7 +61,7 @@ Go ライブラリをインストールします：
 go get github.com/nano-ecosystem/nano
 ```
 
-必要に応じて、プロジェクトのスキャフォールド、ローカルマルチノードクラスターのオーケストレーション（`nano dev`）、リアルタイム `/stats` 検査（`nano stats`）を行う外部依存ゼロの公式 `nano` CLI もインストールできます：
+必要に応じて、プロジェクトのスキャフォールド、ローカルマルチノードクラスターのオーケストレーション（`nano dev`）、リアルタイム `/stats` 検査（`nano stats`）を行う公式 `nano` CLI もインストールできます：
 
 ```bash
 go install github.com/nano-ecosystem/nano/cmd/nano@latest
@@ -185,7 +185,7 @@ Nano は **Unified Node Architecture**（`Unified`、`Seed`、`Edge`、`Domain`�
 | `serialize` | プラガブルな `Serializer` インターフェースと `protobuf` / `json` 実装 |
 | `service` | 接続数カウントと分散 Snowflake セッション ID 生成 |
 | `mock` | ハンドラーのユニットテスト向けインメモリ `NetworkEntity` テストダブル |
-| `cmd/nano` | 外部依存ゼロの公式 `nano` CLI（`init`、`add`、`dev`、`stats`、`proto`、`template`、`doctor`） |
+| `cmd/nano` | Cobra ベースの公式 `nano` CLI（`init`、`add`、`dev`、`stats`、`proto`、`template`、`doctor`、`completion`） |
 
 ## ドキュメント
 

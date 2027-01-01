@@ -33,7 +33,7 @@ Nano는 실시간 멀티플레이어 게임, 소셜 게임, 모바일 게임 백
 - **순차적 로직 스케줄링**: 기본적으로 모든 핸들러와 타이머가 단일 메인 로직 고루틴에서 순차적으로 실행되어 게임 로직의 락 경합을 제거합니다. 동시성 워크로드가 필요한 경우 컴포넌트별 `scheduler.LocalScheduler` 라우팅과 `scheduler.KeyedQueue`를 선택적으로 활용할 수 있습니다.
 - **유연한 전송 계층 및 연결 거버넌스**: 순수 TCP(일반 및 TLS), WebSocket(WS/WSS), 단일 포트 TCP+WebSocket 멀티플렉싱(`WithHybridTransport`), 확장 가능한 `cluster.Transport`(KCP/QUIC 지원), 최대 연결 수 제한(`WithMaxConnections`), 핸드셰이크 타임아웃, IP 필터링을 기본 제공합니다.
 - **Unified Node Architecture 및 내장 클러스터링**: 단일 무-RPC **Unified** 프로세스 안에서 모든 역할을 실행하거나, gRPC를 통해 **Seed**(또는 확장 가능한 `cluster.Discovery`), **Edge**, **Domain** 노드로 수평 확장할 수 있습니다. 고정 세션 라우팅(Sticky Session Routing), 세션 동기화(`s.Sync`), 세션 범위 요청-응답 RPC(`s.Call`), Edge 간 일괄 푸시, 서버 주도 연결 종료(`s.Kick`)를 지원합니다.
-- **외부 의존성 없는 공식 CLI (`nano`)**: Unified 또는 클러스터 프로젝트를 스캐폴딩하고(`nano init`), 컴포넌트와 노드를 생성하며(`nano add`), `/readyz` 준비 상태 확인과 핫 리로드로 로컬 멀티 노드 토폴로지를 실행하고(`nano dev`), 실시간 `/stats`를 점검합니다(`nano stats`).
+- **공식 CLI (`nano`)**: Cobra(`spf13/cobra`) 기반으로 셸 자동 완성을 지원하며, Unified 또는 클러스터 프로젝트를 스캐폴딩하고(`nano init`), 컴포넌트와 노드를 생성하며(`nano add`), `/readyz` 준비 상태 확인과 핫 리로드로 로컬 멀티 노드 토폴로지를 실행하고(`nano dev`), 실시간 `/stats`를 점검합니다(`nano stats`).
 - **확장 가능한 직렬화, 파이프라인 및 관측 가능성**: Protocol Buffers(기본값)와 JSON 직렬화기, 버전 관리 기반 라우트 사전 압축, 병합 멀티캐스트/브로드캐스트를 위한 세션 그룹, 인바운드/아웃바운드 파이프라인, 메트릭 훅(`WithMetrics`), `/healthz` · `/readyz` · `/stats` 상태 점검 프로브(`WithHealthAddr`)를 내장하고 있습니다.
 
 ## 아키텍처 개요
@@ -61,7 +61,7 @@ Go 라이브러리를 설치합니다.
 go get github.com/nano-ecosystem/nano
 ```
 
-선택적으로 외부 의존성이 없는 공식 `nano` CLI를 설치하여 프로젝트를 스캐폴딩하고, 로컬 멀티 노드 클러스터를 오케스트레이션하며(`nano dev`), 실시간 `/stats`를 점검(`nano stats`)할 수 있습니다.
+선택적으로 공식 `nano` CLI를 설치하여 프로젝트를 스캐폴딩하고, 로컬 멀티 노드 클러스터를 오케스트레이션하며(`nano dev`), 실시간 `/stats`를 점검(`nano stats`)할 수 있습니다.
 
 ```bash
 go install github.com/nano-ecosystem/nano/cmd/nano@latest
@@ -185,7 +185,7 @@ Nano는 **Unified Node Architecture**(`Unified`, `Seed`, `Edge`, `Domain`)를 �
 | `serialize` | `protobuf` 및 `json` 구현체를 포함하는 확장 가능한 `Serializer` 인터페이스 |
 | `service` | 연결 수 집계 및 분산 Snowflake 세션 ID 생성 |
 | `mock` | 핸들러 단위 테스트를 위한 인메모리 `NetworkEntity` 테스트 더블 |
-| `cmd/nano` | 외부 의존성 없는 공식 `nano` CLI (`init`, `add`, `dev`, `stats`, `proto`, `template`, `doctor`) |
+| `cmd/nano` | Cobra 기반 공식 `nano` CLI (`init`, `add`, `dev`, `stats`, `proto`, `template`, `doctor`, `completion`) |
 
 ## 문서
 

@@ -1,13 +1,13 @@
 ---
 title: Nano CLI
-description: "Inicializa proyectos Nano Unified o multinodo, genera componentes y nodos de clúster, orquesta topologías locales con recarga en caliente e inspecciona /stats en vivo con la CLI nano sin dependencias externas."
+description: "Inicializa proyectos Nano Unified o multinodo, genera componentes y nodos de clúster, orquesta topologías locales con recarga en caliente e inspecciona /stats en vivo con la CLI nano basada en Cobra."
 group: start
 order: 15
 ---
 
 # Nano CLI (`nano`)
 
-La herramienta oficial de línea de comandos **`nano`** se encuentra dentro de `github.com/nano-ecosystem/nano` (`cmd/nano`) con **cero dependencias externas**. Agiliza la creación inicial de proyectos, la generación de componentes y nodos de clúster (`unified`, `seed`, `edge`, `domain`), la compilación de archivos `.proto`, la ejecución local de topologías multinodo con recarga en caliente y la inspección en vivo de los endpoints `/healthz`, `/readyz` y `/stats`.
+La herramienta oficial de línea de comandos **`nano`** se encuentra dentro de `github.com/nano-ecosystem/nano` (`cmd/nano`) y está construida sobre **[Cobra](https://github.com/spf13/cobra)** (`spf13/cobra`). Agiliza la creación inicial de proyectos, la generación de componentes y nodos de clúster (`unified`, `seed`, `edge`, `domain`), la compilación de archivos `.proto`, la ejecución local de topologías multinodo con recarga en caliente, la inspección en vivo de los endpoints `/healthz`, `/readyz` y `/stats`, y la generación de scripts de autocompletado de shell.
 
 ## Instalación
 
@@ -56,8 +56,8 @@ nano dev
 nano stats --watch 2s
 ```
 
-> [!NOTE]
-> `nano` utiliza el analizador estándar `flag` de Go, por lo que debes pasar los flags **antes** de los argumentos posicionales (por ejemplo, `nano init --template cluster mygame` y `nano add node --role edge edge-2`).
+> [!TIP]
+> Construida sobre Cobra (`spf13/cobra`), `nano` admite flags cortos estilo POSIX (`-t`, `-m`, `-r`, `-f`, `-w`), flags en cualquier posición (`nano init mygame -t cluster -m github.com/acme/mygame`), `--help` por comando y autocompletado de shell mediante `nano completion bash|zsh|fish|powershell`.
 
 ## Referencia de comandos
 
@@ -72,6 +72,7 @@ nano stats --watch 2s
 | `nano proto [flags]` | Compila definiciones `.proto` mediante `protoc` (`protoc-gen-go` y opcionalmente `protoc-gen-go-grpc`) |
 | `nano doctor [--json]` | Comprueba la versión de Go, los complementos de `protoc`, Docker Compose y la validez de `nano.yaml` |
 | `nano version [--json]` | Muestra la versión de la CLI, el entorno de ejecución de Go, la plataforma, el commit y la fecha de compilación |
+| `nano completion <shell>` | Genera scripts de autocompletado para `bash`, `zsh`, `fish` o `powershell` |
 
 ---
 

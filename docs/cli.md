@@ -1,13 +1,13 @@
 ---
 title: Nano CLI
-description: "Scaffold unified or multi-node Nano projects, generate components and cluster nodes, orchestrate local topologies with hot reload, and inspect live /stats with the zero-dependency nano CLI."
+description: "Scaffold unified or multi-node Nano projects, generate components and cluster nodes, orchestrate local topologies with hot reload, and inspect live /stats with the Cobra-powered nano CLI."
 group: start
 order: 15
 ---
 
 # Nano CLI (`nano`)
 
-The official **`nano`** command-line tool lives inside `github.com/nano-ecosystem/nano` (`cmd/nano`) with **zero external dependencies**. It streamlines scaffolding new projects, adding components and cluster nodes (`unified`, `seed`, `edge`, `domain`), compiling `.proto` files, running multi-node topologies locally with hot reload, and inspecting live `/healthz`, `/readyz`, and `/stats` endpoints.
+The official **`nano`** command-line tool lives inside `github.com/nano-ecosystem/nano` (`cmd/nano`) and is built on **[Cobra](https://github.com/spf13/cobra)** (`spf13/cobra`). It streamlines scaffolding new projects, adding components and cluster nodes (`unified`, `seed`, `edge`, `domain`), compiling `.proto` files, running multi-node topologies locally with hot reload, inspecting live `/healthz`, `/readyz`, and `/stats` endpoints, and generating shell completions.
 
 ## Installation
 
@@ -56,8 +56,8 @@ nano dev
 nano stats --watch 2s
 ```
 
-> [!NOTE]
-> `nano` uses Go's standard `flag` parser, so pass flags **before** positional arguments (for example, `nano init --template cluster mygame` and `nano add node --role edge edge-2`).
+> [!TIP]
+> Built on Cobra (`spf13/cobra`), `nano` supports POSIX-style short flags (`-t`, `-m`, `-r`, `-f`, `-w`), flags in any position (`nano init mygame -t cluster -m github.com/acme/mygame`), per-command `--help`, and shell autocompletion via `nano completion bash|zsh|fish|powershell`.
 
 ## Commands Reference
 
@@ -72,6 +72,7 @@ nano stats --watch 2s
 | `nano proto [flags]` | Compile `.proto` definitions via `protoc` (`protoc-gen-go` + optional `protoc-gen-go-grpc`) |
 | `nano doctor [--json]` | Check Go version, `protoc` plugins, Docker Compose, and `nano.yaml` validity |
 | `nano version [--json]` | Print CLI version, Go runtime, platform, commit, and build timestamp |
+| `nano completion <shell>` | Generate autocompletion scripts for `bash`, `zsh`, `fish`, or `powershell` |
 
 ---
 

@@ -18,13 +18,18 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-// Package cli implements the zero-dependency nano command-line interface.
+// Package cli implements the official nano command-line interface powered by
+// Cobra (github.com/spf13/cobra).
 package cli
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+
+	"github.com/spf13/cobra"
 )
 
 // Build metadata optionally injected via -ldflags during release builds.
@@ -38,6 +43,34 @@ type App struct {
 	Stdout  io.Writer
 	Stderr  io.Writer
 	WorkDir string
+}
+
+type exitError struct {
+	code int
+	err  error
+}
+
+func (e *exitError) Error() string {
+	if e.err == nil {
+		return ""
+	}
+	return e.err.Error()
+}
+
+func (e *exitError) Unwrap() error {
+	return e.err
+}
+
+func usageErrorf(format string, args ...any) error {
+	return &exitError{code: 2, err: fmt.Errorf(format, args...)}
+}
+
+func runtimeErrorf(format string, args ...any) error {
+	return &exitError{code: 1, err: fmt.Errorf(format, args...)}
+}
+
+func silentExit(code int) error {
+	return &exitError{code: code}
 }
 
 // Execute runs the nano CLI with args and returns a POSIX exit code.
@@ -55,60 +88,54 @@ func Execute(args []string, stdout, stderr io.Writer) int {
 	return app.Run(args)
 }
 
-// Run dispatches a CLI invocation and returns the exit code.
-func (a *App) Run(args []string) int {
-	if len(args) == 0 {
-		a.printUsage()
-		return 0
+// NewRootCmd constructs the root Cobra command tree for the nano CLI.
+func (a *App) NewRootCmd() *cobra.Command {
+	root := &cobra.Command{
+		Use:   "nano",
+		Short: "Official CLI for Nano game server framework (https://nanogg.dev)",
+		Long:  "nano — Official CLI for scaffolding, developing, inspecting, and managing Nano game servers and distributed clusters (https://nanogg.dev).",
+		// Errors and usage messages are formatted consistently in RunContext.
+		SilenceUsage:  true,
+		SilenceErrors: true,
 	}
 
-	cmd := args[0]
-	rest := args[1:]
+	root.SetOut(a.Stdout)
+	root.SetErr(a.Stderr)
 
-	switch cmd {
-	case "help", "-h", "--help":
-		a.printUsage()
-		return 0
-	case "version", "-v", "--version":
-		return a.runVersion(rest)
-	case "doctor":
-		return a.runDoctor(rest)
-	case "init":
-		return a.runInit(rest)
-	case "template":
-		return a.runTemplate(rest)
-	case "add":
-		return a.runAdd(rest)
-	case "dev":
-		return a.runDev(rest)
-	case "stats":
-		return a.runStats(rest)
-	case "proto":
-		return a.runProto(rest)
-	default:
-		_, _ = fmt.Fprintf(a.Stderr, "nano: unknown command %q\n\n", cmd)
-		a.printUsage()
-		return 2
-	}
+	root.AddCommand(
+		a.newInitCmd(),
+		a.newAddCmd(),
+		a.newDevCmd(),
+		a.newStatsCmd(),
+		a.newTemplateCmd(),
+		a.newProtoCmd(),
+		a.newDoctorCmd(),
+		a.newVersionCmd(),
+	)
+
+	return root
 }
 
-func (a *App) printUsage() {
-	_, _ = fmt.Fprint(a.Stdout, `nano — Official CLI for Nano game server framework (https://nanogg.dev)
+// Run dispatches a CLI invocation and returns a POSIX exit code.
+func (a *App) Run(args []string) int {
+	return a.RunContext(context.Background(), args)
+}
 
-Usage:
-  nano <command> [flags] [arguments]
+// RunContext dispatches a CLI invocation bound to ctx and returns a POSIX exit code.
+func (a *App) RunContext(ctx context.Context, args []string) int {
+	cmd := a.NewRootCmd()
+	cmd.SetArgs(args)
 
-Commands:
-  init        Initialize a new Nano project from a built-in or custom template
-  add         Generate a Nano component or add a cluster node to nano.yaml
-  dev         Run the local Nano topology defined in nano.yaml with hot reload
-  stats       Inspect live /healthz, /readyz, and /stats across Nano nodes
-  template    List or export built-in project templates
-  proto       Compile .proto definitions with protoc and Go plugins
-  doctor      Check local Go, protobuf, Docker, and Nano project prerequisites
-  version     Print nano CLI version and runtime details
-  help        Show this help message
-
-Run "nano <command> --help" for command-specific flags.
-`)
+	if err := cmd.ExecuteContext(ctx); err != nil {
+		var ee *exitError
+		if errors.As(err, &ee) {
+			if ee.err != nil {
+				_, _ = fmt.Fprintln(a.Stderr, ee.err)
+			}
+			return ee.code
+		}
+		_, _ = fmt.Fprintf(a.Stderr, "nano: %v\n", err)
+		return 2
+	}
+	return 0
 }

@@ -24,7 +24,6 @@ import (
 	"bytes"
 	"embed"
 	"errors"
-	"flag"
 	"fmt"
 	"io/fs"
 	"os"
@@ -34,6 +33,7 @@ import (
 	"text/template"
 
 	"github.com/nano-ecosystem/nano"
+	"github.com/spf13/cobra"
 )
 
 //go:embed all:templates
@@ -82,144 +82,128 @@ func isBuiltinTemplate(name string) bool {
 	return false
 }
 
-func (a *App) runInit(args []string) int {
-	fsFlags := flag.NewFlagSet("init", flag.ContinueOnError)
-	fsFlags.SetOutput(a.Stderr)
-	tmplName := fsFlags.String("template", "unified", "project template (unified, cluster, ws-chat)")
-	modulePath := fsFlags.String("module", "", "Go module path (default: project directory name)")
-	serializer := fsFlags.String("serializer", "json", "payload serializer (json or protobuf)")
-	noAI := fsFlags.Bool("no-ai", false, "skip generating project AGENTS.md")
-	templateDir := fsFlags.String("template-dir", "", "scaffold from a custom local template directory")
-	force := fsFlags.Bool("force", false, "allow initializing into a non-empty directory")
-	fsFlags.Usage = func() {
-		_, _ = fmt.Fprint(a.Stderr, `Usage:
-  nano init [flags] <project-dir>
-
-Flags:
-`)
-		fsFlags.PrintDefaults()
-	}
-
-	if err := fsFlags.Parse(args); err != nil {
-		if err == flag.ErrHelp {
-			return 0
-		}
-		return 2
-	}
-
-	if fsFlags.NArg() != 1 {
-		_, _ = fmt.Fprintln(a.Stderr, "nano init: expected exactly one <project-dir> argument")
-		fsFlags.Usage()
-		return 2
-	}
-
-	targetArg := fsFlags.Arg(0)
-	targetDir := targetArg
-	if !filepath.IsAbs(targetDir) {
-		targetDir = filepath.Join(a.WorkDir, targetDir)
-	}
-	projectName := sanitizeProjectName(filepath.Base(targetDir))
-	if projectName == "" || projectName == "." || projectName == "/" {
-		_, _ = fmt.Fprintf(a.Stderr, "nano init: invalid project directory %q\n", targetArg)
-		return 2
-	}
-
-	ser := strings.ToLower(strings.TrimSpace(*serializer))
-	if ser != "json" && ser != "protobuf" {
-		_, _ = fmt.Fprintf(a.Stderr, "nano init: invalid serializer %q (want json or protobuf)\n", *serializer)
-		return 2
-	}
-
-	mod := strings.TrimSpace(*modulePath)
-	if mod == "" {
-		mod = projectName
-	}
-
-	if err := ensureTargetDir(targetDir, *force); err != nil {
-		_, _ = fmt.Fprintf(a.Stderr, "nano init: %v\n", err)
-		return 1
-	}
-
-	data := TemplateData{
-		ProjectName: projectName,
-		Module:      mod,
-		NanoVersion: "v" + nano.VERSION,
-		Serializer:  ser,
-		IsJSON:      ser == "json",
-	}
-
+func (a *App) newInitCmd() *cobra.Command {
 	var (
-		srcFS   fs.FS
-		srcRoot string
-		label   string
+		tmplName    string
+		modulePath  string
+		serializer  string
+		noAI        bool
+		templateDir string
+		force       bool
 	)
-	if *templateDir != "" {
-		customPath := *templateDir
-		if !filepath.IsAbs(customPath) {
-			customPath = filepath.Join(a.WorkDir, customPath)
-		}
-		info, err := os.Stat(customPath)
-		if err != nil || !info.IsDir() {
-			_, _ = fmt.Fprintf(a.Stderr, "nano init: custom template directory %q not found\n", *templateDir)
-			return 1
-		}
-		srcFS = os.DirFS(customPath)
-		srcRoot = "."
-		label = customPath
-	} else {
-		if !isBuiltinTemplate(*tmplName) {
-			_, _ = fmt.Fprintf(a.Stderr, "nano init: unknown template %q (run `nano template list`)\n", *tmplName)
-			return 2
-		}
-		srcFS = embeddedTemplates
-		srcRoot = path.Join("templates", *tmplName)
-		label = *tmplName
-	}
 
-	written, err := renderTemplateTree(srcFS, srcRoot, targetDir, data)
-	if err != nil {
-		_, _ = fmt.Fprintf(a.Stderr, "nano init: failed to render template: %v\n", err)
-		return 1
-	}
-
-	if !*noAI {
-		agentsPath := filepath.Join(targetDir, "AGENTS.md")
-		if _, statErr := os.Stat(agentsPath); errors.Is(statErr, os.ErrNotExist) {
-			raw, readErr := embeddedTemplates.ReadFile("templates/shared/AGENTS.md.tmpl")
-			if readErr != nil {
-				_, _ = fmt.Fprintf(a.Stderr, "nano init: failed to read shared AGENTS.md template: %v\n", readErr)
-				return 1
+	cmd := &cobra.Command{
+		Use:   "init <project-dir>",
+		Short: "Initialize a new Nano project from a built-in or custom template",
+		Args:  cobra.ExactArgs(1),
+		RunE: func(_ *cobra.Command, args []string) error {
+			targetArg := args[0]
+			targetDir := targetArg
+			if !filepath.IsAbs(targetDir) {
+				targetDir = filepath.Join(a.WorkDir, targetDir)
 			}
-			rendered, renderErr := renderTemplateBytes("AGENTS.md.tmpl", raw, data)
-			if renderErr != nil {
-				_, _ = fmt.Fprintf(a.Stderr, "nano init: failed to render AGENTS.md: %v\n", renderErr)
-				return 1
+			projectName := sanitizeProjectName(filepath.Base(targetDir))
+			if projectName == "" || projectName == "." || projectName == "/" {
+				return usageErrorf("nano init: invalid project directory %q", targetArg)
 			}
-			if writeErr := os.WriteFile(agentsPath, rendered, 0o644); writeErr != nil {
-				_, _ = fmt.Fprintf(a.Stderr, "nano init: failed to write AGENTS.md: %v\n", writeErr)
-				return 1
+
+			ser := strings.ToLower(strings.TrimSpace(serializer))
+			if ser != "json" && ser != "protobuf" {
+				return usageErrorf("nano init: invalid serializer %q (want json or protobuf)", serializer)
 			}
-			written = append(written, "AGENTS.md")
-		}
+
+			mod := strings.TrimSpace(modulePath)
+			if mod == "" {
+				mod = projectName
+			}
+
+			if err := ensureTargetDir(targetDir, force); err != nil {
+				return runtimeErrorf("nano init: %v", err)
+			}
+
+			data := TemplateData{
+				ProjectName: projectName,
+				Module:      mod,
+				NanoVersion: "v" + nano.VERSION,
+				Serializer:  ser,
+				IsJSON:      ser == "json",
+			}
+
+			var (
+				srcFS   fs.FS
+				srcRoot string
+				label   string
+			)
+			if templateDir != "" {
+				customPath := templateDir
+				if !filepath.IsAbs(customPath) {
+					customPath = filepath.Join(a.WorkDir, customPath)
+				}
+				info, err := os.Stat(customPath)
+				if err != nil || !info.IsDir() {
+					return runtimeErrorf("nano init: custom template directory %q not found", templateDir)
+				}
+				srcFS = os.DirFS(customPath)
+				srcRoot = "."
+				label = customPath
+			} else {
+				if !isBuiltinTemplate(tmplName) {
+					return usageErrorf("nano init: unknown template %q (run `nano template list`)", tmplName)
+				}
+				srcFS = embeddedTemplates
+				srcRoot = path.Join("templates", tmplName)
+				label = tmplName
+			}
+
+			written, err := renderTemplateTree(srcFS, srcRoot, targetDir, data)
+			if err != nil {
+				return runtimeErrorf("nano init: failed to render template: %v", err)
+			}
+
+			if !noAI {
+				agentsPath := filepath.Join(targetDir, "AGENTS.md")
+				if _, statErr := os.Stat(agentsPath); errors.Is(statErr, os.ErrNotExist) {
+					raw, readErr := embeddedTemplates.ReadFile("templates/shared/AGENTS.md.tmpl")
+					if readErr != nil {
+						return runtimeErrorf("nano init: failed to read shared AGENTS.md template: %v", readErr)
+					}
+					rendered, renderErr := renderTemplateBytes("AGENTS.md.tmpl", raw, data)
+					if renderErr != nil {
+						return runtimeErrorf("nano init: failed to render AGENTS.md: %v", renderErr)
+					}
+					if writeErr := os.WriteFile(agentsPath, rendered, 0o644); writeErr != nil {
+						return runtimeErrorf("nano init: failed to write AGENTS.md: %v", writeErr)
+					}
+					written = append(written, "AGENTS.md")
+				}
+			}
+
+			// Validate generated nano.yaml if present.
+			manifestPath := filepath.Join(targetDir, ManifestFilename)
+			if _, statErr := os.Stat(manifestPath); statErr == nil {
+				if _, loadErr := LoadManifest(manifestPath); loadErr != nil {
+					return runtimeErrorf("nano init: generated nano.yaml failed validation: %v", loadErr)
+				}
+			}
+
+			_, _ = fmt.Fprintf(a.Stdout, "Initialized Nano project %q (template=%s, module=%s, %d files)\n\n",
+				projectName, label, mod, len(written))
+			_, _ = fmt.Fprintf(a.Stdout, "Next steps:\n")
+			_, _ = fmt.Fprintf(a.Stdout, "  cd %s\n", targetArg)
+			_, _ = fmt.Fprintf(a.Stdout, "  go mod tidy\n")
+			_, _ = fmt.Fprintf(a.Stdout, "  go test -race -count=1 ./...\n")
+			_, _ = fmt.Fprintf(a.Stdout, "  nano dev\n")
+			return nil
+		},
 	}
 
-	// Validate generated nano.yaml if present.
-	manifestPath := filepath.Join(targetDir, ManifestFilename)
-	if _, statErr := os.Stat(manifestPath); statErr == nil {
-		if _, loadErr := LoadManifest(manifestPath); loadErr != nil {
-			_, _ = fmt.Fprintf(a.Stderr, "nano init: generated nano.yaml failed validation: %v\n", loadErr)
-			return 1
-		}
-	}
-
-	_, _ = fmt.Fprintf(a.Stdout, "Initialized Nano project %q (template=%s, module=%s, %d files)\n\n",
-		projectName, label, mod, len(written))
-	_, _ = fmt.Fprintf(a.Stdout, "Next steps:\n")
-	_, _ = fmt.Fprintf(a.Stdout, "  cd %s\n", targetArg)
-	_, _ = fmt.Fprintf(a.Stdout, "  go mod tidy\n")
-	_, _ = fmt.Fprintf(a.Stdout, "  go test -race -count=1 ./...\n")
-	_, _ = fmt.Fprintf(a.Stdout, "  nano dev\n")
-	return 0
+	cmd.Flags().StringVarP(&tmplName, "template", "t", "unified", "Project template (unified, cluster, ws-chat)")
+	cmd.Flags().StringVarP(&modulePath, "module", "m", "", "Go module path (default: project directory name)")
+	cmd.Flags().StringVarP(&serializer, "serializer", "s", "json", "Payload serializer (json or protobuf)")
+	cmd.Flags().BoolVar(&noAI, "no-ai", false, "Skip generating project AGENTS.md")
+	cmd.Flags().StringVar(&templateDir, "template-dir", "", "Scaffold from a custom local template directory")
+	cmd.Flags().BoolVarP(&force, "force", "f", false, "Allow initializing into a non-empty directory")
+	return cmd
 }
 
 func ensureTargetDir(dir string, force bool) error {

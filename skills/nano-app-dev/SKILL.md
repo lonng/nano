@@ -22,7 +22,7 @@ Online canonical references:
 
 ## Scaffolding with the `nano` CLI
 
-When starting a brand-new Nano application or adding components/nodes to an existing `nano.yaml` project, prefer the official zero-dependency CLI:
+When starting a brand-new Nano application or adding components/nodes to an existing `nano.yaml` project, prefer the official Cobra-powered `nano` CLI:
 
 ```bash
 go install github.com/nano-ecosystem/nano/cmd/nano@latest

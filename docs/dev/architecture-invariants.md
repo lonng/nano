@@ -42,7 +42,7 @@ These invariants govern Nano's runtime, cluster protocol, and test suite. Preser
 - **Packet Framing (`internal/packet`)**: 4-byte header (`1-byte type + 3-byte big-endian length`, max payload `16 MiB - 1`). Never alter wire framing or packet type enums (`Handshake=1`, `HandshakeAck=2`, `Heartbeat=3`, `Data=4`, `Kick=5`).
 - **Message Framing (`internal/message`)**: Preserves request/notify/response/push flag bits, base-128 varint message IDs, and 2-byte compressed route codes.
 - **Handshake Negotiation**: Supports optional `WithHandshakeValidator` and `WithHandshakeHandler` returning custom `"user"` payloads or `*cluster.HandshakeError` (e.g., `501` old client), plus SHA-256 `dictVersion` route-table caching.
-- **API Stability**: Keep exported signatures stable and idiomatic (`WithSeed`, `WithSeedAddr`, `WithClientAddr`, `WithTLSConfig`, `WithWebSocket`, `WithRemoteServiceRoute`, `WithGRPCOptions`, `WithNodeID`, `service.ResetNodeID`). Keep `cmd/nano` and `internal/cli` free of external dependencies.
+- **API Stability**: Keep exported signatures stable and idiomatic (`WithSeed`, `WithSeedAddr`, `WithClientAddr`, `WithTLSConfig`, `WithWebSocket`, `WithRemoteServiceRoute`, `WithGRPCOptions`, `WithNodeID`, `service.ResetNodeID`). Keep `cmd/nano` and `internal/cli` lightweight (built on `spf13/cobra` without pulling heavy runtime dependencies).
 - **Protobuf Regeneration**: If you edit `cluster/clusterpb/proto/cluster.proto`, regenerate Go/gRPC code with `make proto` and commit the generated files in the same PR.
 
 ## 5. Transport & Governance Invariants

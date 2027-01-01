@@ -33,7 +33,7 @@ Nano es ideal para videojuegos multijugador en tiempo real, juegos sociales, ser
 - **Planificación lógica secuencial**: De forma predeterminada, todos los manejadores y temporizadores se ejecutan secuencialmente en una única goroutine principal de lógica —eliminando la contención de bloqueos en la lógica del juego—, con enrutamiento opcional por componente mediante `scheduler.LocalScheduler` y `scheduler.KeyedQueue` para cargas concurrentes.
 - **Transportes flexibles y gobernanza**: Soporte nativo para TCP puro (sin cifrar y con TLS), WebSocket (WS/WSS), multiplexación TCP+WebSocket en un solo puerto (`WithHybridTransport`), transporte `cluster.Transport` intercambiable (para KCP/QUIC), límites de conexiones (`WithMaxConnections`), tiempos de espera de handshake y filtrado de IP.
 - **Unified Node Architecture y clúster integrado**: Ejecuta todos los roles dentro de un único proceso **Unified** sin sobrecarga RPC, o escala horizontalmente a través de nodos **Seed** (o `cluster.Discovery` intercambiable), **Edge** y **Domain** sobre gRPC —con enrutamiento persistente de sesiones, sincronización de sesión (`s.Sync`), RPC solicitud-respuesta en el ámbito de la sesión (`s.Call`), envíos masivos por lotes entre nodos Edge y expulsión iniciada por el servidor con `s.Kick`.
-- **CLI oficial sin dependencias externas (`nano`)**: Crea proyectos Unified o en clúster (`nano init`), genera componentes y nodos (`nano add`), ejecuta topologías locales multinodo con control de disponibilidad `/readyz` y recarga en caliente (`nano dev`), e inspecciona `/stats` en vivo (`nano stats`).
+- **CLI oficial (`nano`)**: Basada en Cobra (`spf13/cobra`) con autocompletado de shell; crea proyectos Unified o en clúster (`nano init`), genera componentes y nodos (`nano add`), ejecuta topologías locales multinodo con control de disponibilidad `/readyz` y recarga en caliente (`nano dev`), e inspecciona `/stats` en vivo (`nano stats`).
 - **Serialización, pipelines y observabilidad intercambiables**: Incluye serializadores para Protocol Buffers (predeterminado) y JSON, compresión de diccionario de rutas con control de versiones, grupos de sesiones para difusión multicast/broadcast agrupada, pipelines de entrada y salida, hooks de métricas (`WithMetrics`) y sondas `/healthz` / `/readyz` / `/stats` (`WithHealthAddr`).
 
 ## Visión general de la arquitectura
@@ -61,7 +61,7 @@ Instala la biblioteca de Go:
 go get github.com/nano-ecosystem/nano
 ```
 
-De forma opcional, instala la CLI oficial `nano` sin dependencias externas para inicializar proyectos, orquestar clústeres locales multinodo (`nano dev`) e inspeccionar `/stats` en vivo (`nano stats`):
+De forma opcional, instala la CLI oficial `nano` para inicializar proyectos, orquestar clústeres locales multinodo (`nano dev`) e inspeccionar `/stats` en vivo (`nano stats`):
 
 ```bash
 go install github.com/nano-ecosystem/nano/cmd/nano@latest
@@ -185,7 +185,7 @@ Consulta el [ejemplo de chat en clúster distribuido](../../examples/cluster) y 
 | `serialize` | Interfaz intercambiable `Serializer` con implementaciones `protobuf` y `json` |
 | `service` | Conteo de conexiones y generación distribuida de ID de sesión Snowflake |
 | `mock` | Doble de pruebas `NetworkEntity` en memoria para pruebas unitarias de manejadores |
-| `cmd/nano` | CLI oficial `nano` sin dependencias externas (`init`, `add`, `dev`, `stats`, `proto`, `template`, `doctor`) |
+| `cmd/nano` | CLI oficial `nano` basada en Cobra (`init`, `add`, `dev`, `stats`, `proto`, `template`, `doctor`, `completion`) |
 
 ## Documentación
 
