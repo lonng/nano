@@ -260,6 +260,14 @@ make bench
 go test -v -tags benchmark ./benchmark/io
 ```
 
+## Soporte para AI y Agentes
+
+Nano está diseñado para ser amigable con agentes de IA tanto para desarrolladores de aplicaciones como para colaboradores del repositorio:
+
+- **Instrucciones del repositorio**: [AGENTS.md](../../AGENTS.md) (importado por [CLAUDE.md](../../CLAUDE.md) y alineado con [.github/copilot-instructions.md](../../.github/copilot-instructions.md))
+- **Agent Skills (`skills/`)**: Explora el [catálogo de skills](../../skills/README.md) o instálalas con `npx skills add lonng/nano` (cubre desarrollo de apps y clústeres Nano, así como la creación de PRs, Issues, pruebas E2E y documentación en 6 idiomas)
+- **Endpoints legibles por máquina**: [nano.lonng.org/llms.txt](https://nano.lonng.org/llms.txt), [nano.lonng.org/agents.md](https://nano.lonng.org/agents.md) y [nano.lonng.org/skills.json](https://nano.lonng.org/skills.json)
+
 ## Cómo contribuir
 
 ¡Las contribuciones son bienvenidas! Lee [CONTRIBUTING.md](../../CONTRIBUTING.md) antes de abrir un pull request.

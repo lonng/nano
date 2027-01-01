@@ -260,6 +260,14 @@ make bench
 go test -v -tags benchmark ./benchmark/io
 ```
 
+## AI 与 Agent 适配
+
+Nano 为使用框架的应用开发者以及参与仓库建设的贡献者均提供了原生 AI 友好支持：
+
+- **仓库级 AI 指南**：[AGENTS.md](../../AGENTS.md)（由 [CLAUDE.md](../../CLAUDE.md) 自动引入，并同步提供 [.github/copilot-instructions.md](../../.github/copilot-instructions.md)）
+- **Agent Skills（`skills/`）**：浏览 [Skills 目录](../../skills/README.md) 或执行 `npx skills add lonng/nano` 一键安装（涵盖 Nano 应用与集群开发，以及符合规范的 PR、Issue、E2E 测试与多语言文档协作）
+- **机器可读站点端点**：[nano.lonng.org/llms.txt](https://nano.lonng.org/llms.txt)、[nano.lonng.org/agents.md](https://nano.lonng.org/agents.md) 与 [nano.lonng.org/skills.json](https://nano.lonng.org/skills.json)
+
 ## 参与贡献
 
 欢迎提交 Issue 和 Pull Request！提交前请先阅读 [CONTRIBUTING.md](../../CONTRIBUTING.md)。

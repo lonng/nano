@@ -5,6 +5,8 @@ import { dirname, join, resolve } from 'node:path';
 const SITE_ROOT = resolve(dirname(import.meta.dir));
 const REPO_ROOT = resolve(SITE_ROOT, '..');
 const DOCS_ROOT = join(REPO_ROOT, 'docs');
+const DEV_DOCS_ROOT = join(DOCS_ROOT, 'dev');
+const SKILLS_ROOT = join(REPO_ROOT, 'skills');
 const DIST_ROOT = join(SITE_ROOT, 'dist');
 
 const NON_EN_LOCALES = ['zh-CN', 'zh-TW', 'ja', 'ko', 'es'] as const;
@@ -28,6 +30,38 @@ function parseFrontmatter(content: string): Record<string, string> {
     if (kv) map[kv[1]] = kv[2].replace(/^["']|["']$/g, '');
   }
   return map;
+}
+
+function walkFiles(dir: string, ext: string): string[] {
+  const out: string[] = [];
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) out.push(...walkFiles(full, ext));
+    else if (entry.endsWith(ext)) out.push(full);
+  }
+  return out;
+}
+
+function findBrokenRelativeLinks(mdFiles: string[]): string[] {
+  const broken: string[] = [];
+  const linkRe = /!?\[[^\]]*\]\(([^)]+)\)/g;
+
+  for (const file of mdFiles) {
+    // Strip fenced code blocks before scanning links.
+    const text = readFileSync(file, 'utf8').replace(/```[\s\S]*?```/g, '');
+    const baseDir = dirname(file);
+    for (const m of text.matchAll(linkRe)) {
+      const raw = m[1].trim().split(/\s+/)[0];
+      if (!raw || raw.startsWith('#') || /^[a-z][a-z\d+.-]*:/i.test(raw)) continue;
+      const target = raw.split(/[?#]/)[0];
+      if (!target) continue;
+      const abs = resolve(baseDir, target);
+      if (!existsSync(abs)) {
+        broken.push(`${file.replace(REPO_ROOT + '/', '')} -> ${raw}`);
+      }
+    }
+  }
+  return broken;
 }
 
 describe('Multilingual documentation parity (6 locales)', () => {
@@ -71,45 +105,71 @@ describe('Multilingual documentation parity (6 locales)', () => {
       ]),
     ];
 
-    const broken: string[] = [];
-    const linkRe = /!?\[[^\]]*\]\(([^)]+)\)/g;
-
-    for (const file of mdFiles) {
-      // Strip fenced code blocks before scanning links.
-      const text = readFileSync(file, 'utf8').replace(/```[\s\S]*?```/g, '');
-      const baseDir = dirname(file);
-      for (const m of text.matchAll(linkRe)) {
-        const raw = m[1].trim().split(/\s+/)[0];
-        if (!raw || raw.startsWith('#') || /^[a-z][a-z\d+.-]*:/i.test(raw)) continue;
-        const target = raw.split(/[?#]/)[0];
-        if (!target) continue;
-        const abs = resolve(baseDir, target);
-        if (!existsSync(abs)) {
-          broken.push(`${file.replace(REPO_ROOT + '/', '')} -> ${raw}`);
-        }
-      }
-    }
-    expect(broken).toEqual([]);
+    expect(findBrokenRelativeLinks(mdFiles)).toEqual([]);
   });
 });
 
-function walkHtml(dir: string): string[] {
-  const out: string[] = [];
-  for (const entry of readdirSync(dir)) {
-    const full = join(dir, entry);
-    if (statSync(full).isDirectory()) out.push(...walkHtml(full));
-    else if (entry.endsWith('.html')) out.push(full);
-  }
-  return out;
-}
+describe('AI entry points, docs/dev/, and Agent Skills integrity', () => {
+  test('root AI entry points and catalogs exist', () => {
+    expect(existsSync(join(REPO_ROOT, 'AGENTS.md'))).toBe(true);
+    expect(existsSync(join(REPO_ROOT, 'CLAUDE.md'))).toBe(true);
+    expect(existsSync(join(REPO_ROOT, '.github', 'copilot-instructions.md'))).toBe(true);
+    expect(existsSync(join(DEV_DOCS_ROOT, 'README.md'))).toBe(true);
+    expect(existsSync(join(SKILLS_ROOT, 'README.md'))).toBe(true);
+
+    const claudeMd = readFileSync(join(REPO_ROOT, 'CLAUDE.md'), 'utf8').trim();
+    expect(claudeMd).toBe('@AGENTS.md');
+  });
+
+  test('every skill under skills/ has valid SKILL.md frontmatter and is indexed in AGENTS.md and skills/README.md', () => {
+    const skillDirs = readdirSync(SKILLS_ROOT)
+      .filter((entry) => statSync(join(SKILLS_ROOT, entry)).isDirectory())
+      .sort();
+
+    expect(skillDirs.length).toBeGreaterThanOrEqual(6);
+
+    const agentsMd = readFileSync(join(REPO_ROOT, 'AGENTS.md'), 'utf8');
+    const skillsReadme = readFileSync(join(SKILLS_ROOT, 'README.md'), 'utf8');
+
+    for (const dirName of skillDirs) {
+      const skillPath = join(SKILLS_ROOT, dirName, 'SKILL.md');
+      expect(existsSync(skillPath)).toBe(true);
+
+      const content = readFileSync(skillPath, 'utf8');
+      const fm = parseFrontmatter(content);
+      expect(fm.name).toBe(dirName);
+      expect(fm.description?.length).toBeGreaterThan(20);
+
+      const body = content.replace(/^---\r?\n[\s\S]*?\r?\n---/, '').trim();
+      expect(body.length).toBeGreaterThan(100);
+
+      expect(agentsMd).toContain(`skills/${dirName}/SKILL.md`);
+      expect(skillsReadme).toContain(`${dirName}/SKILL.md`);
+    }
+  });
+
+  test('zero broken relative links across AGENTS.md, CONTRIBUTING.md, Copilot instructions, docs/dev/, and skills/', () => {
+    const aiFiles = [
+      join(REPO_ROOT, 'AGENTS.md'),
+      join(REPO_ROOT, 'CONTRIBUTING.md'),
+      join(REPO_ROOT, '.github', 'copilot-instructions.md'),
+      ...walkFiles(DEV_DOCS_ROOT, '.md'),
+      ...walkFiles(SKILLS_ROOT, '.md'),
+    ];
+
+    expect(findBrokenRelativeLinks(aiFiles)).toEqual([]);
+  });
+});
 
 describe('Built static site (dist/) integrity', () => {
-  test('dist/ exists with all 6 locale homes, docs, releases, llms.txt, sitemap.xml, and Pagefind index', () => {
+  test('dist/ exists with all 6 locale homes, docs, releases, llms.txt, AI endpoints, sitemap.xml, and Pagefind index', () => {
     expect(existsSync(DIST_ROOT)).toBe(true);
     expect(existsSync(join(DIST_ROOT, 'index.html'))).toBe(true);
     expect(existsSync(join(DIST_ROOT, 'releases', 'index.html')) || existsSync(join(DIST_ROOT, 'releases.html'))).toBe(true);
     expect(existsSync(join(DIST_ROOT, 'llms.txt'))).toBe(true);
     expect(existsSync(join(DIST_ROOT, 'llms-full.txt'))).toBe(true);
+    expect(existsSync(join(DIST_ROOT, 'agents.md'))).toBe(true);
+    expect(existsSync(join(DIST_ROOT, 'skills.json'))).toBe(true);
     expect(existsSync(join(DIST_ROOT, 'sitemap.xml'))).toBe(true);
     expect(existsSync(join(DIST_ROOT, 'robots.txt'))).toBe(true);
     expect(existsSync(join(DIST_ROOT, 'pagefind', 'pagefind-ui.js'))).toBe(true);
@@ -118,10 +178,28 @@ describe('Built static site (dist/) integrity', () => {
       const homeOk = existsSync(join(DIST_ROOT, loc, 'index.html')) || existsSync(join(DIST_ROOT, `${loc}.html`));
       expect(homeOk).toBe(true);
     }
+
+    const llmsTxt = readFileSync(join(DIST_ROOT, 'llms.txt'), 'utf8');
+    expect(llmsTxt).toContain('https://nano.lonng.org/agents.md');
+    expect(llmsTxt).toContain('https://nano.lonng.org/skills.json');
+    expect(llmsTxt).toContain('https://github.com/nano-ecosystem');
+
+    const manifest = JSON.parse(readFileSync(join(DIST_ROOT, 'skills.json'), 'utf8')) as {
+      skills: Array<{ name: string; description: string; skillUrl: string }>;
+    };
+    const skillDirs = readdirSync(SKILLS_ROOT)
+      .filter((entry) => statSync(join(SKILLS_ROOT, entry)).isDirectory())
+      .sort();
+    expect(manifest.skills.map((s) => s.name).sort()).toEqual(skillDirs);
+
+    for (const dirName of skillDirs) {
+      expect(existsSync(join(DIST_ROOT, 'skills', `${dirName}.md`))).toBe(true);
+      expect(llmsTxt).toContain(`https://nano.lonng.org/skills/${dirName}.md`);
+    }
   });
 
   test('zero broken internal href/src references in dist/ HTML files', () => {
-    const htmlFiles = walkHtml(DIST_ROOT);
+    const htmlFiles = walkFiles(DIST_ROOT, '.html');
     expect(htmlFiles.length).toBeGreaterThanOrEqual(54);
 
     const broken: string[] = [];
