@@ -23,13 +23,14 @@ Nano 提供零外部依赖的遥测指标钩子、开箱即用的 Kubernetes 健
 
 ```json
 {
-  "serviceAddr": "gate-1:34571",
-  "label": "gate-1",
+  "serviceAddr": "edge-1:24561",
+  "label": "edge-1",
+  "role": "edge",
   "ready": true,
   "connections": 1420,
   "activeSessions": 1420,
   "schedulerQueueDepth": 0,
-  "localServices": ["gate"],
+  "localServices": ["edge"],
   "remoteServices": ["chat", "room"],
   "clusterMembers": 5
 }
@@ -67,8 +68,8 @@ nano.WithMetrics(&cluster.MetricsHooks{
 1. 将节点状态置为 `ready = false`，`/readyz` 立即返回 `503 Service Unavailable`，通知负载均衡摘除新流量。
 2. 按注册顺序的逆序依次执行所有组件的 `BeforeShutdown()` 与 `Shutdown()` 钩子。
 3. 停止集群心跳保活协程。
-4. 在 Gate/单机节点上排空活跃客户端会话，向各会话访问过的所有后端节点投递 `SessionClosed` 通知，并关闭客户端连接。
-5. 向 Coordinator（或外部 `cluster.Discovery`）注销当前节点。
+4. 在 Edge/Unified 节点上排空活跃客户端会话，向各会话访问过的所有 Domain 节点投递 `SessionClosed` 通知，并关闭客户端连接。
+5. 向 Seed 节点（或外部 `cluster.Discovery`）注销当前节点。
 6. 关闭出向 gRPC 连接池、客户端监听器与 HTTP 健康检查服务，并调用 `grpc.Server.GracefulStop()`。
 
 ## Kubernetes 部署示例
@@ -77,31 +78,31 @@ nano.WithMetrics(&cluster.MetricsHooks{
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: nano-gate
+  name: nano-edge
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: nano-gate
+      app: nano-edge
   template:
     metadata:
       labels:
-        app: nano-gate
+        app: nano-edge
     spec:
       terminationGracePeriodSeconds: 30
       containers:
-        - name: gate
+        - name: edge
           image: ghcr.io/your-org/nano-game:latest
           args:
-            - --role=gate
-            - --coordinator=nano-coordinator:34567
+            - --role=edge
+            - --seed=nano-seed:24560
             - --client-addr=:24590
-            - --health-addr=:18081
+            - --health-addr=:28081
           ports:
             - name: client
               containerPort: 24590
             - name: health
-              containerPort: 18081
+              containerPort: 28081
           livenessProbe:
             httpGet:
               path: /healthz
@@ -121,16 +122,16 @@ spec:
 Nano 在 [`tests/e2e`](../../tests/e2e/README.md) 中内置了一套完整的容器化端到端测试框架，包含 5 套 Docker Compose 拓扑与 4 条并行 GitHub Actions 流水线：
 
 ```bash
-# 单机 TCP、TLS 1.2+、IPFilter、MaxConnections、HandshakeTimeout、SingleSession、Hybrid TCP+WS
-make e2e-standalone-tcp-tls
-make e2e-standalone-hybrid
+# Unified 节点 TCP、TLS 1.2+、IPFilter、MaxConnections、HandshakeTimeout、SingleSession、Hybrid TCP+WS
+make e2e-unified-tcp-tls
+make e2e-unified-hybrid
 
-# 多节点集群路由、Session.Sync、Session.Call、跨网关批量推送、KeyedQueue
+# 多节点集群路由、Session.Sync、Session.Call、跨 Edge 批量推送、KeyedQueue
 make e2e-cluster-minimal
 make e2e-cluster-sharded
 make e2e-examples-cluster
 
-# 容器实时故障注入（docker kill、Coordinator 重启、Gate SIGTERM）及 48 并发客户端压测与泄漏检测
+# 容器实时故障注入（docker kill、Seed 重启、Edge SIGTERM）及 48 并发客户端压测与泄漏检测
 make e2e-chaos
 make e2e-stress
 ```

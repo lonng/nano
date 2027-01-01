@@ -133,7 +133,7 @@ Llamar a `s.Kick(reason)` (o activar `nano.WithSingleSession` al vincular un UID
 ```
 
 - Cuando `reason` está vacío, el cuerpo del paquete tiene `length = 0`.
-- En modo clúster, invocar `s.Kick(reason)` desde un nodo Backend reenvía una llamada RPC `CloseSession` con `Kick: true` y `Reason` al nodo Gate de origen, el cual entrega la trama `Kick` al cliente.
+- En modo clúster, invocar `s.Kick(reason)` desde un nodo Domain reenvía una llamada RPC `CloseSession` con `Kick: true` y `Reason` al nodo Edge de origen, el cual entrega la trama `Kick` al cliente.
 
 ## Capa de mensajes
 

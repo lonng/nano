@@ -28,7 +28,7 @@ order: 10
 
 | オプション | デフォルト | 説明 |
 | --- | --- | --- |
-| `WithClientAddr(addr string)` | スタンドアロン時は `addr` | Gate またはスタンドアロンノードにおけるクライアント向け TCP/WebSocket リッスンアドレス。 |
+| `WithClientAddr(addr string)` | Unified モード時は `addr` | Unified または Edge ノードにおけるクライアント向け TCP/WebSocket リッスンアドレス。 |
 | `WithWebSocket(enable bool)` | `false` | 生 TCP の代わりに WebSocket トランスポート（`ws://` または `wss://`）を有効にします。 |
 | `WithHybridTransport(enable bool)` | `false` | 単一ポートでの生 TCP + WebSocket 多重化を有効にします。 |
 | `WithWSPath(path string)` | `""`（`"/"`） | WebSocket アップグレードを待ち受ける HTTP パス（例: `"/nano"`）。 |
@@ -64,15 +64,15 @@ order: 10
 
 | オプション | デフォルト | 説明 |
 | --- | --- | --- |
-| `WithCoordinator()` | `false` | このノードを組み込みクラスター Coordinator として構成します。 |
-| `WithAdvertiseAddr(addr string, retry ...time.Duration)` | `""`（リトライ `3s`） | Gate および Backend ノードが登録先とする Coordinator サービスアドレス。 |
+| `WithSeed()` | `false` | メンバー登録、ハートビート、トポロジーブロードキャストを担う組み込み Seed コントロールプレーンを有効にします。 |
+| `WithSeedAddr(addr string, retry ...time.Duration)` | `""`（リトライ `3s`） | Edge および Domain ノードが登録先とする Seed ノードアドレス。 |
 | `WithLabel(label string)` | `""` | クラスターメタデータおよび `/stats` に公開される人間可読なノードラベル。 |
-| `WithNodeID(id uint64)` | OS PID | マルチゲート環境でのセッション ID 生成に用いる一意な Snowflake ノード ID。 |
-| `WithRemoteServiceRoute(fn)` | ランダム選択 | ステートフルシャーディング用の決定論的カスタムバックエンド選択関数。 |
+| `WithNodeID(id uint64)` | OS PID | マルチ Edge 環境でのセッション ID 生成に用いる一意な Snowflake ノード ID。 |
+| `WithRemoteServiceRoute(fn)` | ランダム選択 | ステートフルシャーディング用の決定論的カスタム Domain 選択関数。 |
 | `WithRPCTimeout(d time.Duration)` | `10s` | ノード間 gRPC 呼び出しのコンテキストデッドライン（`<= 0` でタイムアウト無効）。 |
 | `WithGRPCOptions(opts ...grpc.DialOption)` | 平文クレデンシャル | ノード間リンク用のカスタム gRPC ダイヤルオプション（mTLS など）を追加します。 |
-| `WithUnregisterCallback(fn)` | `nil` | ピアの登録解除またはタイムアウト時に Coordinator ノード上で呼び出されます。 |
-| `WithDiscovery(d cluster.Discovery)` | 組み込み Coordinator | 外部のサービスディスカバリーバックエンド（etcd、Consul、NATS、Kubernetes など）を差し込みます。 |
+| `WithUnregisterCallback(fn)` | `nil` | ピアの登録解除またはタイムアウト時に Seed ノード上で呼び出されます。 |
+| `WithDiscovery(d cluster.Discovery)` | 組み込み Seed | 外部のサービスディスカバリー実装（etcd、Consul、NATS、Kubernetes など）を差し込みます。 |
 
 ## コンポーネントオプション（`component.Option`）
 
@@ -96,11 +96,11 @@ order: 10
 | `Push(route string, v any) error` | サーバー主導のイベントをクライアントへプッシュします。 |
 | `Call(ctx, route, req, resp) error` | ローカルまたはリモートサービスに対して型付きレスポンスデコード付きの同期セッションスコープ RPC を呼び出します。 |
 | `RPC(route string, v any) error` | リモートサービスへファイア・アンド・フォーゲット型のセッションスコープ通知を送信し、ルーティング／トランスポートエラーを返します。 |
-| `Sync() error` | バックエンドノードから接続元の Gate ノードへ、バインド済み UID とセッション KV 状態を同期します。 |
+| `Sync() error` | Domain ノードから接続元の Edge ノードへ、バインド済み UID とセッション KV 状態を同期します。 |
 | `Kick(reason string) error` | プロトコルレベルの `packet.Kick` 通知を送信してクライアント接続を閉じます。 |
 | `Close()` | `Kick` フレームを送信せずにセッションを閉じます。 |
-| `RemoteAddr() net.Addr` | クライアントの本来のリモートアドレスを返します（バックエンドノード上でも保持されます）。 |
-| `Router() *session.Router` | サービスからバックエンドへのスティッキーバインディング操作（`Bind`、`Find`、`Delete`、`DeleteAddress`、`Addresses`）を公開します。 |
+| `RemoteAddr() net.Addr` | クライアントの本来のリモートアドレスを返します（Domain ノード上でも保持されます）。 |
+| `Router() *session.Router` | サービスから Domain へのスティッキーバインディング操作（`Bind`、`Find`、`Delete`、`DeleteAddress`、`Addresses`）を公開します。 |
 | `Set` / `Remove` / `Clear` / `State` / `Restore` | スレッドセーフな型付き KV ストレージ（`Int`、`Int64`、`String`、`Bool`、`Float64`、`Value` など）。 |
 
 ### `scheduler`

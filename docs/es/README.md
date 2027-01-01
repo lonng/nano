@@ -23,7 +23,7 @@ Nano es un framework de red ligero y de alto rendimiento para servidores de vide
 
 La documentación completa está disponible en línea en **[nanogg.dev](https://nanogg.dev)** y en [`docs/es/`](./get_started.md) en seis idiomas.
 
-Nano es ideal para videojuegos multijugador en tiempo real, juegos sociales, backends de juegos móviles y servicios WebSocket interactivos de cualquier escala.
+Nano es ideal para videojuegos multijugador en tiempo real, juegos sociales, servidores de juegos móviles y servicios WebSocket interactivos de cualquier escala.
 
 Únete a la comunidad en [Discord](https://discord.gg/eHEDrBH5PV) o [Reddit](https://www.reddit.com/r/nanolabs/).
 
@@ -32,8 +32,8 @@ Nano es ideal para videojuegos multijugador en tiempo real, juegos sociales, bac
 - **Arquitectura basada en componentes**: Agrupa manejadores en componentes reutilizables con hooks de ciclo de vida (`Init`, `AfterInit`, `BeforeShutdown`, `Shutdown`), middlewares envolventes (`WithMiddleware`), gestión unificada de errores (`WithErrorHandler`) y descubrimiento automático de rutas por reflexión.
 - **Planificación lógica secuencial**: De forma predeterminada, todos los manejadores y temporizadores se ejecutan secuencialmente en una única goroutine principal de lógica —eliminando la contención de bloqueos en la lógica del juego—, con enrutamiento opcional por componente mediante `scheduler.LocalScheduler` y `scheduler.KeyedQueue` para cargas concurrentes.
 - **Transportes flexibles y gobernanza**: Soporte nativo para TCP puro (sin cifrar y con TLS), WebSocket (WS/WSS), multiplexación TCP+WebSocket en un solo puerto (`WithHybridTransport`), transporte `cluster.Transport` intercambiable (para KCP/QUIC), límites de conexiones (`WithMaxConnections`), tiempos de espera de handshake y filtrado de IP.
-- **Clúster distribuido integrado**: Escala sin fricción desde un servidor independiente hasta un clúster distribuido (con nodo Coordinator integrado o `cluster.Discovery` intercambiable, nodos Gate y nodos Backend), incluyendo enrutamiento persistente de sesiones, sincronización de sesión (`s.Sync`), RPC solicitud-respuesta en el ámbito de la sesión (`s.Call`), envíos masivos por lotes entre nodos Gate y expulsión iniciada por el servidor con `s.Kick`.
-- **CLI oficial sin dependencias externas (`nano`)**: Crea proyectos independientes o en clúster (`nano init`), genera componentes y nodos (`nano add`), ejecuta topologías locales multinodo con control de disponibilidad `/readyz` y recarga en caliente (`nano dev`), e inspecciona `/stats` en vivo (`nano stats`).
+- **Unified Node Architecture y clúster integrado**: Ejecuta todos los roles dentro de un único proceso **Unified** sin sobrecarga RPC, o escala horizontalmente a través de nodos **Seed** (o `cluster.Discovery` intercambiable), **Edge** y **Domain** sobre gRPC —con enrutamiento persistente de sesiones, sincronización de sesión (`s.Sync`), RPC solicitud-respuesta en el ámbito de la sesión (`s.Call`), envíos masivos por lotes entre nodos Edge y expulsión iniciada por el servidor con `s.Kick`.
+- **CLI oficial sin dependencias externas (`nano`)**: Crea proyectos Unified o en clúster (`nano init`), genera componentes y nodos (`nano add`), ejecuta topologías locales multinodo con control de disponibilidad `/readyz` y recarga en caliente (`nano dev`), e inspecciona `/stats` en vivo (`nano stats`).
 - **Serialización, pipelines y observabilidad intercambiables**: Incluye serializadores para Protocol Buffers (predeterminado) y JSON, compresión de diccionario de rutas con control de versiones, grupos de sesiones para difusión multicast/broadcast agrupada, pipelines de entrada y salida, hooks de métricas (`WithMetrics`) y sondas `/healthz` / `/readyz` / `/stats` (`WithHealthAddr`).
 
 ## Visión general de la arquitectura
@@ -42,7 +42,7 @@ Nano separa con claridad el entramado de transporte, los pipelines de mensajes, 
 
 ![Arquitectura de Nano](../../media/architecture.svg)
 
-Un servidor Nano está compuesto por uno o más [componentes](./get_started.md#componente). Cada componente expone métodos manejadores accesibles mediante rutas `<Componente>.<Manejador>`. Cuando un cliente envía una solicitud o notificación, Nano decodifica el paquete, ejecuta los hooks del pipeline de entrada, deserializa la carga útil al tipo de argumento del manejador y despacha la llamada al planificador local o la reenvía por gRPC a un nodo Backend remoto:
+Un servidor Nano está compuesto por uno o más [componentes](./get_started.md#componente). Cada componente expone métodos manejadores accesibles mediante rutas `<Componente>.<Manejador>`. Cuando un cliente envía una solicitud o notificación, Nano decodifica el paquete, ejecuta los hooks del pipeline de entrada, deserializa la carga útil al tipo de argumento del manejador y despacha la llamada al planificador local o la reenvía por gRPC a un nodo Domain remoto:
 
 - `*session.Session`: representa al cliente conectado y almacena el estado por conexión.
 - `*PayloadType` o `[]byte`: la carga útil deserializada de la solicitud o los bytes sin procesar recibidos de la red.
@@ -168,7 +168,7 @@ func (m *PlayerManager) Login(s *session.Session, req *LoginRequest) error {
 
 ### Clúster distribuido
 
-Nano soporta clústeres multinodo desde el primer momento. Los nodos Gate terminan las conexiones TCP/WebSocket de los clientes y reenvían de forma transparente las solicitudes a los nodos de servicio Backend a través de gRPC.
+Nano implementa la **Unified Node Architecture** (`Unified`, `Seed`, `Edge`, `Domain`). Comienza con un único proceso **Unified** y escala horizontalmente separando nodos de entrada **Edge** con estado y nodos de servicio **Domain** sobre gRPC sin reescribir los manejadores de componentes.
 
 Consulta el [ejemplo de chat en clúster distribuido](../../examples/cluster) y el [ejemplo de enrutamiento remoto personalizado](../../examples/customerroute) para ver configuraciones completas y ejecutables.
 
@@ -198,7 +198,7 @@ Explora el sitio de documentación interactiva en **[nanogg.dev](https://nanogg.
 | [Patrones de diseño](./design_patterns.md) | Planificación en una sola goroutine, E/S asíncrona, `LocalScheduler`, `KeyedQueue`, middlewares y pipelines |
 | [Protocolo de comunicación](./communication_protocol.md) | Entramado de paquetes, negociación de handshake (`user`, `500`/`501`, `dictVersion`), heartbeats y `Kick` |
 | [Compresión de rutas](./route_compression.md) | Códigos de ruta de diccionario de 2 bytes y caché de reconexión `dictVersion` con SHA-256 |
-| [Clúster distribuido](./clustering.md) | Topología Coordinator/Gate/Backend, `Session.Sync`, `Session.Call`, particionamiento personalizado, envío por lotes y `Discovery` |
+| [Clúster distribuido](./clustering.md) | Unified Node Architecture (`Unified`/`Seed`/`Edge`/`Domain`), `Session.Sync`, `Session.Call`, particionamiento personalizado, envío por lotes y `Discovery` |
 | [Transportes y seguridad](./transports_and_security.md) | TCP, TCP TLS 1.2+ nativo, WS/WSS, híbrido TCP+WS, `Transport` personalizado, gobernanza y `SingleSession` |
 | [Observabilidad y operaciones](./observability_and_operations.md) | `MetricsHooks`, `/healthz`/`/readyz`/`/stats`, despliegue en Kubernetes, cierre ordenado y pruebas E2E |
 | [Referencia de configuración](./configuration_reference.md) | Referencia completa de cada `nano.Option`, `component.Option` y las APIs de `session` y `scheduler` |
@@ -213,14 +213,14 @@ Explora el sitio de documentación interactiva en **[nanogg.dev](https://nanogg.
 
 ### Ecosistema y plugins de terceros
 
-Los plugins oficiales de terceros, integraciones externas (backends de `cluster.Discovery` para etcd/Consul/NATS/Kubernetes, adaptadores personalizados de `cluster.Transport` como KCP/QUIC, exportadores de `cluster.Metrics` para Prometheus/OpenTelemetry y serializadores adicionales) y SDKs de cliente se mantienen en la organización **[Nano Ecosystem](https://github.com/nano-ecosystem)** para que el núcleo `github.com/nano-ecosystem/nano` siga siendo ligero y con dependencias mínimas.
+Los plugins oficiales de terceros, integraciones externas (proveedores de `cluster.Discovery` para etcd/Consul/NATS/Kubernetes, adaptadores personalizados de `cluster.Transport` como KCP/QUIC, exportadores de `cluster.Metrics` para Prometheus/OpenTelemetry y serializadores adicionales) y SDKs de cliente se mantienen en la organización **[Nano Ecosystem](https://github.com/nano-ecosystem)** para que el núcleo `github.com/nano-ecosystem/nano` siga siendo ligero y con dependencias mínimas.
 
 ### Ejemplos
 
 - [Sala de chat WebSocket](../../examples/demo/chat) — un servidor de chat completo en ~100 líneas de Go
 - [Demo Tadpole](../../examples/demo/tadpole) — demo multijugador en tiempo real para navegador
-- [Chat en clúster distribuido](../../examples/cluster) — servicios Coordinator, Gate y Chat multinodo
-- [Enrutamiento remoto personalizado](../../examples/customerroute) — selección personalizada de fragmentos (shards) de backend
+- [Chat en clúster distribuido](../../examples/cluster) — servicios multinodo Seed, Edge y de dominio Chat
+- [Enrutamiento remoto personalizado](../../examples/customerroute) — selección personalizada de fragmentos (shards) de nodos Domain
 - [Nano Mahjong Server](https://github.com/nano-ecosystem/nanoserver) — servidor completo de juego multijugador en producción
 
 ## Desarrollo
@@ -235,10 +235,10 @@ go test -v -race -count=1 ./...
 
 ### Pruebas de extremo a extremo (E2E) en contenedores
 
-Nano incluye una suite E2E contenerizada con múltiples topologías en [`tests/e2e`](../../tests/e2e/README.md) que cubre transportes independientes TCP/TLS/híbrido, clústeres multinodo con sharding, `examples/cluster`, pruebas de caos con inyección de fallos en contenedores y pruebas de estrés de concurrencia:
+Nano incluye una suite E2E contenerizada con múltiples topologías en [`tests/e2e`](../../tests/e2e/README.md) que cubre transportes Unified TCP/TLS/híbrido, clústeres multinodo con sharding, `examples/cluster`, pruebas de caos con inyección de fallos en contenedores y pruebas de estrés de concurrencia:
 
 ```bash
-make e2e-standalone-tcp-tls
+make e2e-unified-tcp-tls
 make e2e-cluster-sharded
 make e2e-chaos
 # o ejecutar todas las topologías secuencialmente:

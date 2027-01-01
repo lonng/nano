@@ -32,8 +32,8 @@ Nano は、リアルタイムマルチプレイヤーゲーム、ソーシャル
 - **コンポーネントベースのアーキテクチャ**: ライフサイクルフック（`Init`、`AfterInit`、`BeforeShutdown`、`Shutdown`）、アラウンド型のミドルウェア（`WithMiddleware`）、統一エラーハンドリング（`WithErrorHandler`）、リフレクションによる自動ルート検出を備え、再利用可能なコンポーネント単位でハンドラーを整理できます。
 - **逐次ロジックスケジューリング**: デフォルトではすべてのハンドラーとタイマーを単一のメインロジック goroutine 上で逐次実行し、ゲームロジック内のロック競合を排除します。並列処理が必要なワークロード向けには、コンポーネント単位の `scheduler.LocalScheduler` ルーティングや `scheduler.KeyedQueue` も選択できます。
 - **柔軟なトランスポートと接続ガバナンス**: 生 TCP（平文・TLS）、WebSocket（WS/WSS）、単一ポートでの TCP+WebSocket 多重化（`WithHybridTransport`）、プラガブルな `cluster.Transport`（KCP/QUIC 対応）、接続数制限（`WithMaxConnections`）、ハンドシェイクタイムアウト、IP フィルタリングを標準サポートしています。
-- **組み込みクラスタリング**: スタンドアロンサーバーから分散クラスター（組み込み Coordinator またはプラガブルな `cluster.Discovery`、Gate、Backend ノード構成）へシームレスにスケールできます。スティッキーセッションルーティング、セッション同期（`s.Sync`）、セッションスコープのリクエスト・レスポンス型 RPC（`s.Call`）、クロスゲート一括プッシュ、サーバー主導の切断（`s.Kick`）を備えています。
-- **外部依存ゼロの公式 CLI（`nano`）**: スタンドアロン／クラスタープロジェクトのスキャフォールド（`nano init`）、コンポーネントやノードの生成（`nano add`）、`/readyz` 待機とホットリロード付きのローカルマルチノード起動（`nano dev`）、リアルタイム `/stats` 検査（`nano stats`）をサポートします。
+- **Unified Node Architecture と組み込みクラスタリング**: すべての役割を RPC ゼロの単一 **Unified** プロセス内で実行することも、gRPC 経由で **Seed**（またはプラガブルな `cluster.Discovery`）、**Edge**、**Domain** ノードへ水平スケールすることもできます。スティッキーセッションルーティング、セッション同期（`s.Sync`）、セッションスコープのリクエスト・レスポンス型 RPC（`s.Call`）、クロスエッジ一括プッシュ、サーバー主導の切断（`s.Kick`）を備えています。
+- **外部依存ゼロの公式 CLI（`nano`）**: Unified／クラスタープロジェクトのスキャフォールド（`nano init`）、コンポーネントやノードの生成（`nano add`）、`/readyz` 待機とホットリロード付きのローカルマルチノード起動（`nano dev`）、リアルタイム `/stats` 検査（`nano stats`）をサポートします。
 - **プラガブルなシリアライズ、パイプライン、オブザーバビリティ**: Protocol Buffers（デフォルト）と JSON のシリアライザー、バージョン管理対応のルート辞書圧縮、結合マルチキャスト／ブロードキャスト向けセッショングループ、インバウンド／アウトバウンドパイプライン、メトリクスフック（`WithMetrics`）、`/healthz`・`/readyz`・`/stats` プローブ（`WithHealthAddr`）を標準搭載しています。
 
 ## アーキテクチャ概要
@@ -42,7 +42,7 @@ Nano は、トランスポートフレーミング、メッセージパイプラ
 
 ![Nano アーキテクチャ](../../media/architecture.svg)
 
-Nano サーバーは 1 つ以上の[コンポーネント](./get_started.md#コンポーネント)で構成されます。各コンポーネントは `<Component>.<Handler>` 形式のルートでアドレス指定されるハンドラーメソッドを公開します。クライアントからリクエストまたは通知が届くと、Nano はパケットをデコードし、インバウンドパイプラインフックを実行したうえでペイロードをハンドラーの引数型にデシリアライズし、ローカルスケジューラーへディスパッチするか gRPC 経由でリモートバックエンドノードへ転送します。
+Nano サーバーは 1 つ以上の[コンポーネント](./get_started.md#コンポーネント)で構成されます。各コンポーネントは `<Component>.<Handler>` 形式のルートでアドレス指定されるハンドラーメソッドを公開します。クライアントからリクエストまたは通知が届くと、Nano はパケットをデコードし、インバウンドパイプラインフックを実行したうえでペイロードをハンドラーの引数型にデシリアライズし、ローカルスケジューラーへディスパッチするか gRPC 経由でリモート Domain ノードへ転送します。
 
 - `*session.Session`: 接続中のクライアントを表し、接続ごとの状態を保持します。
 - `*PayloadType` または `[]byte`: デシリアライズ済みのリクエストペイロード、または生のワイヤバイト列。
@@ -168,7 +168,7 @@ func (m *PlayerManager) Login(s *session.Session, req *LoginRequest) error {
 
 ### 分散クラスタリング
 
-Nano はマルチノードクラスターを標準でサポートしています。Gate ノードがクライアントの TCP/WebSocket 接続を終端し、gRPC 経由でバックエンドのサービスノードへ透過的にリクエストを転送します。
+Nano は **Unified Node Architecture**（`Unified`、`Seed`、`Edge`、`Domain`）を実装しています。単一の Unified プロセスから始めて、コンポーネントハンドラーを書き換えることなく、ステートフルな **Edge** イングレスノードと **Domain** サービスノードを gRPC 越しに分離して水平スケールできます。
 
 すぐに実行できる構成例については、[分散チャットクラスターサンプル](../../examples/cluster)および[カスタムリモートサービスルーティングサンプル](../../examples/customerroute)をご覧ください。
 
@@ -198,7 +198,7 @@ Nano はマルチノードクラスターを標準でサポートしています
 | [設計パターン](./design_patterns.md) | 単一 goroutine スケジューリング、非同期 I/O、`LocalScheduler`、`KeyedQueue`、ミドルウェアとパイプライン |
 | [通信プロトコル](./communication_protocol.md) | パケットフレーミング、ハンドシェイクネゴシエーション（`user`、`500`/`501`、`dictVersion`）、ハートビート、`Kick` |
 | [ルート圧縮](./route_compression.md) | 2 バイト辞書ルートコードと SHA-256 `dictVersion` による再接続キャッシュ |
-| [分散クラスタリング](./clustering.md) | Coordinator/Gate/Backend トポロジー、`Session.Sync`、`Session.Call`、カスタムシャーディング、バッチプッシュ、`Discovery` |
+| [分散クラスタリング](./clustering.md) | Unified Node Architecture（`Unified`/`Seed`/`Edge`/`Domain`）、`Session.Sync`、`Session.Call`、カスタムシャーディング、バッチプッシュ、`Discovery` |
 | [トランスポートとセキュリティ](./transports_and_security.md) | TCP、ネイティブ TCP TLS 1.2+、WS/WSS、Hybrid TCP+WS、カスタム `Transport`、接続ガバナンス、`SingleSession` |
 | [オブザーバビリティと運用](./observability_and_operations.md) | `MetricsHooks`、`/healthz`・`/readyz`・`/stats`、Kubernetes デプロイ、グレースフルシャットダウン、E2E テスト |
 | [設定リファレンス](./configuration_reference.md) | すべての `nano.Option`、`component.Option`、`session`、`scheduler` API の完全リファレンス |
@@ -219,8 +219,8 @@ Nano はマルチノードクラスターを標準でサポートしています
 
 - [WebSocket チャットルーム](../../examples/demo/chat) — 約 100 行の Go コードで実装した完全なチャットサーバー
 - [Tadpole デモ](../../examples/demo/tadpole) — ブラウザ向けリアルタイムマルチプレイヤーデモ
-- [分散クラスターチャット](../../examples/cluster) — Coordinator、Gate、Chat サービスによるマルチノード構成
-- [カスタムリモートサービスルーティング](../../examples/customerroute) — カスタムバックエンドシャード選択
+- [分散クラスターチャット](../../examples/cluster) — Seed、Edge、Chat Domain サービスによるマルチノード構成
+- [カスタムリモートサービスルーティング](../../examples/customerroute) — カスタム Domain シャード選択
 - [Nano 麻雀サーバー](https://github.com/nano-ecosystem/nanoserver) — 実践的なマルチプレイヤーゲームサーバー実装
 
 ## 開発
@@ -235,10 +235,10 @@ go test -v -race -count=1 ./...
 
 ### コンテナ化されたエンドツーエンド（E2E）テスト
 
-Nano は [`tests/e2e`](../../tests/e2e/README.md) にマルチトポロジー対応のコンテナ化 E2E テストスイートを備えています。スタンドアロンの TCP/TLS/Hybrid トランスポート、マルチノードシャードクラスター、`examples/cluster`、コンテナ障害注入カオステスト、並行負荷テストを網羅しています。
+Nano は [`tests/e2e`](../../tests/e2e/README.md) にマルチトポロジー対応のコンテナ化 E2E テストスイートを備えています。Unified の TCP/TLS/Hybrid トランスポート、マルチノードシャードクラスター、`examples/cluster`、コンテナ障害注入カオステスト、並行負荷テストを網羅しています。
 
 ```bash
-make e2e-standalone-tcp-tls
+make e2e-unified-tcp-tls
 make e2e-cluster-sharded
 make e2e-chaos
 # すべてのトポロジーを順次実行する場合:

@@ -1,69 +1,77 @@
 ---
 title: 分散クラスタリング
-description: "gRPC ルーティング、Session.Call、Session.Sync、カスタムシャーディング、プラガブルなサービスディスカバリーを用いて、Coordinator・Gate・Backend ノードへ Nano を水平スケールします。"
+description: "gRPC ルーティング、Session.Call、Session.Sync、カスタムシャーディング、プラガブルな Discovery を備えた Unified Node Architecture で、Unified・Seed・Edge・Domain ノードへ Nano をスケールします。"
 group: production
 order: 10
 ---
 
-# 分散クラスタリング
+# 分散クラスタリングと Unified Node Architecture
 
-Nano はコンポーネントハンドラーを書き換えることなく、単一のスタンドアロンサーバーからマルチノードの分散クラスターへスケールできます。クライアント接続は **Gate** ノードで終端され、ゲームプレイやドメインサービスは gRPC で接続された水平スケール可能な **Backend** ノード上で稼働します。
+Nano は **Unified Node Architecture** を採用しています。すべてのプロセスが同一の `cluster.Node` ランタイムを実行し、ビジネスロジックは標準の `component.Component` 型として 1 度書くだけです。最初はすべての役割を単一の **Unified** プロセス内で RPC オーバーヘッドゼロで実行し、必要に応じてハンドラーを 1 行も書き換えることなく、gRPC 経由で **Seed**・**Edge**・**Domain** ノードへ水平分割できます。
 
-![Nano アーキテクチャ](../../media/architecture.svg)
+![Nano Unified Node Architecture](../../media/architecture.svg)
 
 ## ノードの役割
 
 | 役割 | 設定 | 責務 |
 | --- | --- | --- |
-| **Coordinator** | `nano.WithCoordinator()` | クラスターメンバーシップを管理し、`NewMember` / `DelMember` 更新をブロードキャストします。ピアのハートビートを監視し（`4 * Heartbeat` で除外）、Coordinator 再起動後のピア自動再登録も処理します。 |
-| **Gate** | `nano.WithAdvertiseAddr(coordinator)` + `nano.WithClientAddr(addr)` | TCP、TLS、WebSocket、または Hybrid のクライアント接続を終端し、ハンドシェイク／ハートビートを実行、Snowflake セッション ID を割り当て、リモートルートを gRPC 経由で Backend ノードへ転送します。 |
-| **Backend** | `nano.WithAdvertiseAddr(coordinator)`（`ClientAddr` なし） | ステートフルまたはステートレスなドメインコンポーネント（`Room`、`Match`、`Inventory`、`Chat` など）をホストし、接続元の Gate ノード経由でクライアントへ透過的に応答／プッシュします。 |
+| **Unified** | `nano.Listen(addr, nano.WithComponents(...))`（または弾力的なスケールアウト向けに `nano.WithSeed()` + `nano.WithClientAddr(...)` を追加） | 単一プロセス内でクライアントイングレスとすべてのドメインコンポーネントを実行します。デフォルトモードでは gRPC サーバーを起動せず、シリアライズオーバーヘッドゼロでローカルディスパッチします。 |
+| **Seed** | `nano.WithSeed()` | 組み込みクラスターコントロールプレーン。クラスターメンバーシップを管理し、`NewMember` / `DelMember` 更新をブロードキャストします。ピアのハートビートを監視し（`4 * Heartbeat` で除外）、Seed 再起動後のピア自動修復も処理します。ビジネストラフィックは一切運ばず、`nano.WithDiscovery` で完全に置き換えることも可能です。 |
+| **Edge** | `nano.WithSeedAddr(seed)`（または `nano.WithDiscovery`）+ `nano.WithClientAddr(addr)` | TCP、TLS、WebSocket、WSS、Hybrid、またはカスタム `cluster.Transport` のクライアント接続を終端するステートフルなトランスポートイングレス。ハンドシェイク／ハートビートを実行し、Snowflake セッション ID を割り当て、リモートルートを gRPC 経由で転送し、`HandleBatchPush` ブロードキャストをファンアウトします。 |
+| **Domain** | `nano.WithSeedAddr(seed)`（または `nano.WithDiscovery`）+ `nano.WithComponents(...)`（`ClientAddr` なし） | ステートフルまたはステートレスなドメインコンポーネント（`Room`、`Match`、`Inventory`、`Chat` など）をホストする内部クラスターノード。接続元の Edge ノード経由でクライアントへ透過的に応答・プッシュ・連携します。 |
 
 > [!IMPORTANT]
-> 複数の Gate ノードを稼働させる場合は、クラスター全体でセッション ID のグローバル一意性を保証するため、各 Gate に `nano.WithNodeID(id)` で一意な Snowflake ノード ID を割り当ててください。
+> 複数の Edge ノードを稼働させる場合は、クラスター全体でセッション ID のグローバル一意性を保証するため、各 Edge に `nano.WithNodeID(id)` で一意な Snowflake ノード ID を割り当ててください。
+
+## サポートされるデプロイトポロジー
+
+1. **Unified（単一プロセス・フルスタック）**: 1 つのプロセスでクライアント接続とすべてのドメインコンポーネントを gRPC オーバーヘッドゼロで処理します。ローカル開発、インディーゲーム、プロセス単位でシャード分割されたレルム構成に最適です。
+2. **Elastic Unified（単一プロセス開始・スケールアウト対応）**: `nano.WithSeed()` + `nano.WithClientAddr(addr)` + `nano.WithComponents(...)` を 1 プロセスに組み合わせます。初期は単一バイナリで稼働させ、トラフィック増加時にその `ServiceAddr` を向いた `Edge` や `Domain` ノードを後から追加接続できます。
+3. **Seed Cluster（外部依存ゼロの 3 層クラスター）**: 専用の `Seed` コントロールプレーン + 水平スケールする `Edge` イングレス + 水平シャード化された `Domain` ノードが gRPC メッシュ上で直接通信します。
+4. **Discovery Mesh（クラウドネイティブ／Seed レスクラスター）**: 組み込みの `Seed` を完全に省略し、すべての `Edge` および `Domain` ノードに `nano.WithDiscovery(d)`（etcd、Consul、NATS、または Kubernetes Endpoints）を構成します。
 
 ## 最小クラスター構成
 
 > [!TIP]
-> [`nano init --template cluster`](./cli.md) を使うと、`nano.yaml` と Docker Compose を備えた Coordinator + Gate + Room クラスター一式をスキャフォールドでき、`nano dev` で全ノードをローカルでまとめて起動できます。
+> [`nano init --template cluster`](./cli.md) を使うと、`nano.yaml` と Docker Compose を備えた Seed + Edge + Room クラスター一式をスキャフォールドでき、`nano dev` で全ノードをローカルでまとめて起動できます。
 
 ```go
-// 1. Coordinator ノード
-nano.Listen("coordinator:34567",
-	nano.WithCoordinator(),
-	nano.WithLabel("coordinator"),
-	nano.WithHealthAddr(":18080"),
+// 1. Seed ノード
+nano.Listen("seed:24560",
+	nano.WithSeed(),
+	nano.WithLabel("seed"),
+	nano.WithHealthAddr(":28080"),
 )
 
-// 2. Backend ノード（"room" コンポーネントをホスト）
-nano.Listen("room-1:34580",
-	nano.WithAdvertiseAddr("coordinator:34567", 500*time.Millisecond),
+// 2. Domain ノード（"room" コンポーネントをホスト）
+nano.Listen("room-1:24562",
+	nano.WithSeedAddr("seed:24560", 500*time.Millisecond),
 	nano.WithLabel("room-1"),
 	nano.WithComponents(roomComponents),
-	nano.WithHealthAddr(":18082"),
+	nano.WithHealthAddr(":28082"),
 )
 
-// 3. Gate ノード（:24590 でクライアント接続を終端）
-nano.Listen("gate-1:34570",
-	nano.WithAdvertiseAddr("coordinator:34567", 500*time.Millisecond),
+// 3. Edge ノード（:24590 でクライアント接続を終端）
+nano.Listen("edge-1:24561",
+	nano.WithSeedAddr("seed:24560", 500*time.Millisecond),
 	nano.WithClientAddr(":24590"),
 	nano.WithHybridTransport(true),
-	nano.WithNodeID(11),
-	nano.WithLabel("gate-1"),
-	nano.WithComponents(gateComponents),
-	nano.WithHealthAddr(":18081"),
+	nano.WithNodeID(1),
+	nano.WithLabel("edge-1"),
+	nano.WithComponents(edgeComponents),
+	nano.WithHealthAddr(":28081"),
 )
 ```
 
 ## セッション情報の正確なミラーリングと `Session.Sync()`
 
-Gate がクライアントからのリクエストや通知を Backend ノードへ転送する際、Nano は Backend 側の `*session.Session` にクライアント本来の識別情報をミラーリングします。
+Edge ノードがクライアントからのリクエストや通知を Domain ノードへ転送する際、Nano は Domain 側の `*session.Session` にクライアント本来の識別情報をミラーリングします。
 
-- `s.ID()` は Gate が発行した Snowflake セッション ID と一致します。
+- `s.ID()` は Edge ノードが発行した Snowflake セッション ID と一致します。
 - `s.UID()` にはバインド済みのユーザー ID が反映されます。
 - `s.RemoteAddr()` は実際のクライアントのネットワークアドレスを返します（`0.0.0.0:0` にはなりません）。
 
-Backend ノード上で UID をバインド（`s.Bind(uid)`）した場合や、接続元の Gate ノードへ永続化したいセッション KV 状態（`s.Set("tier", "vip")`）を更新した場合は、**`s.Sync()`** を呼び出してください。
+Domain ノード上で UID をバインド（`s.Bind(uid)`）した場合や、接続元の Edge ノードへ永続化したいセッション KV 状態（`s.Set("tier", "vip")`）を更新した場合は、**`s.Sync()`** を呼び出してください。
 
 ```go
 func (r *Room) Join(s *session.Session, req *JoinReq) error {
@@ -84,7 +92,7 @@ Nano におけるノード間呼び出しはすべて `*session.Session` に紐�
 
 ### 同期リクエスト・レスポンス（`s.Call`）
 
-別サービス（Gate → Backend または Backend → Backend）から型付きレスポンスや構造化されたリモートエラーを取得したい場合は、`s.Call(ctx, route, req, &resp)` を使用します。
+別サービス（Edge → Domain または Domain → Domain）から型付きレスポンスや構造化されたリモートエラーを取得したい場合は、`s.Call(ctx, route, req, &resp)` を使用します。
 
 ```go
 var resp ComputeResp
@@ -108,7 +116,7 @@ if err := s.RPC("audit.RecordLogin", &LoginEvent{UID: s.UID()}); err != nil {
 
 ## スティッキールーティングとカスタムシャーディング
 
-セッションが特定のサービス名のバックエンドインスタンスと一度通信すると、Nano はその紐付けを `s.Router()` に記録し、以降の同じサービスへのリクエストが同一のステートフルインスタンスへ張り付く（スティッキーになる）ようにします。
+セッションが特定のサービス名の Domain インスタンスと一度通信すると、Nano はその紐付けを `s.Router()` に記録し、以降の同じサービスへのリクエストが同一のステートフルインスタンスへ張り付く（スティッキーになる）ようにします。
 
 決定論的なシャーディング（たとえば `s.UID()` や対戦 ID による複数の `room` シャードへのハッシュ振り分け）を実装するには、`nano.WithRemoteServiceRoute` を登録します。
 
@@ -135,23 +143,23 @@ nano.WithRemoteServiceRoute(func(
 
 ライブセッションを別のシャードへ移行したい場合（例: ルーム移動時）は、`s.Router().Delete("room")` でスティッキーエントリを削除します。
 
-## クロスゲート一括ファンアウト
+## クロスエッジ一括ファンアウト
 
-Backend コンポーネントが `group.Broadcast(route, v)` または `group.Multicast(route, v, filter)` を呼び出すと、Nano は次のように処理します。
+Domain コンポーネントが `group.Broadcast(route, v)` または `group.Multicast(route, v, filter)` を呼び出すと、Nano は次のように処理します。
 
 1. `v` を 1 度だけシリアライズします。
-2. セッションを接続元の `gateAddr` ごとにグルーピングします（`session.BatchPusher`）。
-3. プレイヤーごとに 1 回の RPC ではなく、**Gate ノードごとに 1 回の `HandleBatchPush` gRPC 呼び出し**を送信するため、大規模ルームやワールドブロードキャスト時のノード間トラフィックを大幅に削減できます。
+2. セッションを接続元の `edgeAddr` ごとにグルーピングします（`session.BatchPusher`）。
+3. プレイヤーごとに 1 回の RPC ではなく、**Edge ノードごとに 1 回の `HandleBatchPush` gRPC 呼び出し**を送信するため、大規模ルームやワールドブロードキャスト時のノード間トラフィックを大幅に削減できます。
 
 ## 障害復旧と適切なクリーンアップ
 
-- **Backend クラッシュ時のフェイルオーバー**: Backend からのハートビートが `4 * Heartbeat` のあいだ途絶えると、Coordinator はそのノードを除外し、すべてのピアへ `DelMember` をブロードキャストします。各 Gate は停止したアドレスを指す `s.Router()` 内の古いスティッキーバインディングを自動無効化し、稼働中のクライアントセッションが生存している Backend へ透過的に再ルーティングされるようにします。
-- **Coordinator 再起動時の自己修復**: 稼働中の Gate および Backend ピアは定期的なハートビート送信を継続しており、再起動された Coordinator へ自動的に再登録されるため、アクティブなクライアント接続が切断されることはありません。
-- **カスケードする `SessionClosed`**: クライアントが切断したとき、または Gate が `SIGTERM` を受信して `Node.Shutdown()` を実行したとき、Nano はそのセッションが実際に経由した Backend ノードにのみ `SessionClosed` を配信します。さらに各 Backend は `s.Router()` 内の下流ピアへ `SessionClosed` をカスケード伝播させるため、マルチホップ呼び出しチェーンでもセッションリークが一切発生しません。
+- **Domain クラッシュ時のフェイルオーバー**: Domain ノードからのハートビートが `4 * Heartbeat` のあいだ途絶えると、Seed ノードはそのノードを除外し、すべてのピアへ `DelMember` をブロードキャストします。各 Edge は停止したアドレスを指す `s.Router()` 内の古いスティッキーバインディングを自動無効化し、稼働中のクライアントセッションが生存している Domain ノードへ透過的に再ルーティングされるようにします。
+- **Seed 再起動時の自己修復**: 稼働中の Edge および Domain ピアは定期的なハートビート送信を継続しており、再起動された Seed ノードへ自動的に再登録されるため、アクティブなクライアント接続が切断されることはありません。
+- **カスケードする `SessionClosed`**: クライアントが切断したとき、または Edge が `SIGTERM` を受信して `Node.Shutdown()` を実行したとき、Nano はそのセッションが実際に経由した Domain ノードにのみ `SessionClosed` を配信します。さらに各 Domain ノードは `s.Router()` 内の下流ピアへ `SessionClosed` をカスケード伝播させるため、マルチホップ呼び出しチェーンでもセッションリークが一切発生しません。
 
 ## プラガブルなサービスディスカバリー（`cluster.Discovery`）
 
-Nano 組み込みの Coordinator ノードを etcd、Consul、NATS、Kubernetes Endpoints などの外部レジストリに置き換えるには、`cluster.Discovery` を実装して `nano.WithDiscovery(d)` に渡します。
+Nano 組み込みの Seed ノードを etcd、Consul、NATS、Kubernetes Endpoints などの外部レジストリに置き換えるには、`cluster.Discovery` を実装して `nano.WithDiscovery(d)` に渡します。
 
 ```go
 type Discovery interface {

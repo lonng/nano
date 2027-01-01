@@ -26,7 +26,7 @@ Para crear en segundos la estructura inicial de un proyecto con `nano.yaml`, mid
 
 ```bash
 go install github.com/nano-ecosystem/nano/cmd/nano@latest
-nano init --template standalone mygame
+nano init --template unified mygame
 ```
 
 ## Conceptos básicos
@@ -85,7 +85,7 @@ Un valor `*session.Session` representa una conexión activa de un cliente y prop
 
 ### Grupo
 
-Un `*nano.Group` mantiene un conjunto nombrado de sesiones para distribuir mensajes de forma eficiente mediante `Broadcast` y `Multicast` filtrado. Las cargas útiles se serializan una sola vez por llamada y se envían a todas las sesiones coincidentes. En modo clúster, los envíos dirigidos a sesiones alojadas en un mismo nodo Gate se agrupan automáticamente en una sola llamada RPC por lotes (`HandleBatchPush`).
+Un `*nano.Group` mantiene un conjunto nombrado de sesiones para distribuir mensajes de forma eficiente mediante `Broadcast` y `Multicast` filtrado. Las cargas útiles se serializan una sola vez por llamada y se envían a todas las sesiones coincidentes. En modo clúster, los envíos dirigidos a sesiones alojadas en un mismo nodo Edge se agrupan automáticamente en una sola llamada RPC por lotes (`HandleBatchPush`).
 
 ### Tipos de mensaje
 
@@ -242,7 +242,7 @@ curl http://127.0.0.1:18080/stats
 
 ## Próximos pasos
 
-- Lee [Nano CLI](./cli.md) para crear proyectos independientes o clústeres multinodo y ejecutarlos localmente con `nano dev` y `nano stats`.
+- Lee [Nano CLI](./cli.md) para crear proyectos Unified o clústeres multinodo y ejecutarlos localmente con `nano dev` y `nano stats`.
 - Lee [Patrones de diseño](./design_patterns.md) para dominar la planificación en una sola goroutine, la E/S asíncrona, `LocalScheduler` y `KeyedQueue`.
 - Lee [Protocolo de comunicación](./communication_protocol.md) y [Compresión de rutas](./route_compression.md) para comprender el formato binario de paquetes.
-- Lee [Clúster distribuido](./clustering.md) para escalar mediante nodos Coordinator, Gate y Backend.
+- Lee [Clúster distribuido](./clustering.md) para escalar mediante nodos Unified, Seed, Edge y Domain.

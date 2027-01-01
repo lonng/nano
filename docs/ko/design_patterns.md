@@ -90,14 +90,14 @@ Nano는 상호 보완적인 두 가지 인터셉트 계층을 제공합니다.
 
 - `Group.Broadcast(route, v)`는 `v`를 한 번만 직렬화하여 모든 멤버에게 전달합니다.
 - `Group.Multicast(route, v, filter)`는 `v`를 한 번만 직렬화하여 `filter(s)`가 `true`를 반환하는 세션에만 전달합니다.
-- 분산 클러스터 환경에서 `Group`은 백엔드 세션들을 원본 Gate 노드별로 묶어 `N`번의 개별 푸시 RPC 대신 Gate당 하나의 `HandleBatchPush` RPC로 전송합니다.
+- 분산 클러스터 환경에서 `Group`은 Domain 세션들을 원본 Edge 노드별로 묶어 `N`번의 개별 푸시 RPC 대신 Edge당 하나의 `HandleBatchPush` RPC로 전송합니다.
 - 만료된 참조가 남지 않도록 `session.Lifetime.OnClosed` 내부에서 항상 `group.Leave(s)`를 호출하십시오.
 
 ## 7. 분산 세션 소유권과 클러스터 호출
 
 멀티 노드 클러스터 환경에서는 다음 패턴을 따르십시오.
 
-- 백엔드 노드에서 `s.Bind(uid)`를 호출하거나 원본 Gate 노드에 유지되어야 하는 세션 KV 키를 갱신한 후에는 반드시 `s.Sync()`를 호출하십시오.
+- Domain 노드에서 `s.Bind(uid)`를 호출하거나 원본 Edge 노드에 유지되어야 하는 세션 KV 키를 갱신한 후에는 반드시 `s.Sync()`를 호출하십시오.
 - 타입이 지정된 응답과 원격 오류 전파가 필요한 동기식 세션 범위 RPC에는 `s.Call(ctx, "Service.Method", req, &resp)`를 사용하십시오.
 - 응답을 받지 않는 단방향 세션 범위 알림에는 `s.RPC("Service.Method", payload)`를 사용하십시오(라우팅 및 전송 오류는 호출자에게 반환됩니다).
 - 샤딩, 장애 조치, 확장 가능한 서비스 디스커버리에 대한 자세한 내용은 [분산 클러스터링](./clustering.md) 가이드를 참고하십시오.

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 780" width="1200" height="780" role="img" aria-labelledby="title desc">
-  <title id="title">Nano Architecture</title>
-  <desc id="desc">Architecture diagram of the Nano Go game server framework, illustrating client transports, packet codec, inbound and outbound pipelines, single-goroutine logic scheduler with optional LocalScheduler, component lifecycle, session groups, async workers, and optional gRPC clustering with Master, Gate, and Backend nodes.</desc>
+  <title id="title">Nano Unified Node Architecture</title>
+  <desc id="desc">Architecture diagram of the Nano Go game server framework illustrating the Unified Node Architecture: client transports, packet codec, inbound and outbound pipelines, single-goroutine logic scheduler with optional LocalScheduler, component lifecycle, session groups, async workers, and optional gRPC clustering across Unified, Seed, Edge, and Domain nodes.</desc>
 
   <defs>
     <!-- Canvas & Surface Gradients -->
@@ -92,8 +92,8 @@
     <circle cx="35" cy="30" r="2.2" fill="#BAE6FD"/>
     <circle cx="51" cy="48" r="2.2" fill="#99F6E4"/>
 
-    <text x="74" y="37" class="sans title">Nano Architecture</text>
-    <text x="74" y="55" class="sans subtitle">Component-based Go game server runtime with single-goroutine scheduling and built-in gRPC clustering</text>
+    <text x="74" y="37" class="sans title">Nano Unified Node Architecture</text>
+    <text x="74" y="55" class="sans subtitle">One Node runtime — run all roles in a single Unified process or scale horizontally across Seed, Edge, and Domain nodes over gRPC</text>
 
     <!-- Legend Card -->
     <rect x="756" y="20" width="420" height="38" rx="10" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="1" filter="url(#softShadow)"/>
@@ -214,7 +214,7 @@
     <rect x="276" y="104" width="548" height="16" fill="url(#nodeHeaderGrad)"/>
     <circle cx="298" cy="99" r="5" fill="#38BDF8"/>
     <text x="312" y="104" class="sans" font-size="13.5" font-weight="700" fill="#FFFFFF">Nano Node</text>
-    <text x="396" y="103" class="sans" font-size="11" fill="#94A3B8">Standalone Server or Cluster Gate</text>
+    <text x="396" y="103" class="sans" font-size="11" fill="#94A3B8">Unified Node or Cluster Edge</text>
     <rect x="692" y="88" width="118" height="22" rx="11" fill="#0F766E" fill-opacity="0.35" stroke="#2DD4BF" stroke-width="0.9"/>
     <text x="751" y="102.5" text-anchor="middle" class="mono mono-xs" fill="#99F6E4">nano.Listen()</text>
 
@@ -383,16 +383,16 @@
     <rect x="1072" y="90" width="88" height="20" rx="10" fill="#EEF2FF" stroke="#C7D2FE"/>
     <text x="1116" y="103.5" text-anchor="middle" class="sans chip-text" fill="#4338CA">Optional • gRPC</text>
 
-    <!-- Master Node Card (x=910..1148, w=238) -->
-    <g id="master-node">
+    <!-- Seed Node Card (x=910..1148, w=238) -->
+    <g id="seed-node">
       <rect x="910" y="130" width="238" height="128" rx="12" fill="url(#masterGrad)" stroke="#C084FC" stroke-width="1.3" filter="url(#cardShadow)"/>
       <text x="924" y="151" class="sans section-kicker" fill="#7E22CE">Control Plane</text>
-      <rect x="1028" y="138" width="110" height="18" rx="9" fill="#FFFFFF" stroke="#D8B4FE"/>
-      <text x="1083" y="150" text-anchor="middle" class="mono mono-xs" fill="#7E22CE">WithCoordinator</text>
-      <text x="924" y="173" class="sans card-title">Coordinator Node</text>
+      <rect x="1054" y="138" width="84" height="18" rx="9" fill="#FFFFFF" stroke="#D8B4FE"/>
+      <text x="1096" y="150" text-anchor="middle" class="mono mono-xs" fill="#7E22CE">WithSeed</text>
+      <text x="924" y="173" class="sans card-title">Seed Node (or Discovery)</text>
       <text x="924" y="194" class="sans card-sub">• Service &amp; member directory</text>
-      <text x="924" y="212" class="sans card-sub">• Member heartbeat monitoring</text>
-      <text x="924" y="230" class="sans card-sub">• Join / leave topology broadcast</text>
+      <text x="924" y="212" class="sans card-sub">• Member heartbeat &amp; eviction</text>
+      <text x="924" y="230" class="sans card-sub">• Swappable via WithDiscovery</text>
     </g>
 
     <!-- gRPC Routing & Connection Pool Card (y: 276..368, h=92, vertical center = 322 aligned with Route Dispatcher!) -->
@@ -400,51 +400,51 @@
       <rect x="910" y="276" width="238" height="92" rx="12" fill="#EEF2FF" stroke="#818CF8" stroke-width="1.3" filter="url(#cardShadow)"/>
       <text x="924" y="296" class="sans section-kicker" fill="#4338CA">gRPC Mesh &amp; Routing</text>
       <text x="924" y="317" class="sans card-sub">• Sticky <tspan class="mono mono-xs" fill="#312E81">session.Router</tspan> bindings</text>
-      <text x="924" y="335" class="sans card-sub">• <tspan class="mono mono-xs" fill="#312E81">RemoteServiceRoute</tspan></text>
-      <text x="924" y="353" class="sans card-sub">• Pooled gRPC client connections</text>
+      <text x="924" y="335" class="sans card-sub">• <tspan class="mono mono-xs" fill="#312E81">RemoteServiceRoute</tspan> sharding</text>
+      <text x="924" y="353" class="sans card-sub">• Pooled Edge ↔ Domain gRPC</text>
     </g>
 
-    <!-- Backend Service Nodes Section (header cleanly left, arrow cleanly centered at x=1066) -->
-    <g id="backend-nodes">
-      <text x="914" y="401" class="sans section-kicker" fill="#334155">Backend Nodes</text>
+    <!-- Domain Service Nodes Section (header cleanly left, arrow cleanly centered at x=1062) -->
+    <g id="domain-nodes">
+      <text x="914" y="401" class="sans section-kicker" fill="#334155">Domain Nodes</text>
 
-      <!-- Internal gRPC Dispatch Arrow (clear of "Backend Nodes" text!) -->
+      <!-- Internal gRPC Dispatch Arrow (clear of "Domain Nodes" text!) -->
       <line x1="1062" y1="371" x2="1062" y2="415" stroke="#4F46E5" stroke-width="2" marker-start="url(#arrowIndigo)" marker-end="url(#arrowIndigo)"/>
       <rect x="1074" y="385" width="62" height="17" rx="8.5" fill="#FFFFFF" stroke="#C7D2FE"/>
       <text x="1105" y="396.5" text-anchor="middle" class="sans chip-text" fill="#4338CA">Dispatch</text>
 
-      <!-- Backend Node 1 (Detailed) -->
+      <!-- Domain Node 1 (Detailed) -->
       <rect x="910" y="418" width="238" height="134" rx="12" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2" filter="url(#cardShadow)"/>
       <rect x="910" y="418" width="238" height="30" rx="12" fill="#0F172A"/>
       <rect x="910" y="436" width="238" height="12" fill="#0F172A"/>
       <circle cx="926" cy="433" r="4" fill="#2DD4BF"/>
-      <text x="938" y="437" class="sans" font-size="11.5" font-weight="700" fill="#FFFFFF">Game / Room Node</text>
-      <text x="1136" y="437" text-anchor="end" class="mono" font-size="9" fill="#94A3B8">:3450</text>
+      <text x="938" y="437" class="sans" font-size="11.5" font-weight="700" fill="#FFFFFF">Room Domain Node</text>
+      <text x="1136" y="437" text-anchor="end" class="mono" font-size="9" fill="#94A3B8">:24562</text>
 
       <!-- Mini internal stack -->
       <rect x="922" y="458" width="214" height="22" rx="5" fill="#EEF2FF" stroke="#C7D2FE"/>
       <text x="1029" y="473" text-anchor="middle" class="sans" font-size="10" font-weight="600" fill="#4338CA">gRPC Handler &amp; Pipeline</text>
       <rect x="922" y="486" width="214" height="22" rx="5" fill="#F0FDFA" stroke="#5EEAD4"/>
       <text x="1029" y="501" text-anchor="middle" class="sans" font-size="10" font-weight="600" fill="#0F766E">Scheduler &amp; Stateful Components</text>
-      <text x="1029" y="527" text-anchor="middle" class="sans card-sub">Replies &amp; pushes routed via Gate</text>
-      <text x="1029" y="542" text-anchor="middle" class="mono mono-xs" fill="#64748B">s.Response • s.Push • s.RPC</text>
+      <text x="1029" y="527" text-anchor="middle" class="sans card-sub">Replies &amp; BatchPush via Edge</text>
+      <text x="1029" y="542" text-anchor="middle" class="mono mono-xs" fill="#64748B">s.Sync • s.Call • s.RPC</text>
 
-      <!-- Backend Node 2 -->
+      <!-- Domain Node 2 -->
       <rect x="910" y="566" width="238" height="78" rx="12" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2" filter="url(#softShadow)"/>
       <rect x="910" y="566" width="238" height="28" rx="12" fill="#1E293B"/>
       <rect x="910" y="582" width="238" height="12" fill="#1E293B"/>
       <circle cx="926" cy="580" r="4" fill="#38BDF8"/>
-      <text x="938" y="584" class="sans" font-size="11.5" font-weight="700" fill="#FFFFFF">Chat / Social Node</text>
-      <text x="1136" y="584" text-anchor="end" class="mono" font-size="9" fill="#94A3B8">:3451</text>
+      <text x="938" y="584" class="sans" font-size="11.5" font-weight="700" fill="#FFFFFF">Chat / Social Domain</text>
+      <text x="1136" y="584" text-anchor="end" class="mono" font-size="9" fill="#94A3B8">:24563</text>
       <text x="924" y="611" class="sans card-sub">• Dedicated chat &amp; guild services</text>
       <text x="924" y="629" class="sans card-sub">• Independent Nano runtime loop</text>
 
-      <!-- Backend Node N (Scale-out card) -->
+      <!-- Domain Node N (Scale-out card) -->
       <rect x="910" y="658" width="238" height="78" rx="12" fill="#FFFFFF" stroke="#94A3B8" stroke-width="1.2" stroke-dasharray="5 3"/>
       <circle cx="926" cy="679" r="4" fill="#A855F7"/>
-      <text x="938" y="683" class="sans card-title">Auth / Match / Node N...</text>
+      <text x="938" y="683" class="sans card-title">Auth / Match / Domain N...</text>
       <text x="924" y="704" class="sans card-sub">• Stateless or sharded stateful nodes</text>
-      <text x="924" y="721" class="sans card-sub">• Dynamic service discovery via Master</text>
+      <text x="924" y="721" class="sans card-sub">• Join via WithSeedAddr / Discovery</text>
     </g>
 
     <!-- Master -> Backend Membership Sync (clean right spine with generous breathing room at x=1162) -->

@@ -65,7 +65,7 @@ KCP나 QUIC 같은 서드파티 전송 계층 어댑터는 코어 모듈 외부�
 
 ## 연결 거버넌스 및 악용 방지
 
-외부에 노출되는 Gate 및 단독(Standalone) 노드에서는 Nano가 내장한 전송 계층 보호 기능을 활성화하는 것이 좋습니다.
+외부에 노출되는 Edge 및 Unified 노드에서는 Nano가 내장한 전송 계층 보호 기능을 활성화하는 것이 좋습니다.
 
 ```go
 nano.Listen(":3250",
@@ -118,5 +118,5 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 ## 단일 세션 강제 및 서버 주도 연결 종료 (Kick)
 
 - **자동 중복 로그인 차단**: `nano.WithSingleSession("duplicate login")`을 활성화하면 해당 노드에 이미 접속 중인 UID가 새로 바인딩될 때 기존 세션에 프로토콜 수준의 `packet.Kick` 프레임(`{"reason":"duplicate login"}`)을 전송하고 자동으로 연결을 종료합니다.
-- **수동 강제 종료**: 특정 세션에서 `s.Kick("maintenance")`를 호출하거나, Gate/단독 노드에서 `node.SessionsByUID(uid)` 및 `node.KickByUID(uid, "account suspended")`를 사용할 수 있습니다.
+- **수동 강제 종료**: 특정 세션에서 `s.Kick("maintenance")`를 호출하거나, Edge/Unified 노드에서 `node.SessionsByUID(uid)` 및 `node.KickByUID(uid, "account suspended")`를 사용할 수 있습니다.
 - **노드 간 gRPC TLS**: 기본적으로 노드 간 gRPC는 신뢰할 수 있는 프라이빗 VPC나 Docker 네트워크를 가정하여 비암호화 자격 증명을 사용합니다. 제로 트러스트 환경에서는 `nano.WithGRPCOptions(grpc.WithTransportCredentials(creds))`를 통해 mTLS 자격 증명을 전달하십시오.

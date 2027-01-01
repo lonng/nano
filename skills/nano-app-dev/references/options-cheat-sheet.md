@@ -4,14 +4,14 @@ Verified directly against `options.go` and `component/options.go` in `github.com
 
 ## Node Entry Points (`package nano`)
 
-- `nano.Listen(addr string, opts ...nano.Option)` — starts the node and blocks until `nano.Shutdown()` or `SIGINT`/`SIGQUIT`/`SIGTERM`. Runs in singleton mode when none of `WithCoordinator`, `WithAdvertiseAddr`, `WithDiscovery`, or `WithClientAddr` is set.
+- `nano.Listen(addr string, opts ...nano.Option)` — starts the node and blocks until `nano.Shutdown()` or `SIGINT`/`SIGQUIT`/`SIGTERM`. Runs in **Unified** mode (accepting client connections on `addr`) when none of `WithSeed`, `WithSeedAddr`, `WithDiscovery`, or `WithClientAddr` is set.
 - `nano.Shutdown()` — triggers graceful shutdown (idempotent).
 
 ## Transports & Networking
 
 | Option | Purpose |
 | --- | --- |
-| `WithClientAddr(addr string)` | Client TCP/WS listen address on a Gate node |
+| `WithClientAddr(addr string)` | Client TCP/TLS/WS/Hybrid listen address on a Unified or Edge node |
 | `WithWebSocket(enable bool)` | Enable WebSocket transport |
 | `WithWSPath(path string)` | WebSocket HTTP upgrade path (e.g. `"/nano"`) |
 | `WithCheckOriginFunc(fn func(*http.Request) bool)` | WebSocket CORS / origin validator |
@@ -54,21 +54,21 @@ Verified directly against `options.go` and `component/options.go` in `github.com
 
 | Option | Purpose |
 | --- | --- |
-| `WithCoordinator()` | Run this node as the built-in cluster Coordinator |
-| `WithAdvertiseAddr(addr string, retry ...time.Duration)` | Register with the Coordinator node at `addr` (default retry `3s`) |
-| `WithDiscovery(d cluster.Discovery)` | Use an external discovery backend (etcd, Consul, NATS, Kubernetes) instead of built-in Coordinator |
-| `WithNodeID(id uint64)` | Set Snowflake node ID for unique session IDs across multiple Gates |
+| `WithSeed()` | Run this node as the built-in cluster Seed control plane (`clusterpb` `service Seed`) |
+| `WithSeedAddr(addr string, retry ...time.Duration)` | Register this Edge or Domain node with the Seed node at `addr` (default retry `3s`) |
+| `WithDiscovery(d cluster.Discovery)` | Use an external discovery provider (etcd, Consul, NATS, Kubernetes) instead of the built-in Seed node |
+| `WithNodeID(id uint64)` | Set Snowflake node ID for unique session IDs across multiple Edge nodes (distinct per Edge) |
 | `WithLabel(label string)` | Human-readable node label in cluster metadata and `/stats` |
-| `WithRemoteServiceRoute(fn cluster.RemoteServiceRoute)` | Custom backend shard selection per service and session |
+| `WithRemoteServiceRoute(fn cluster.RemoteServiceRoute)` | Custom Domain shard selection per service and session (`func(string, *session.Session, []*clusterpb.MemberInfo) *clusterpb.MemberInfo`) |
 | `WithRPCTimeout(d time.Duration)` | Timeout for inter-node gRPC calls (`<= 0` disables) |
 | `WithGRPCOptions(opts ...grpc.DialOption)` | Additional gRPC dial options for inter-node calls |
-| `WithUnregisterCallback(fn func(cluster.Member))` | Coordinator hook invoked when a member unregisters or times out |
+| `WithUnregisterCallback(fn func(cluster.Member))` | Seed hook invoked when a member unregisters or times out |
 
 ## Observability & Diagnostics
 
 | Option | Purpose |
 | --- | --- |
-| `WithHealthAddr(addr string)` | Start HTTP diagnostics server serving `/healthz`, `/readyz`, and `/stats` |
+| `WithHealthAddr(addr string)` | Start HTTP diagnostics server serving `/healthz`, `/readyz`, and `/stats` (including live `role`) |
 | `WithMetrics(m cluster.Metrics)` | Attach telemetry callbacks (or `&cluster.MetricsHooks{...}`) |
 | `WithLogger(l log.Logger)` | Override internal logger |
 | `WithDebugMode()` | Enable verbose diagnostic logging |

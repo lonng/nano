@@ -24,25 +24,25 @@ These invariants govern Nano's runtime, cluster protocol, and test suite. Preser
 
 ## 3. Session & Cluster Lifecycle Invariants
 
-- **Snowflake Session IDs**: `service.Connections.SessionID()` generates globally unique 64-bit session IDs. In multi-gate clusters, every gate must configure a distinct `nano.WithNodeID(id)` so two gates never collide on session IDs.
-- **Session State Synchronization (`Session.Sync`)**: Backend nodes mirror gate sessions via `session.NewWithID(sid, remoteEntity)`. When a backend calls `s.Bind(uid)` or mutates `s.Set(k, v)`, it must call `s.Sync()` to push the updated UID and state back to the originating gate node.
+- **Snowflake Session IDs**: `service.Connections.SessionID()` generates globally unique 64-bit session IDs. In multi-edge clusters, every Edge node must configure a distinct `nano.WithNodeID(id)` so two Edge nodes never collide on session IDs.
+- **Session State Synchronization (`Session.Sync`)**: Domain nodes mirror Edge sessions via `session.NewWithID(sid, remoteEntity)`. When a Domain node calls `s.Bind(uid)` or mutates `s.Set(k, v)`, it must call `s.Sync()` to push the updated UID and state back to the originating Edge node.
 - **Session-Scoped RPCs**:
   - `s.Call(ctx, route, req, &resp)` performs a synchronous request-response RPC anchored to the session's identity, UID, and sticky `Router`, returning remote errors directly.
-  - `s.RPC(route, payload)` forwards a fire-and-forget notify message to a remote backend.
-- **Cross-Gate Coalesced Broadcast (`BatchPusher`)**: `nano.Group.Broadcast` and `Multicast` serialize the payload once and group remote sessions sharing the same gate (`BatchKey()`) into a single `HandleBatchPush` gRPC call per gate.
+  - `s.RPC(route, payload)` forwards a fire-and-forget notify message to a remote Domain node.
+- **Cross-Edge Coalesced Broadcast (`BatchPusher`)**: `nano.Group.Broadcast` and `Multicast` serialize the payload once and group remote sessions sharing the same Edge node (`BatchKey()`) into a single `HandleBatchPush` gRPC call per Edge.
 - **`SessionClosed` Cascade & Zero Leaks**:
-  - When a client disconnects from a Gate (or during Gate `SIGTERM` drain), the Gate closes the client agent, invokes local `session.Lifetime.Close(s)`, and notifies remote backends via `SessionClosed` RPC.
-  - Backends must delete the mirrored session from `Node.sessions` **and** invoke `session.Lifetime.Close(s)` so application `Group.Leave(s)` callbacks run cleanly.
+  - When a client disconnects from an Edge node (or during Edge `SIGTERM` drain), the Edge closes the client agent, invokes local `session.Lifetime.Close(s)`, and notifies remote Domain nodes via `SessionClosed` RPC.
+  - Domain nodes must delete the mirrored session from `Node.sessions` **and** invoke `session.Lifetime.Close(s)` so application `Group.Leave(s)` callbacks run cleanly.
   - Under `WithSingleSession`, binding a UID that already has active sessions must kick older sessions cleanly before or while tracking the new session without deadlocking on session maps.
-- **`Coordinator.Register` Atomicity**: Coordinator validates duplicate service addresses and service ownership conflicts **before** mutating its member table or broadcasting `NewMember` notifications.
-- **Coordinator Self-Healing & Failover**: Members re-register automatically when Coordinator restarts; when a backend dies, heartbeat eviction removes it from cluster metadata and invalidates sticky entries in `session.Router` so subsequent requests fail over cleanly.
+- **`Seed.Register` Atomicity**: Seed validates duplicate service addresses and service ownership conflicts **before** mutating its member table or broadcasting `NewMember` notifications.
+- **Seed Self-Healing & Failover**: Members re-register automatically when Seed restarts; when a Domain node dies, heartbeat eviction removes it from cluster metadata and invalidates sticky entries in `session.Router` so subsequent requests fail over cleanly.
 
 ## 4. Wire Protocol & Backward Compatibility
 
 - **Packet Framing (`internal/packet`)**: 4-byte header (`1-byte type + 3-byte big-endian length`, max payload `16 MiB - 1`). Never alter wire framing or packet type enums (`Handshake=1`, `HandshakeAck=2`, `Heartbeat=3`, `Data=4`, `Kick=5`).
 - **Message Framing (`internal/message`)**: Preserves request/notify/response/push flag bits, base-128 varint message IDs, and 2-byte compressed route codes.
 - **Handshake Negotiation**: Supports optional `WithHandshakeValidator` and `WithHandshakeHandler` returning custom `"user"` payloads or `*cluster.HandshakeError` (e.g., `501` old client), plus SHA-256 `dictVersion` route-table caching.
-- **API Stability**: Keep exported signatures stable and idiomatic (`WithCoordinator`, `WithTLSConfig`, `WithWebSocket`, `WithRemoteServiceRoute`, `WithGRPCOptions`, `WithNodeID`, `service.ResetNodeID`). Keep `cmd/nano` and `internal/cli` free of external dependencies.
+- **API Stability**: Keep exported signatures stable and idiomatic (`WithSeed`, `WithSeedAddr`, `WithClientAddr`, `WithTLSConfig`, `WithWebSocket`, `WithRemoteServiceRoute`, `WithGRPCOptions`, `WithNodeID`, `service.ResetNodeID`). Keep `cmd/nano` and `internal/cli` free of external dependencies.
 - **Protobuf Regeneration**: If you edit `cluster/clusterpb/proto/cluster.proto`, regenerate Go/gRPC code with `make proto` and commit the generated files in the same PR.
 
 ## 5. Transport & Governance Invariants
@@ -55,5 +55,5 @@ These invariants govern Nano's runtime, cluster protocol, and test suite. Preser
 ## 6. Known Testing Pitfalls
 
 1. **Always run `go test` with `-count=1`**: `cluster/node_test.go` (`TestNodeStartup`) calls `scheduler.Close()`, which closes Nano's package-level one-shot `chDie` channel. Running `./cluster` with `-count > 1` in a single test binary will fail on the second iteration. Always use `go test -race -count=1 ./...`.
-2. **E2E Host Port Allocation (`< 32768`)**: Linux CI runners use `32768–60999` as the ephemeral TCP port range (`ip_local_port_range`). All Docker Compose host-mapped ports in `tests/e2e/docker/` and `examples/cluster/docker-compose.yml` **must stay below `32768`** (currently `24590–24592` for gates, `2808x` for health endpoints) to avoid random port bind collisions on GitHub Actions.
+2. **E2E Host Port Allocation (`< 32768`)**: Linux CI runners use `32768–60999` as the ephemeral TCP port range (`ip_local_port_range`). All Docker Compose host-mapped ports in `tests/e2e/docker/` and `examples/cluster/docker-compose.yml` **must stay below `32768`** (currently `24590–24592` for Edge nodes, `2808x` for health endpoints) to avoid random port bind collisions on GitHub Actions.
 3. **Zero-Leak Verification**: E2E stress and chaos tests poll `/stats` on every node after clients disconnect and assert `connections == 0`, `activeSessions == 0`, and `schedulerQueueDepth == 0`. Any new transport, session map, or goroutine must clean up completely when connections close.

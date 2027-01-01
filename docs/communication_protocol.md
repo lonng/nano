@@ -133,7 +133,7 @@ Calling `s.Kick(reason)` (or triggering `nano.WithSingleSession` on duplicate UI
 ```
 
 - When `reason` is empty, the packet body has `length = 0`.
-- In clustered mode, calling `s.Kick(reason)` from a backend node forwards a `CloseSession` RPC with `Kick: true` and `Reason` to the originating gate node, which delivers the `Kick` frame to the client.
+- In clustered mode, calling `s.Kick(reason)` from a Domain node forwards a `CloseSession` RPC with `Kick: true` and `Reason` to the originating Edge node, which delivers the `Kick` frame to the client.
 
 ## Message Layer
 

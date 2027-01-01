@@ -35,13 +35,13 @@ If an existing issue already covers the problem, add your reproduction details o
 
 1. **Idiomatic English only**: Write every issue title, description, code snippet, and checklist in clear, concise English.
 2. **Evidence over speculation**:
-   - Bug reports must include a **minimal standalone repro** or failing test, exact error output or `-race` trace, and the Nano version/commit + `go version`.
+   - Bug reports must include a **minimal self-contained repro** or failing test, exact error output or `-race` trace, and the Nano version/commit + `go version`.
    - Feature requests must state **why** the capability belongs in `nano-ecosystem/nano` Core (rather than application code or `nano-ecosystem`), propose **concrete Go signatures**, and explicitly state **backward-compatibility impact**.
 3. **Actionable titles**: Use clear, scannable titles (`<area>: <concise problem or proposal>`), for example:
-   - `cluster: backend sessions leak when gate disconnects during RPC`
+   - `cluster: domain sessions leak when edge disconnects during RPC`
    - `session: support context-aware synchronous Session.Call`
    - `v0.10.0 Tracking: AI-Native & Agent-Ready Repository Architecture`
-4. **Keep roadmaps self-contained**: Frame milestone roadmaps as Nano's own engineering plan with measurable acceptance criteria and release gates.
+4. **Keep roadmaps self-contained**: Frame milestone roadmaps as Nano's own engineering plan with measurable acceptance criteria and release checklists.
 
 ## 4. Creating Issues & Native Sub-Issues via `gh`
 

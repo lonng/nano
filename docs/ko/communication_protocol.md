@@ -133,7 +133,7 @@ Nano는 기존 Pomelo 계열 클라이언트와 호환되는 간결한 2계층 �
 ```
 
 - `reason`이 비어 있으면 패킷 본문 길이는 `length = 0`입니다.
-- 클러스터 모드에서 백엔드 노드가 `s.Kick(reason)`을 호출하면 `Kick: true`와 `Reason`이 담긴 `CloseSession` RPC를 원본 Gate 노드로 전달하며, Gate 노드가 클라이언트에게 `Kick` 프레임을 전송합니다.
+- 클러스터 모드에서 Domain 노드가 `s.Kick(reason)`을 호출하면 `Kick: true`와 `Reason`이 담긴 `CloseSession` RPC를 원본 Edge 노드로 전달하며, Edge 노드가 클라이언트에게 `Kick` 프레임을 전송합니다.
 
 ## 메시지 계층
 

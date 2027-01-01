@@ -1,69 +1,77 @@
 ---
 title: Distributed Clustering
-description: "Scale Nano horizontally across Coordinator, Gate, and Backend nodes with gRPC routing, Session.Call, Session.Sync, custom sharding, and pluggable service discovery."
+description: "Scale Nano with the Unified Node Architecture across Unified, Seed, Edge, and Domain nodes with gRPC routing, Session.Call, Session.Sync, custom sharding, and pluggable Discovery."
 group: production
 order: 10
 ---
 
-# Distributed Clustering
+# Distributed Clustering & Unified Node Architecture
 
-Nano scales from a single standalone server to a multi-node distributed cluster without rewriting component handlers. Client connections terminate on **Gate** nodes, while gameplay and domain services run on horizontally scalable **Backend** nodes connected over gRPC.
+Nano implements a **Unified Node Architecture**: every process runs the same `cluster.Node` runtime, and your business logic is written once as standard `component.Component` types. Start by running all roles inside a single **Unified** process with zero RPC overhead, then split horizontally across **Seed**, **Edge**, and **Domain** nodes over gRPC without rewriting a single handler.
 
-![Nano Architecture](../media/architecture.svg)
+![Nano Unified Node Architecture](../media/architecture.svg)
 
 ## Node Roles
 
 | Role | Configuration | Responsibility |
 | --- | --- | --- |
-| **Coordinator** | `nano.WithCoordinator()` | Maintains cluster membership, broadcasts `NewMember` / `DelMember` updates, monitors peer heartbeats (`4 * Heartbeat` eviction), and automatically re-registers peers after a coordinator restart. |
-| **Gate** | `nano.WithAdvertiseAddr(coordinator)` + `nano.WithClientAddr(addr)` | Terminates TCP, TLS, WebSocket, or Hybrid client connections, runs handshakes/heartbeats, assigns Snowflake session IDs, and forwards remote routes to backend nodes over gRPC. |
-| **Backend** | `nano.WithAdvertiseAddr(coordinator)` (no `ClientAddr`) | Hosts stateful or stateless domain components (`Room`, `Match`, `Inventory`, `Chat`) and replies/pushes back to clients transparently through the originating gate node. |
+| **Unified** | `nano.Listen(addr, nano.WithComponents(...))` (or add `nano.WithSeed()` + `nano.WithClientAddr(...)` for elastic scale-out) | Runs client ingress and all domain components inside a single process. In default mode, no gRPC server is started and calls dispatch locally with zero serialization overhead. |
+| **Seed** | `nano.WithSeed()` | Built-in cluster control plane: maintains cluster membership, broadcasts `NewMember` / `DelMember` updates, monitors peer heartbeats (`4 * Heartbeat` eviction), and self-heals peers after a seed restart. Carries zero business traffic and can be replaced completely by `nano.WithDiscovery`. |
+| **Edge** | `nano.WithSeedAddr(seed)` (or `nano.WithDiscovery`) + `nano.WithClientAddr(addr)` | Client-facing stateful transport ingress terminating TCP, TLS, WebSocket, WSS, Hybrid, or custom `cluster.Transport` connections. Runs handshakes/heartbeats, assigns Snowflake session IDs, forwards remote routes over gRPC, and fans out `HandleBatchPush` broadcasts. |
+| **Domain** | `nano.WithSeedAddr(seed)` (or `nano.WithDiscovery`) + `nano.WithComponents(...)` (no `ClientAddr`) | Internal cluster node hosting stateful or stateless domain components (`Room`, `Match`, `Inventory`, `Chat`) that reply, push, and collaborate transparently through originating Edge nodes. |
 
 > [!IMPORTANT]
-> When running multiple Gate nodes, assign every gate a unique Snowflake node ID via `nano.WithNodeID(id)` to guarantee globally unique session IDs across the cluster.
+> When running multiple Edge nodes, assign every Edge a unique Snowflake node ID via `nano.WithNodeID(id)` to guarantee globally unique session IDs across the cluster.
+
+## Supported Deployment Topologies
+
+1. **Unified (Single-Process Full Stack)**: One process serves both client connections and all domain components with zero gRPC overhead. Ideal for local development, indie games, or sharded realm-per-process deployments.
+2. **Elastic Unified (Single-Process Start, Scale-Out Ready)**: Combine `nano.WithSeed()` + `nano.WithClientAddr(addr)` + `nano.WithComponents(...)` in one process. Run as a single binary initially, then attach additional `Edge` or `Domain` nodes pointing at its `ServiceAddr` whenever traffic grows.
+3. **Seed Cluster (Zero-Dependency Three-Tier Cluster)**: Dedicated `Seed` control plane + horizontally scaled `Edge` ingress + horizontally sharded `Domain` nodes communicating directly over a gRPC mesh.
+4. **Discovery Mesh (Cloud-Native / Zero-Seed Cluster)**: Omit built-in `Seed` completely and configure `nano.WithDiscovery(d)` (etcd, Consul, NATS, or Kubernetes endpoints) across `Edge` and `Domain` nodes.
 
 ## Minimal Cluster Setup
 
 > [!TIP]
-> You can scaffold a complete Coordinator + Gate + Room cluster with `nano.yaml` and Docker Compose using [`nano init --template cluster`](./cli.md) and run all nodes locally with `nano dev`.
+> You can scaffold a complete Seed + Edge + Room cluster with `nano.yaml` and Docker Compose using [`nano init --template cluster`](./cli.md) and run all nodes locally with `nano dev`.
 
 ```go
-// 1. Coordinator node
-nano.Listen("coordinator:34567",
-	nano.WithCoordinator(),
-	nano.WithLabel("coordinator"),
-	nano.WithHealthAddr(":18080"),
+// 1. Seed node
+nano.Listen("seed:24560",
+	nano.WithSeed(),
+	nano.WithLabel("seed"),
+	nano.WithHealthAddr(":28080"),
 )
 
-// 2. Backend node (hosts "room" component)
-nano.Listen("room-1:34580",
-	nano.WithAdvertiseAddr("coordinator:34567", 500*time.Millisecond),
+// 2. Domain node (hosts "room" component)
+nano.Listen("room-1:24562",
+	nano.WithSeedAddr("seed:24560", 500*time.Millisecond),
 	nano.WithLabel("room-1"),
 	nano.WithComponents(roomComponents),
-	nano.WithHealthAddr(":18082"),
+	nano.WithHealthAddr(":28082"),
 )
 
-// 3. Gate node (terminates client connections on :24590)
-nano.Listen("gate-1:34570",
-	nano.WithAdvertiseAddr("coordinator:34567", 500*time.Millisecond),
+// 3. Edge node (terminates client connections on :24590)
+nano.Listen("edge-1:24561",
+	nano.WithSeedAddr("seed:24560", 500*time.Millisecond),
 	nano.WithClientAddr(":24590"),
 	nano.WithHybridTransport(true),
-	nano.WithNodeID(11),
-	nano.WithLabel("gate-1"),
-	nano.WithComponents(gateComponents),
-	nano.WithHealthAddr(":18081"),
+	nano.WithNodeID(1),
+	nano.WithLabel("edge-1"),
+	nano.WithComponents(edgeComponents),
+	nano.WithHealthAddr(":28081"),
 )
 ```
 
 ## Authentic Session Mirroring & `Session.Sync()`
 
-When a Gate forwards a client request or notification to a Backend node, Nano mirrors the client's authentic identity on the backend `*session.Session`:
+When an Edge node forwards a client request or notification to a Domain node, Nano mirrors the client's authentic identity on the domain `*session.Session`:
 
-- `s.ID()` matches the Gate's Snowflake session ID.
+- `s.ID()` matches the Edge node's Snowflake session ID.
 - `s.UID()` reflects the bound user ID.
 - `s.RemoteAddr()` reports the real client network address (not `0.0.0.0:0`).
 
-If a Backend node binds a UID (`s.Bind(uid)`) or updates session key-value state (`s.Set("tier", "vip")`) that must persist back to the originating Gate node, call **`s.Sync()`**:
+If a Domain node binds a UID (`s.Bind(uid)`) or updates session key-value state (`s.Set("tier", "vip")`) that must persist back to the originating Edge node, call **`s.Sync()`**:
 
 ```go
 func (r *Room) Join(s *session.Session, req *JoinReq) error {
@@ -84,7 +92,7 @@ All inter-node calls in Nano remain anchored to a `*session.Session`, preserving
 
 ### Synchronous Request-Response (`s.Call`)
 
-Use `s.Call(ctx, route, req, &resp)` when you need a typed response or structured remote error from another service (Gate -> Backend or Backend -> Backend):
+Use `s.Call(ctx, route, req, &resp)` when you need a typed response or structured remote error from another service (Edge -> Domain or Domain -> Domain):
 
 ```go
 var resp ComputeResp
@@ -108,7 +116,7 @@ All inter-node gRPC calls honor the deadline configured via `nano.WithRPCTimeout
 
 ## Sticky Routing & Custom Sharding
 
-Once a session communicates with a backend instance for a given service name, Nano records that binding in `s.Router()` so subsequent requests stick to the same stateful instance.
+Once a session communicates with a Domain instance for a given service name, Nano records that binding in `s.Router()` so subsequent requests stick to the same stateful instance.
 
 To implement deterministic sharding (for example, hashing by `s.UID()` or match ID across multiple `room` shards), register `nano.WithRemoteServiceRoute`:
 
@@ -135,23 +143,23 @@ nano.WithRemoteServiceRoute(func(
 
 To migrate a live session to a new shard (for instance, switching rooms), delete its sticky entry with `s.Router().Delete("room")`.
 
-## Cross-Gate Batch Fan-Out
+## Cross-Edge Batch Fan-Out
 
-When a backend component calls `group.Broadcast(route, v)` or `group.Multicast(route, v, filter)`:
+When a Domain component calls `group.Broadcast(route, v)` or `group.Multicast(route, v, filter)`:
 
 1. Nano serializes `v` once.
-2. Sessions are grouped by their originating `gateAddr` (`session.BatchPusher`).
-3. Nano sends **one `HandleBatchPush` gRPC call per Gate node** instead of one RPC per player, dramatically reducing inter-node traffic during large room or world broadcasts.
+2. Sessions are grouped by their originating `edgeAddr` (`session.BatchPusher`).
+3. Nano sends **one `HandleBatchPush` gRPC call per Edge node** instead of one RPC per player, dramatically reducing inter-node traffic during large room or world broadcasts.
 
 ## Fault Recovery & Graceful Cleanup
 
-- **Backend crash failover**: When a backend stops sending heartbeats for `4 * Heartbeat`, the Coordinator evicts it and broadcasts `DelMember` to all peers. Every Gate automatically invalidates stale sticky bindings in `s.Router()` pointing at the dead address, allowing live client sessions to reroute transparently to surviving backends.
-- **Coordinator restart self-healing**: Existing Gate and Backend peers continue sending periodic heartbeats and automatically re-register with a restarted Coordinator without dropping active client connections.
-- **Cascading `SessionClosed`**: When a client disconnects—or when a Gate receives `SIGTERM` and runs `Node.Shutdown()`—Nano delivers `SessionClosed` only to backend nodes actually visited by that session, and backends cascade `SessionClosed` to any downstream peers in `s.Router()`, guaranteeing zero leaked sessions across multi-hop call chains.
+- **Domain crash failover**: When a Domain node stops sending heartbeats for `4 * Heartbeat`, the Seed node evicts it and broadcasts `DelMember` to all peers. Every Edge automatically invalidates stale sticky bindings in `s.Router()` pointing at the dead address, allowing live client sessions to reroute transparently to surviving Domain nodes.
+- **Seed restart self-healing**: Existing Edge and Domain peers continue sending periodic heartbeats and automatically re-register with a restarted Seed node without dropping active client connections.
+- **Cascading `SessionClosed`**: When a client disconnects—or when an Edge receives `SIGTERM` and runs `Node.Shutdown()`—Nano delivers `SessionClosed` only to Domain nodes actually visited by that session, and Domain nodes cascade `SessionClosed` to any downstream peers in `s.Router()`, guaranteeing zero leaked sessions across multi-hop call chains.
 
 ## Pluggable Service Discovery (`cluster.Discovery`)
 
-To replace Nano's built-in Coordinator node with an external registry such as etcd, Consul, NATS, or Kubernetes endpoints, implement `cluster.Discovery` and pass `nano.WithDiscovery(d)`:
+To replace Nano's built-in Seed node with an external registry such as etcd, Consul, NATS, or Kubernetes endpoints, implement `cluster.Discovery` and pass `nano.WithDiscovery(d)`:
 
 ```go
 type Discovery interface {

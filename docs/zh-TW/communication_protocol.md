@@ -133,7 +133,7 @@ Nano 實作了一套精簡的雙層二進位傳輸協定，並與現有 Pomelo �
 ```
 
 - 當 `reason` 為空字串時，封包主體長度為 `length = 0`。
-- 在叢集模式下，從後端節點呼叫 `s.Kick(reason)` 會將帶有 `Kick: true` 與 `Reason` 的 `CloseSession` RPC 轉送至來源 Gate 節點，由 Gate 節點將 `Kick` 封包投遞給用戶端。
+- 在叢集模式下，從 Domain 節點呼叫 `s.Kick(reason)` 會將帶有 `Kick: true` 與 `Reason` 的 `CloseSession` RPC 轉送至來源 Edge 節點，由 Edge 節點將 `Kick` 封包投遞給用戶端。
 
 ## 訊息層
 

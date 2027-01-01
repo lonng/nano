@@ -46,7 +46,7 @@ Mobile and unstable wireless clients reconnect frequently. To avoid re-sending a
 
 ```go
 dict := map[string]uint16{
-	"gate.Login":     1,
+	"edge.Login":     1,
 	"room.Join":      2,
 	"room.Broadcast": 3,
 	"onMembers":      4,

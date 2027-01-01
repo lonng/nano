@@ -8,8 +8,8 @@ This directory contains reusable [Agent Skills](https://agentskills.io) for both
 
 | Skill | Description | Entry point |
 | --- | --- | --- |
-| `nano-app-dev` | Build, configure, and unit-test real-time game servers, chat services, and stateful TCP/WebSocket backends using `github.com/nano-ecosystem/nano` | [nano-app-dev/SKILL.md](nano-app-dev/SKILL.md) |
-| `nano-cluster-architect` | Design, configure, and deploy distributed multi-node Nano clusters (Coordinator/Discovery, Gate, Backend, `Session.Sync`/`Call`/`RPC`, sharding, health probes) | [nano-cluster-architect/SKILL.md](nano-cluster-architect/SKILL.md) |
+| `nano-app-dev` | Build, configure, and unit-test real-time game servers, chat services, and stateful TCP/WebSocket servers using `github.com/nano-ecosystem/nano` | [nano-app-dev/SKILL.md](nano-app-dev/SKILL.md) |
+| `nano-cluster-architect` | Design, configure, and deploy Nano's Unified Node Architecture (`Unified`, `Seed`, `Edge`, `Domain`, pluggable `cluster.Discovery`, `Session.Sync`/`Call`/`RPC`, sharding, health probes) | [nano-cluster-architect/SKILL.md](nano-cluster-architect/SKILL.md) |
 
 ### Repository Contribution (Working *on* `nano-ecosystem/nano`)
 

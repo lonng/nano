@@ -28,7 +28,7 @@ order: 10
 
 | 選項 | 預設值 | 說明 |
 | --- | --- | --- |
-| `WithClientAddr(addr string)` | 單機模式下為 `addr` | Gate 或單機節點面向用戶端的 TCP/WebSocket 監聽位址。 |
+| `WithClientAddr(addr string)` | Unified 模式下為 `addr` | Unified 或 Edge 節點面向用戶端的 TCP/WebSocket 監聽位址。 |
 | `WithWebSocket(enable bool)` | `false` | 啟用 WebSocket 傳輸（`ws://` 或 `wss://`）取代純 TCP。 |
 | `WithHybridTransport(enable bool)` | `false` | 啟用單一連線埠純 TCP + WebSocket 混合多工。 |
 | `WithWSPath(path string)` | `""`（`"/"`） | 註冊給 WebSocket 升級請求使用的 HTTP 路徑（例如 `"/nano"`）。 |
@@ -64,15 +64,15 @@ order: 10
 
 | 選項 | 預設值 | 說明 |
 | --- | --- | --- |
-| `WithCoordinator()` | `false` | 將目前節點設定為內建叢集 Coordinator。 |
-| `WithAdvertiseAddr(addr string, retry ...time.Duration)` | `""`（重試間隔 `3s`） | Gate 與 Backend 節點用來向其註冊的 Coordinator 服務位址。 |
+| `WithSeed()` | `false` | 啟用內建 Seed 控制面，負責成員註冊、心跳監控與拓撲廣播。 |
+| `WithSeedAddr(addr string, retry ...time.Duration)` | `""`（重試間隔 `3s`） | Edge 與 Domain 節點用來向其註冊的 Seed 節點位址。 |
 | `WithLabel(label string)` | `""` | 顯示於叢集中繼資料與 `/stats` 的可讀節點標籤。 |
-| `WithNodeID(id uint64)` | 作業系統 PID | 供多 Gate 節點產生全域唯一 Session ID 使用的 Snowflake 節點 ID。 |
-| `WithRemoteServiceRoute(fn)` | 隨機選取 | 用於有狀態分片的決定性自訂後端節點選取函式。 |
+| `WithNodeID(id uint64)` | 作業系統 PID | 供多 Edge 節點產生全域唯一 Session ID 使用的 Snowflake 節點 ID。 |
+| `WithRemoteServiceRoute(fn)` | 隨機選取 | 用於有狀態分片的決定性自訂 Domain 節點選取函式。 |
 | `WithRPCTimeout(d time.Duration)` | `10s` | 跨節點 gRPC 呼叫的 Context 逾時上限（`<= 0` 代表停用逾時）。 |
 | `WithGRPCOptions(opts ...grpc.DialOption)` | 非加密憑證 | 附加自訂的節點間 gRPC 連線選項（例如 mTLS）。 |
-| `WithUnregisterCallback(fn)` | `nil` | 當對等節點註銷或心跳逾時時，於 Coordinator 節點觸發的回呼函式。 |
-| `WithDiscovery(d cluster.Discovery)` | 內建 Coordinator | 接入外部服務探索後端（etcd、Consul、NATS、Kubernetes）。 |
+| `WithUnregisterCallback(fn)` | `nil` | 當對等節點註銷或心跳逾時時，於 Seed 節點觸發的回呼函式。 |
+| `WithDiscovery(d cluster.Discovery)` | 內建 Seed | 接入外部服務探索實作（etcd、Consul、NATS、Kubernetes）。 |
 
 ## 元件選項（`component.Option`）
 
@@ -96,11 +96,11 @@ order: 10
 | `Push(route string, v any) error` | 主動向用戶端推播伺服器事件。 |
 | `Call(ctx, route, req, resp) error` | 呼叫本機或遠端服務的同步 Session 範疇 RPC，並反序列化具型別回應。 |
 | `RPC(route string, v any) error` | 向遠端服務發送射後不理的 Session 範疇通知，並回傳路由或傳輸錯誤。 |
-| `Sync() error` | 將後端節點上已綁定的 UID 與 Session 鍵值狀態同步回來源 Gate 節點。 |
+| `Sync() error` | 將 Domain 節點上已綁定的 UID 與 Session 鍵值狀態同步回來源 Edge 節點。 |
 | `Kick(reason string) error` | 發送協定層級的 `packet.Kick` 通知並關閉用戶端連線。 |
 | `Close()` | 直接關閉 Session，不發送 `Kick` 封包。 |
-| `RemoteAddr() net.Addr` | 回傳用戶端真實的遠端網路位址（在後端節點上同樣保留）。 |
-| `Router() *session.Router` | 存取服務至後端節點的黏性綁定表（`Bind`、`Find`、`Delete`、`DeleteAddress`、`Addresses`）。 |
+| `RemoteAddr() net.Addr` | 回傳用戶端真實的遠端網路位址（在 Domain 節點上同樣保留）。 |
+| `Router() *session.Router` | 存取服務至 Domain 節點的黏性綁定表（`Bind`、`Find`、`Delete`、`DeleteAddress`、`Addresses`）。 |
 | `Set` / `Remove` / `Clear` / `State` / `Restore` | 執行緒安全的具型別鍵值狀態存取（`Int`、`Int64`、`String`、`Bool`、`Float64`、`Value` 等）。 |
 
 ### `scheduler`

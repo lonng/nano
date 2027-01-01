@@ -65,7 +65,7 @@ Los adaptadores de transporte de terceros (como KCP o QUIC) se mantienen fuera d
 
 ## Gobernanza de conexiones y protección contra abusos
 
-Los nodos Gate y Standalone expuestos a redes públicas deben activar las protecciones integradas de transporte de Nano:
+Los nodos Edge y Unified expuestos a redes públicas deben activar las protecciones integradas de transporte de Nano:
 
 ```go
 nano.Listen(":3250",
@@ -118,5 +118,5 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 ## Control de sesión única y expulsión iniciada por el servidor
 
 - **Expulsión automática por inicio de sesión duplicado**: Activa `nano.WithSingleSession("duplicate login")` para que, al vincular un UID que ya está conectado en el nodo, se expulsen automáticamente las sesiones anteriores con una trama `packet.Kick` a nivel de protocolo (`{"reason":"duplicate login"}`).
-- **Expulsión manual**: Llama a `s.Kick("maintenance")` sobre una sesión concreta, o utiliza `node.SessionsByUID(uid)` y `node.KickByUID(uid, "account suspended")` en un nodo Gate o Standalone.
+- **Expulsión manual**: Llama a `s.Kick("maintenance")` sobre una sesión concreta, o utiliza `node.SessionsByUID(uid)` y `node.KickByUID(uid, "account suspended")` en un nodo Edge o Unified.
 - **TLS para gRPC entre nodos**: Por defecto, la comunicación gRPC entre nodos utiliza credenciales sin cifrar pensadas para VPCs privadas o redes Docker de confianza. En entornos zero-trust, proporciona credenciales mTLS mediante `nano.WithGRPCOptions(grpc.WithTransportCredentials(creds))`.

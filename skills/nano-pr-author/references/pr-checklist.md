@@ -28,4 +28,4 @@ Use this detailed checklist before requesting review or merging a PR in `github.
 - [ ] PR title follows Conventional Commits (`<type>(<scope>): <imperative summary>`, `<= 70` chars).
 - [ ] PR body fills all sections of `.github/pull_request_template.md` and includes concrete verification evidence.
 - [ ] Related issues are linked with `Closes #<num>` / `Fixes #<num>` and `Part of #<tracking>` where applicable.
-- [ ] All 11 GitHub Actions checks pass green before Squash and Merge.
+- [ ] All 12 GitHub Actions checks pass green before Squash and Merge.

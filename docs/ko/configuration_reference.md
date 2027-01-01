@@ -28,7 +28,7 @@ order: 10
 
 | 옵션 | 기본값 | 설명 |
 | --- | --- | --- |
-| `WithClientAddr(addr string)` | 단독 모드에서는 `addr` | Gate 또는 단독 노드에서 클라이언트 연결을 수락할 TCP/WebSocket 리슨 주소입니다. |
+| `WithClientAddr(addr string)` | Unified 모드에서는 `addr` | Unified 또는 Edge 노드에서 클라이언트 연결을 수락할 TCP/WebSocket 리슨 주소입니다. |
 | `WithWebSocket(enable bool)` | `false` | 순수 TCP 대신 WebSocket 전송 계층(`ws://` 또는 `wss://`)을 활성화합니다. |
 | `WithHybridTransport(enable bool)` | `false` | 단일 포트 순수 TCP + WebSocket 멀티플렉싱을 활성화합니다. |
 | `WithWSPath(path string)` | `""` (`"/"`) | WebSocket 업그레이드에 등록할 HTTP 경로입니다(예: `"/nano"`). |
@@ -64,15 +64,15 @@ order: 10
 
 | 옵션 | 기본값 | 설명 |
 | --- | --- | --- |
-| `WithCoordinator()` | `false` | 노드를 내장 클러스터 Coordinator로 구성합니다. |
-| `WithAdvertiseAddr(addr string, retry ...time.Duration)` | `""` (재시도 `3s`) | Gate 및 Backend 노드가 등록할 Coordinator 서비스 주소입니다. |
+| `WithSeed()` | `false` | 멤버 등록, 하트비트, 토폴로지 브로드캐스트를 담당하는 내장 Seed 컨트롤 플레인을 활성화합니다. |
+| `WithSeedAddr(addr string, retry ...time.Duration)` | `""` (재시도 `3s`) | Edge 및 Domain 노드가 등록할 Seed 노드 주소입니다. |
 | `WithLabel(label string)` | `""` | 클러스터 메타데이터 및 `/stats`에 노출되는 사람이 읽기 쉬운 노드 레이블입니다. |
-| `WithNodeID(id uint64)` | OS PID | 멀티 Gate 세션 ID 생성을 위한 고유한 Snowflake 노드 ID입니다. |
-| `WithRemoteServiceRoute(fn)` | 무작위 선택 | 상태 저장 샤딩을 위한 결정론적 사용자 정의 백엔드 선택 함수입니다. |
+| `WithNodeID(id uint64)` | OS PID | 멀티 Edge 세션 ID 생성을 위한 고유한 Snowflake 노드 ID입니다. |
+| `WithRemoteServiceRoute(fn)` | 무작위 선택 | 상태 저장 샤딩을 위한 결정론적 사용자 정의 Domain 선택 함수입니다. |
 | `WithRPCTimeout(d time.Duration)` | `10s` | 노드 간 gRPC 호출의 컨텍스트 데드라인입니다(`<= 0`이면 타임아웃 비활성화). |
 | `WithGRPCOptions(opts ...grpc.DialOption)` | 비암호화 자격 증명 | 노드 간 링크를 위한 사용자 정의 gRPC 다이얼 옵션(예: mTLS)을 추가합니다. |
-| `WithUnregisterCallback(fn)` | `nil` | 피어가 등록 해제되거나 타임아웃될 때 Coordinator 노드에서 호출됩니다. |
-| `WithDiscovery(d cluster.Discovery)` | 내장 Coordinator | 외부 서비스 디스커버리 백엔드(etcd, Consul, NATS, Kubernetes 등)를 주입합니다. |
+| `WithUnregisterCallback(fn)` | `nil` | 피어가 등록 해제되거나 타임아웃될 때 Seed 노드에서 호출됩니다. |
+| `WithDiscovery(d cluster.Discovery)` | 내장 Seed | 외부 서비스 디스커버리 구현체(etcd, Consul, NATS, Kubernetes 등)를 주입합니다. |
 
 ## 컴포넌트 옵션 (`component.Option`)
 
@@ -96,11 +96,11 @@ order: 10
 | `Push(route string, v any) error` | 서버 주도 이벤트를 클라이언트에 푸시합니다. |
 | `Call(ctx, route, req, resp) error` | 타입이 지정된 응답 디코딩을 지원하는 동기식 세션 범위 RPC를 로컬 또는 원격 서비스에서 호출합니다. |
 | `RPC(route string, v any) error` | 원격 서비스로 단방향 세션 범위 알림을 전송하며 라우팅/전송 오류를 반환합니다. |
-| `Sync() error` | 백엔드 노드의 바인딩된 UID와 세션 KV 상태를 원본 Gate 노드로 동기화합니다. |
+| `Sync() error` | Domain 노드의 바인딩된 UID와 세션 KV 상태를 원본 Edge 노드로 동기화합니다. |
 | `Kick(reason string) error` | 프로토콜 수준의 `packet.Kick` 알림을 전송하고 클라이언트 연결을 종료합니다. |
 | `Close()` | `Kick` 프레임을 전송하지 않고 세션을 종료합니다. |
-| `RemoteAddr() net.Addr` | 클라이언트의 실제 원격 주소를 반환합니다(백엔드 노드에서도 보존됨). |
-| `Router() *session.Router` | 서비스-백엔드 고정 라우팅 바인딩(`Bind`, `Find`, `Delete`, `DeleteAddress`, `Addresses`)을 제어합니다. |
+| `RemoteAddr() net.Addr` | 클라이언트의 실제 원격 주소를 반환합니다(Domain 노드에서도 보존됨). |
+| `Router() *session.Router` | 서비스-Domain 고정 라우팅 바인딩(`Bind`, `Find`, `Delete`, `DeleteAddress`, `Addresses`)을 제어합니다. |
 | `Set` / `Remove` / `Clear` / `State` / `Restore` | 스레드 안전한 타입 지정 KV 저장소(`Int`, `Int64`, `String`, `Bool`, `Float64`, `Value` 등)를 제공합니다. |
 
 ### `scheduler`

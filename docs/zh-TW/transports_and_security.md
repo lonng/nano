@@ -65,7 +65,7 @@ nano.Listen(":3250",
 
 ## 連線治理與濫用防護
 
-對外公開的 Gate 與單機節點應啟用 Nano 內建的傳輸防護機制：
+對外公開的 Edge 與 Unified 節點應啟用 Nano 內建的傳輸防護機制：
 
 ```go
 nano.Listen(":3250",
@@ -118,5 +118,5 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 ## 單一連線工作階段強制執行與伺服器主動踢除
 
 - **自動重複登入踢除**：啟用 `nano.WithSingleSession("duplicate login")` 後，若某個 UID 在該節點上已處於線上狀態，再次綁定同一 UID 時會自動以協定層級的 `packet.Kick` 封包（`{"reason":"duplicate login"}`）踢除舊連線。
-- **手動踢除**：可對特定 Session 呼叫 `s.Kick("maintenance")`，或在 Gate／單機節點上使用 `node.SessionsByUID(uid)` 與 `node.KickByUID(uid, "account suspended")`。
+- **手動踢除**：可對特定 Session 呼叫 `s.Kick("maintenance")`，或在 Edge／Unified 節點上使用 `node.SessionsByUID(uid)` 與 `node.KickByUID(uid, "account suspended")`。
 - **節點間 gRPC TLS**：預設情況下，節點間 gRPC 使用非加密憑證，適用於受信任的私有 VPC 或 Docker 內部網路。在零信任環境中，請透過 `nano.WithGRPCOptions(grpc.WithTransportCredentials(creds))` 傳入 mTLS 憑證。

@@ -90,14 +90,14 @@ Nano 提供兩層相輔相成的攔截機制：
 
 - `Group.Broadcast(route, v)` 只會將 `v` 序列化一次，並投遞給群組內所有成員。
 - `Group.Multicast(route, v, filter)` 只會將 `v` 序列化一次，並僅投遞給 `filter(s)` 回傳 `true` 的 Session。
-- 在分散式叢集中，`Group` 會依來源 Gate 節點將後端 Session 分組，對每個 Gate 僅發送一次 `HandleBatchPush` RPC，而非發出 `N` 次單筆推播 RPC。
+- 在分散式叢集中，`Group` 會依來源 Edge 節點將 Domain Session 分組，對每個 Edge 節點僅發送一次 `HandleBatchPush` RPC，而非發出 `N` 次單筆推播 RPC。
 - 請務必在 `session.Lifetime.OnClosed` 中呼叫 `group.Leave(s)`，避免殘留無效參照。
 
 ## 7. 分散式 Session 歸屬與叢集呼叫
 
 在多節點叢集環境下：
 
-- 在後端節點呼叫 `s.Bind(uid)` 或更新需持久寫回來源 Gate 節點的 Session 鍵值狀態後，請呼叫 `s.Sync()`。
+- 在 Domain 節點呼叫 `s.Bind(uid)` 或更新需持久寫回來源 Edge 節點的 Session 鍵值狀態後，請呼叫 `s.Sync()`。
 - 需要同步且具型別回應與遠端錯誤傳遞的 Session 範疇 RPC 時，使用 `s.Call(ctx, "Service.Method", req, &resp)`。
 - 發送不需回傳酬載的單向 Session 範疇通知時，使用 `s.RPC("Service.Method", payload)`（路由與傳輸錯誤仍會回傳給呼叫端）。
 - 關於分片、容錯移轉與可插拔服務探索的詳細說明，請參閱[分散式叢集](./clustering.md)。
