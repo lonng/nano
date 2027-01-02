@@ -15,10 +15,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
           cache: true
@@ -38,15 +40,15 @@ jobs:
           go vet -tags e2e ./tests/e2e
 
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@v7
+        uses: golangci/golangci-lint-action@9fae48acfc02a90574d7c304a1758ef9895495fa # v7.0.1
         with:
-          version: latest
+          version: v2.16.0
           args: ./...
 
       - name: golangci-lint (E2E build tag)
-        uses: golangci/golangci-lint-action@v7
+        uses: golangci/golangci-lint-action@9fae48acfc02a90574d7c304a1758ef9895495fa # v7.0.1
         with:
-          version: latest
+          version: v2.16.0
           args: --build-tags e2e ./tests/e2e
 
   unit-test:
@@ -54,10 +56,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
           cache: true
@@ -68,7 +72,7 @@ jobs:
           go test -v -race -count=1 -covermode=atomic -coverpkg=./...,./benchmark/testdata \
             -coverprofile=unit.out ./... ./benchmark/testdata
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: profile-unit
           path: unit.out
@@ -94,8 +98,10 @@ jobs:
       - name: Require successful producers
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
         run: exit 1
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: profile-*
           path: profiles
@@ -105,7 +111,7 @@ jobs:
         run: python3 .github/coverage/gate.py profiles
       - name: Publish aggregate results even when below target
         if: always() && hashFiles('coverage.out') != ''
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: go-coverage-profile
           path: |
@@ -122,18 +128,20 @@ jobs:
       contents: write
     steps:
       - name: Checkout badges branch
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           ref: badges
           fetch-depth: 1
         continue-on-error: true
 
       - name: Update coverage.json on badges branch
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TOTAL_COV: ${{ needs.coverage.outputs.total }}
         run: |
           set -euo pipefail
+          [[ "$TOTAL_COV" =~ ^([0-9]{1,2}\.[0-9]{2}|100\.00)%$ ]]
           PCT="${TOTAL_COV%\%}"
           COLOR="orange"
           if awk "BEGIN {exit !(${PCT} >= 80)}"; then
@@ -148,10 +156,8 @@ jobs:
 
           if [ ! -d .git ]; then
             git init
-            git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+            git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
             git checkout --orphan badges
-          else
-            git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           fi
 
           printf '{"schemaVersion":1,"label":"coverage","message":"%s","color":"%s"}\n' "${TOTAL_COV}" "${COLOR}" > coverage.json
@@ -160,7 +166,7 @@ jobs:
           git add coverage.json
           if ! git diff --cached --quiet; then
             git commit -m "ci(coverage): update coverage badge (${TOTAL_COV})"
-            git push origin HEAD:refs/heads/badges
+            git -c credential.helper= -c 'credential.helper=!gh auth git-credential' push origin HEAD:refs/heads/badges
           else
             echo "Coverage unchanged (${TOTAL_COV}); skipping push."
           fi
@@ -170,10 +176,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
           cache: true
@@ -194,10 +202,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
 
       - name: Set up Go
-        uses: actions/setup-go@v5
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version-file: go.mod
           cache: true
@@ -246,7 +256,7 @@ jobs:
 
       - name: Collect CLI counters
         run: go tool covdata textfmt -i="$GOCOVERDIR" -o=cli.out
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: profile-cli
           path: cli.out

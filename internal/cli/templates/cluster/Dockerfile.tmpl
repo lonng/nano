@@ -1,4 +1,4 @@
-FROM golang:1.26-alpine AS builder
+FROM golang:1.26-alpine@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe AS builder
 WORKDIR /src
 COPY go.mod go.sum* ./
 RUN go mod download
@@ -7,7 +7,7 @@ RUN CGO_ENABLED=0 go build -o /out/seed ./cmd/seed && \
     CGO_ENABLED=0 go build -o /out/edge ./cmd/edge && \
     CGO_ENABLED=0 go build -o /out/room ./cmd/room
 
-FROM alpine:3.21
+FROM alpine:3.21@sha256:bc21487101ae47172509130ee1092cc273a831968d64b617776d1f69c81e42ab
 RUN apk add --no-cache wget
 COPY --from=builder /out/seed /usr/local/bin/seed
 COPY --from=builder /out/edge /usr/local/bin/edge
