@@ -132,7 +132,7 @@ func (n *Node) serveHybrid(ln net.Listener) {
 			log.Println(fmt.Sprintf("Hybrid WebSocket upgrade failed, URI=%s, Error=%s", r.RequestURI, err.Error()))
 			return
 		}
-		n.handler.handleWS(conn)
+		n.handler.handleWS(conn, r.Header.Values("X-Forwarded-For"))
 	})
 
 	httpSrv := &http.Server{Handler: mux}

@@ -34,6 +34,7 @@ order: 10
 | `WithHybridTransport()` | `false` | 단일 포트 순수 TCP + WebSocket 멀티플렉싱을 활성화합니다. |
 | `WithWSPath(path string)` | `""` (`"/"`) | WebSocket 업그레이드에 등록할 HTTP 경로입니다(예: `"/nano"`). |
 | `WithCheckOrigin(fn func(*http.Request) bool)` | 모두 허용 | 들어오는 WebSocket 업그레이드 요청의 Origin 검증 함수입니다. |
+| `WithTrustedWebSocketProxies(prefixes ...netip.Prefix)` | `nil` | 지정된 프록시 네트워크에서 전달한 WebSocket 주소만 신뢰합니다. |
 | `WithTLS(certFile, keyFile string)` | 평문 | 네이티브 TCP TLS 및 WSS 리스너 모두에서 TLS 1.2+를 활성화합니다. |
 | `WithTransport(t cluster.Transport)` | `cluster.TCPTransport` | 사용자 정의 `net.Listener` 전송 계층(KCP, QUIC, Unix 소켓 등)을 주입합니다. |
 

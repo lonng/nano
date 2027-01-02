@@ -34,6 +34,7 @@ order: 10
 | `WithHybridTransport()` | `false` | 啟用單一連線埠純 TCP + WebSocket 混合多工。 |
 | `WithWSPath(path string)` | `""`（`"/"`） | 註冊給 WebSocket 升級請求使用的 HTTP 路徑（例如 `"/nano"`）。 |
 | `WithCheckOrigin(fn func(*http.Request) bool)` | 全部允許 | 驗證新進 WebSocket 升級請求的 Origin 標頭。 |
+| `WithTrustedWebSocketProxies(prefixes ...netip.Prefix)` | `nil` | 只信任指定代理網段轉送的 WebSocket 用戶端位址。 |
 | `WithTLS(certFile, keyFile string)` | 明文 | 同時為原生 TCP TLS 與 WSS 監聽器啟用 TLS 1.2+。 |
 | `WithTransport(t cluster.Transport)` | `cluster.TCPTransport` | 插入自訂 `net.Listener` 傳輸層（KCP、QUIC、Unix Socket）。 |
 

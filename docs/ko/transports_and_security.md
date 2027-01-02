@@ -87,6 +87,7 @@ nano.Listen(":3250",
 - **`WithMaxConnections(n)`**: `session.Connections`로 활성 연결 수를 추적합니다. `n`을 초과하는 연결은 세션 할당 이전에 즉시 종료되며, 연결 종료 시 카운터가 정확하게 감소합니다.
 - **`WithHandshakeTimeout(d)`**: 새로 수락된 연결에 `HandshakeAck`가 도착할 때까지 읽기 데드라인을 적용하여 Slowloris 및 유휴 소켓 고갈 공격을 방지합니다.
 - **`WithIPFilter(fn)`**: `Accept()` 직후 즉시 실행됩니다. `false`를 반환하면 연결 메트릭을 증가시키거나 세션을 할당하기 전에 소켓을 닫습니다.
+- **`nano.WithTrustedWebSocketProxies(netip.MustParsePrefix("192.0.2.10/32"))`**: WS, WSS 및 하이브리드 WebSocket에서는 실제 피어 IP를 추가하거나 신뢰할 수 없는 헤더를 덮어쓰는 프록시만 지정하세요. 직접 연결된 피어를 신뢰할 때만 `X-Forwarded-For`를 오른쪽부터 최대 32홉 확인합니다. `WithIPFilter`와 `Session.RemoteAddr()`는 신뢰 범위 밖의 첫 IP와 포트 0을 받습니다. 기본값이거나 주소가 잘못되었거나 클라이언트를 찾지 못하면 직접 연결된 피어 주소를 사용합니다. 일반 TCP는 헤더를 사용하지 않습니다.
 - **프레임 검증**: 잘못된 유형(`< 0x01` 또는 `> 0x05`)이거나 `framing.MaxPacketSize`(64 KiB, `internal/framing`)보다 큰 길이를 선언한 패킷이 들어오면 해당 클라이언트의 연결을 즉시 끊습니다.
 - **`WithWriteBacklog(n)`**: 각 세션의 아웃바운드 전송 큐 크기를 제한합니다(기본값 `16`). 수신이 느린 클라이언트가 메모리를 무한정 점유하지 않고 `cluster.ErrSendBufferFull` 오류로 빠르게 실패(fail-fast)하도록 합니다.
 - **`WithWriteFlushInterval(d)`**: 세션별로 아웃바운드 TCP 쓰기를 병합(coalescing)하여 `d` 주기마다(또는 버퍼링된 바이트가 64 KiB에 도달하는 즉시) 플러시함으로써 대규모 브로드캐스트 팬아웃 시 시스템 콜 오버헤드를 크게 줄입니다.

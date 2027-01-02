@@ -24,6 +24,8 @@ import (
 	"context"
 	"net"
 	"net/http"
+	"net/netip"
+	"slices"
 	"time"
 
 	"github.com/nano-ecosystem/nano/cluster"
@@ -197,6 +199,17 @@ func WithLabel(label string) Option {
 func WithWebSocket() Option {
 	return func(opt *cluster.Options) {
 		opt.IsWebSocket = true
+	}
+}
+
+// WithTrustedWebSocketProxies trusts X-Forwarded-For only from the specified
+// proxy networks on WS, WSS and hybrid WebSocket upgrades. Each trusted proxy
+// must append the actual peer IP or replace the header with a verified chain.
+// By default no proxies are trusted. Raw TCP connections are unaffected.
+func WithTrustedWebSocketProxies(prefixes ...netip.Prefix) Option {
+	trusted := slices.Clone(prefixes)
+	return func(opt *cluster.Options) {
+		opt.TrustedWebSocketProxies = slices.Clone(trusted)
 	}
 }
 
