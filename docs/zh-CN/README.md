@@ -185,8 +185,15 @@ Nano 将传输层分帧、消息拦截管道、组件级调度器与可选的 gR
 
 ### 客户端 SDK
 
-- **JavaScript**：[nano-websocket-client](https://github.com/nano-ecosystem/nano-websocket-client)、[nano-egret-client](https://github.com/nano-ecosystem/nano-egret-client)
-- **TypeScript / Cocos Creator**：[nano-client-ts](https://github.com/adoontheway/nano-client-ts)
+| 语言 / 运行时 | 仓库 | 传输协议 |
+| --- | --- | --- |
+| **Go** | [nano-client-go](https://github.com/nano-ecosystem/nano-client-go) | TCP、TLS 1.2+、WS/WSS |
+| **TypeScript / JavaScript**（浏览器、Node.js、Bun、Cocos、微信小游戏） | [nano-client-ts](https://github.com/nano-ecosystem/nano-client-ts) | WebSocket / WSS |
+| **Python**（`asyncio`，3.10+，零依赖） | [nano-client-python](https://github.com/nano-ecosystem/nano-client-python) | TCP、TLS、WebSocket |
+| **C# / .NET 与 Unity**（UPM） | [nano-client-csharp](https://github.com/nano-ecosystem/nano-client-csharp) | TCP、TLS、WebSocket |
+| **Rust**（`tokio` 异步） | [nano-client-rust](https://github.com/nano-ecosystem/nano-client-rust) | TCP |
+
+历史 JavaScript SDK：[nano-websocket-client](https://github.com/nano-ecosystem/nano-websocket-client)、[nano-egret-client](https://github.com/nano-ecosystem/nano-egret-client)。
 
 ### 生态与第三方插件
 

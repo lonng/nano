@@ -185,8 +185,15 @@ Nano 清楚劃分傳輸層封包組幀、訊息管線、元件綁定排程器，
 
 ### 用戶端 SDK
 
-- **JavaScript**：[nano-websocket-client](https://github.com/nano-ecosystem/nano-websocket-client)、[nano-egret-client](https://github.com/nano-ecosystem/nano-egret-client)
-- **TypeScript / Cocos Creator**：[nano-client-ts](https://github.com/adoontheway/nano-client-ts)
+| 語言 / 執行環境 | 儲存庫 | 傳輸協定 |
+| --- | --- | --- |
+| **Go** | [nano-client-go](https://github.com/nano-ecosystem/nano-client-go) | TCP、TLS 1.2+、WS/WSS |
+| **TypeScript / JavaScript**（瀏覽器、Node.js、Bun、Cocos、微信小遊戲） | [nano-client-ts](https://github.com/nano-ecosystem/nano-client-ts) | WebSocket / WSS |
+| **Python**（`asyncio`，3.10+，零外部相依） | [nano-client-python](https://github.com/nano-ecosystem/nano-client-python) | TCP、TLS、WebSocket |
+| **C# / .NET 與 Unity**（UPM） | [nano-client-csharp](https://github.com/nano-ecosystem/nano-client-csharp) | TCP、TLS、WebSocket |
+| **Rust**（`tokio` 非同步） | [nano-client-rust](https://github.com/nano-ecosystem/nano-client-rust) | TCP |
+
+歷史 JavaScript SDK：[nano-websocket-client](https://github.com/nano-ecosystem/nano-websocket-client)、[nano-egret-client](https://github.com/nano-ecosystem/nano-egret-client)。
 
 ### 生態系與第三方外掛
 

@@ -262,13 +262,13 @@ func TestRoomJoin(t *testing.T) {
 
 ### Cliente en vivo y diagnósticos
 
-Puedes conectarte a este servidor desde cualquier SDK WebSocket/TCP compatible con Pomelo o directamente desde Go utilizando el cliente de pruebas multitransporte de Nano (`tests/e2e/client`):
+Puedes conectarte a este servidor desde cualquier SDK oficial de Nano—[Go](https://github.com/nano-ecosystem/nano-client-go), [TypeScript/JavaScript](https://github.com/nano-ecosystem/nano-client-ts), [Python](https://github.com/nano-ecosystem/nano-client-python), [C#/.NET y Unity](https://github.com/nano-ecosystem/nano-client-csharp) o [Rust](https://github.com/nano-ecosystem/nano-client-rust)—para pruebas de integración, bots o clientes de juegos. Por ejemplo, en Go (`go get github.com/nano-ecosystem/nano-client-go`):
 
 ```go
 ctx := context.Background()
-c, err := client.DialWS(ctx, "ws://127.0.0.1:3250/nano")
+c, err := nanoclient.DialWS(ctx, "ws://127.0.0.1:3250/nano")
 // o sobre TCP puro en exactamente el mismo puerto:
-// c, err := client.DialTCP(ctx, "127.0.0.1:3250")
+// c, err := nanoclient.DialTCP(ctx, "127.0.0.1:3250")
 ```
 
 Verifica el diagnóstico en tiempo de ejecución en cualquier momento a través del servidor de salud configurado con `nano.WithHealthAddr(":18080")`:
