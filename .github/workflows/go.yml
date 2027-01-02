@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     name: Lint
@@ -49,6 +52,8 @@ jobs:
   unit-test:
     name: Unit Tests (-race)
     runs-on: ubuntu-latest
+    outputs:
+      total: ${{ steps.coverage.outputs.total }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -59,8 +64,83 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Test
-        run: go test -v -race -count=1 ./...
+      - name: Test with atomic coverage
+        id: coverage
+        run: |
+          set -o pipefail
+          go test -v -race -count=1 -covermode=atomic -coverprofile=coverage.out ./... | tee test.log
+          TOTAL=$(go tool cover -func=coverage.out | awk '/^total:/ {print $3}')
+          echo "total=${TOTAL}" >> "$GITHUB_OUTPUT"
+          {
+            echo "## Go Test Coverage: **${TOTAL}**"
+            echo ""
+            echo "| Package | Coverage |"
+            echo "| --- | --- |"
+            awk '/^ok[[:space:]]/ && /coverage:/ {
+              pkg=$2
+              for (i=1; i<=NF; i++) if ($i == "coverage:") cov=$(i+1)
+              printf "| `%s` | `%s` |\n", pkg, cov
+            }' test.log
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload coverage artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: go-coverage-profile
+          path: coverage.out
+          retention-days: 7
+
+  coverage-badge:
+    name: Publish Coverage Badge
+    needs: unit-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout badges branch
+        uses: actions/checkout@v4
+        with:
+          ref: badges
+          fetch-depth: 1
+        continue-on-error: true
+
+      - name: Update coverage.json on badges branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TOTAL_COV: ${{ needs.unit-test.outputs.total }}
+        run: |
+          set -euo pipefail
+          PCT="${TOTAL_COV%\%}"
+          COLOR="orange"
+          if awk "BEGIN {exit !(${PCT} >= 80)}"; then
+            COLOR="brightgreen"
+          elif awk "BEGIN {exit !(${PCT} >= 70)}"; then
+            COLOR="green"
+          elif awk "BEGIN {exit !(${PCT} >= 60)}"; then
+            COLOR="yellowgreen"
+          elif awk "BEGIN {exit !(${PCT} >= 50)}"; then
+            COLOR="yellow"
+          fi
+
+          if [ ! -d .git ]; then
+            git init
+            git remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+            git checkout --orphan badges
+          else
+            git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          fi
+
+          printf '{"schemaVersion":1,"label":"coverage","message":"%s","color":"%s"}\n' "${TOTAL_COV}" "${COLOR}" > coverage.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add coverage.json
+          if ! git diff --cached --quiet; then
+            git commit -m "ci(coverage): update coverage badge (${TOTAL_COV})"
+            git push origin HEAD:refs/heads/badges
+          else
+            echo "Coverage unchanged (${TOTAL_COV}); skipping push."
+          fi
 
   build-examples:
     name: Build & Verify Examples/Tags
