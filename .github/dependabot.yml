@@ -1,0 +1,37 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      go-minor:
+        update-types: [minor, patch]
+
+  - package-ecosystem: bun
+    directory: /website
+    schedule:
+      interval: weekly
+    groups:
+      site-minor:
+        update-types: [minor, patch]
+
+  - package-ecosystem: docker
+    directories:
+      - /examples/cluster
+      - /tests/e2e/docker
+      - /internal/cli/templates/cluster
+      - /internal/cli/templates/unified
+    schedule:
+      interval: weekly
+    groups:
+      base-images:
+        patterns: ["*"]
