@@ -12,7 +12,7 @@
   "dependencies": {
     "@astrojs/markdown-remark": "^7.3.0",
     "@fontsource-variable/figtree": "^5.3.0",
-    "@fontsource-variable/geist-mono": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^6.0.1",
     "@pagefind/default-ui": "^1.5.2",
     "@tailwindcss/vite": "^4.1.15",
     "astro": "7.5.8",
