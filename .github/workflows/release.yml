@@ -8,73 +8,97 @@ on:
 permissions:
   contents: read
 
+concurrency: release-${{ github.ref }}
+
 jobs:
-  release-cli:
-    permissions:
-      contents: write
-    name: Build & Publish nano CLI Binaries
+  build:
+    name: Build CLI archives
+    if: github.event.created && !github.event.deleted
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-
-      - name: Set up Go
-        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
-        with:
-          go-version-file: go.mod
-          cache: true
-
-      - name: Build Cross-Platform Archives
-        shell: bash
+          fetch-depth: 0
+      - name: Check release source
         run: |
           set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
-          COMMIT=$(git rev-parse --short HEAD)
-          DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          LDFLAGS="-s -w -X github.com/nano-ecosystem/nano/internal/cli.Commit=${COMMIT} -X github.com/nano-ecosystem/nano/internal/cli.Date=${DATE}"
+          git merge-base --is-ancestor HEAD origin/main
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git cat-file -t "$GITHUB_REF")" = tag
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Package six targets
+        run: bash .github/release/build.sh "$GITHUB_REF_NAME" dist
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-archives
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
 
-          mkdir -p dist
+  attest:
+    name: Sign build provenance
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cli-archives
+          path: dist
+      - name: Attest the six archives and their checksum manifest
+        id: provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: dist/*
+          create-storage-record: false
+      - name: Preserve the Sigstore verification bundle
+        env:
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: cp "$BUNDLE" provenance.sigstore.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cli-provenance
+          path: provenance.sigstore.json
+          if-no-files-found: error
+          retention-days: 7
 
-          for target in darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 windows/amd64 windows/arm64; do
-            GOOS="${target%/*}"
-            GOARCH="${target#*/}"
-            BIN_NAME="nano"
-            if [ "$GOOS" = "windows" ]; then
-              BIN_NAME="nano.exe"
-            fi
-
-            STAGE="dist/stage-${GOOS}-${GOARCH}"
-            mkdir -p "$STAGE"
-
-            echo "Building ${GOOS}/${GOARCH}..."
-            CGO_ENABLED=0 GOOS="$GOOS" GOARCH="$GOARCH" \
-              go build -trimpath -ldflags "$LDFLAGS" -o "${STAGE}/${BIN_NAME}" ./cmd/nano
-
-            cp LICENSE README.md "$STAGE/"
-
-            ARCHIVE_BASE="nano_${TAG}_${GOOS}_${GOARCH}"
-            if [ "$GOOS" = "windows" ]; then
-              (cd "$STAGE" && zip -q "../${ARCHIVE_BASE}.zip" "${BIN_NAME}" LICENSE README.md)
-            else
-              tar -C "$STAGE" -czf "dist/${ARCHIVE_BASE}.tar.gz" "${BIN_NAME}" LICENSE README.md
-            fi
-            rm -rf "$STAGE"
-          done
-
-          (cd dist && sha256sum nano_* > checksums.txt)
-          ls -lh dist/
-          cat dist/checksums.txt
-
-      - name: Attach Assets to GitHub Release
+  publish:
+    name: Verify and publish CLI release
+    needs: attest
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      attestations: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cli-archives
+          path: dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: cli-provenance
+      - name: Verify provenance, checksums and tag before publishing
+        working-directory: dist
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="${GITHUB_REF_NAME}"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/* --clobber
-          else
-            gh release create "$TAG" dist/* --title "$TAG" --generate-notes
-          fi
+          tag="$GITHUB_REF_NAME"
+          bundle=../provenance.sigstore.json
+          files=("nano_${tag}_"{darwin,linux}_{amd64,arm64}.tar.gz "nano_${tag}_windows_"{amd64,arm64}.zip)
+          for asset in "${files[@]}" checksums.txt; do
+            gh attestation verify "$asset" -R "$GITHUB_REPOSITORY" --bundle "$bundle" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" \
+              --source-ref "$GITHUB_REF" --source-digest "$GITHUB_SHA"
+          done
+          sha256sum "${files[@]}" | diff - checksums.txt
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
+          gh release create "$tag" -R "$GITHUB_REPOSITORY" --verify-tag --title "$tag" --generate-notes \
+            "${files[@]}" checksums.txt "$bundle"
