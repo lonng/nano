@@ -112,10 +112,14 @@ message CloseSessionResponse {}
 message SyncSessionRequest {
     int64 sessionId = 1;
     int64 uid = 2;
-    bytes state = 3;
+    bytes state = 3; // Legacy Domain snapshot; never combine with a delta.
+    map<string, bytes> upserts = 4; // Each value is JSON, including null.
+    repeated string deletedKeys = 5;
 }
 
-message SyncSessionResponse {}
+message SyncSessionResponse {
+    bool deltaApplied = 1; // False on legacy Edges that ignore the new fields.
+}
 
 service Member {
     rpc HandleRequest (RequestMessage) returns (MemberHandleResponse) {}

@@ -35,11 +35,12 @@ import (
 type stubSyncMemberClient struct {
 	clusterpb.MemberClient
 	lastSyncReq *clusterpb.SyncSessionRequest
+	legacy      bool
 }
 
 func (s *stubSyncMemberClient) SyncSession(_ context.Context, in *clusterpb.SyncSessionRequest, _ ...grpc.CallOption) (*clusterpb.SyncSessionResponse, error) {
 	s.lastSyncReq = in
-	return &clusterpb.SyncSessionResponse{}, nil
+	return &clusterpb.SyncSessionResponse{DeltaApplied: !s.legacy}, nil
 }
 
 func TestBackendSessionMirrorsGateIDUIDAndRemoteAddr(t *testing.T) {
@@ -121,7 +122,7 @@ func TestAcceptorSyncAndGateSyncSessionRPC(t *testing.T) {
 		t.Fatalf("gateSession guild = %q, want dragons", gateSession.String("guild"))
 	}
 
-	// Verify SyncSession rejects invalid JSON state cleanly.
+	// Legacy Domain snapshots still replace the complete state.
 	raw, _ := json.Marshal(map[string]any{"level": float64(10)})
 	if _, err := gateNode.SyncSession(context.Background(), &clusterpb.SyncSessionRequest{
 		SessionId: 5555,

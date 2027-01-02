@@ -84,6 +84,10 @@ func (r *Room) Join(ctx context.Context, s *session.Session, req *JoinReq) (*Joi
 }
 ```
 
+A Domain mirror starts with identity, not a copy of the Edge key-value store. Sync compares JSON values with that mirror’s last acknowledged state and sends changed keys and explicit deletions only. A JSON null is not a deletion. Clear removes only keys previously synchronized by that mirror; UID 0 does not unbind the Edge. The last update applied per key wins, not an atomic multi-key transaction. Retry a failed or overlapping sync. Persist room membership and recovery data separately.
+
+**Rolling updates:** Upgrade all Edges before Domains; roll back Domains first. Old Domains still send full snapshots. New Domains report an error if an old Edge does not acknowledge a delta.
+
 ## Location-Transparent Calls & Notifications: `Session.Call` vs. `Session.Notify`
 
 All inter-service calls in Nano remain anchored to a `*session.Session`, preserving user ownership, routing affinity, and lifecycle cleanup—whether the target component runs in the same process or on a remote Domain node:

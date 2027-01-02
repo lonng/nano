@@ -54,6 +54,31 @@ func TestClusterMinimal(t *testing.T) {
 		return s.Role == cluster.RoleDomain
 	})
 
+	t.Run("DomainSyncPreservesEdgeState", func(t *testing.T) {
+		ctx := testCtx(t, 15*time.Second)
+		c, err := client.DialTCP(ctx, edgeTCP)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = c.Close() }()
+
+		var login, who identityResp
+		if err := c.Request(ctx, "gate.Login", &loginReq{UID: 3001, Tag: "edge-only"}, &login); err != nil {
+			t.Fatal(err)
+		}
+		// The fresh mirror has only the Domain middleware key, not the Edge tag.
+		var joined joinResp
+		if err := c.Request(ctx, "room.Join", &joinReq{Room: "partial"}, &joined); err != nil {
+			t.Fatal(err)
+		}
+		if err := c.Request(ctx, "gate.WhoAmI", &echoReq{}, &who); err != nil {
+			t.Fatal(err)
+		}
+		if who.Tag != "edge-only" || who.UID != 3001 || who.SID != login.SID || joined.SID != login.SID {
+			t.Fatalf("Domain sync lost Edge state: login=%+v joined=%+v who=%+v", login, joined, who)
+		}
+	})
+
 	t.Run("SessionSyncAndAuthenticMirroring", func(t *testing.T) {
 		ctx := testCtx(t, 15*time.Second)
 		c, err := client.DialTCP(ctx, edgeTCP)

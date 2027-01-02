@@ -21,9 +21,12 @@
 package cluster
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net"
+	"sync/atomic"
 
 	"github.com/nano-ecosystem/nano/cluster/clusterpb"
 	"github.com/nano-ecosystem/nano/internal/message"
@@ -46,6 +49,11 @@ type acceptor struct {
 	callHandler callHandler
 	edgeAddr    string
 	remoteAddr  string
+
+	// Only the active Sync accesses acknowledged. A nil entry marks a key
+	// whose previous RPC may have applied even though its reply was lost.
+	syncing      atomic.Bool
+	acknowledged map[string][]byte
 }
 
 // Push implements session.NetworkEntity.
@@ -155,26 +163,62 @@ func (a *acceptor) Kick(reason string) error {
 	return err
 }
 
-// Sync implements session.Syncer by pushing the session's bound UID and
-// JSON-encoded key-value state back to the originating edge node.
+// Sync sends the changes since this Domain mirror's last acknowledged sync.
+// Never send a partial mirror as a legacy snapshot: an older Edge would
+// replace the entire store. No session lock is held across the RPC.
 func (a *acceptor) Sync(uid int64, data map[string]any) error {
-	var stateBytes []byte
-	if len(data) > 0 {
-		var err error
-		stateBytes, err = json.Marshal(data)
+	if !a.syncing.CompareAndSwap(false, true) {
+		return errors.New("cluster: session sync already in progress")
+	}
+	defer a.syncing.Store(false)
+
+	// Keep immutable JSON values rather than shallow copies of maps or slices.
+	changes := make(map[string][]byte)
+	for key, value := range data {
+		raw, err := json.Marshal(value)
 		if err != nil {
 			return err
 		}
+		if !bytes.Equal(raw, a.acknowledged[key]) {
+			changes[key] = raw
+		}
 	}
-	request := &clusterpb.SyncSessionRequest{
-		SessionId: a.sid,
-		Uid:       uid,
-		State:     stateBytes,
+	req := &clusterpb.SyncSessionRequest{SessionId: a.sid, Uid: uid, Upserts: changes}
+	for key := range a.acknowledged {
+		if _, exists := data[key]; !exists {
+			req.DeletedKeys = append(req.DeletedKeys, key)
+		}
 	}
 	ctx, cancel := rpcContext()
 	defer cancel()
-	_, err := a.edgeClient.SyncSession(ctx, request)
-	return err
+	resp, err := a.edgeClient.SyncSession(ctx, req)
+	if len(changes) == 0 && len(req.DeletedKeys) == 0 {
+		return err
+	}
+	if a.acknowledged == nil {
+		a.acknowledged = make(map[string][]byte)
+	}
+	if err == nil && !resp.GetDeltaApplied() {
+		err = errors.New("cluster: Edge does not support session deltas; upgrade Edge before Domain")
+	}
+	if err != nil {
+		// Retry even if the caller restores the old value or removes a newly
+		// introduced key before the next attempt.
+		for key := range changes {
+			a.acknowledged[key] = nil
+		}
+		for _, key := range req.DeletedKeys {
+			a.acknowledged[key] = nil
+		}
+		return err
+	}
+	for key, raw := range changes {
+		a.acknowledged[key] = raw
+	}
+	for _, key := range req.DeletedKeys {
+		delete(a.acknowledged, key)
+	}
+	return nil
 }
 
 // RemoteAddr implements session.NetworkEntity. It returns the client's remote

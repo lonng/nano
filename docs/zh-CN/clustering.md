@@ -84,6 +84,10 @@ func (r *Room) Join(ctx context.Context, s *session.Session, req *JoinReq) (*Joi
 }
 ```
 
+Domain 镜像初始只有身份信息，不会复制 Edge 的键值表。同步时与该镜像上次确认的 JSON 值比较，只发送变化的键和明确的删除项。JSON null 不等于删除。Clear 只移除该镜像曾同步的键，UID 0 不会解绑 Edge。每个键以最后应用的变更为准，不保证多键事务。同步失败或重叠时请重试。房间关系和恢复数据需要业务单独保存。
+
+**滚动升级：** 先升级所有 Edge，再升级 Domain；回滚时先回退 Domain。旧 Domain 仍会发送完整快照。旧 Edge 不确认增量时，新 Domain 会返回错误。
+
 ## 位置透明调用与通知：`Session.Call` 与 `Session.Notify`
 
 Nano 中所有跨服务调用都锚定在 `*session.Session` 上，完整保留用户归属、路由亲和性与生命周期联动清理能力——无论目标组件位于同一进程内还是远端 Domain 节点上：
