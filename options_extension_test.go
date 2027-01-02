@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log"
 	"net"
+	"strings"
 	"testing"
 	"time"
 
@@ -41,10 +42,10 @@ func TestExtensionOptions(t *testing.T) {
 }
 
 func TestGlobalOptionOverrides(t *testing.T) {
-	validator, opts, precision := env.HandshakeValidator, env.GRPCOptions, scheduler.TimerPrecision()
+	validator, precision := env.HandshakeValidator, scheduler.TimerPrecision()
 	println, fatal, fatalf := ilog.Println, ilog.Fatal, ilog.Fatalf
 	t.Cleanup(func() {
-		env.HandshakeValidator, env.GRPCOptions = validator, opts
+		env.HandshakeValidator = validator
 		scheduler.SetTimerPrecision(precision)
 		ilog.Println, ilog.Fatal, ilog.Fatalf = println, fatal, fatalf
 	})
@@ -53,10 +54,6 @@ func TestGlobalOptionOverrides(t *testing.T) {
 	WithHandshakeValidator(func(*session.Session, []byte) error { return denied })(&opt)
 	if !errors.Is(env.HandshakeValidator(nil, nil), denied) {
 		t.Fatal("handshake hook ignored")
-	}
-	WithGRPCOptions(grpc.WithUserAgent("test"))(&opt)
-	if len(env.GRPCOptions) != len(opts)+1 {
-		t.Fatal("dial options replaced rather than appended")
 	}
 	var buf bytes.Buffer
 	WithLogger(log.New(&buf, "", 0))(&opt)
@@ -75,4 +72,25 @@ func TestGlobalOptionOverrides(t *testing.T) {
 		}
 	}()
 	WithTimerPrecision(time.Microsecond)
+}
+
+func TestClusterMTLSOptions(t *testing.T) {
+	mtls := WithClusterMTLS("ca", "crt", "key")
+	dial := WithGRPCOptions(grpc.WithUserAgent("client"))
+	for _, opts := range [][]Option{{mtls, dial}, {dial, mtls}, {mtls, mtls}, {WithClusterMTLS("", "", "")}} {
+		n := &cluster.Node{ServiceAddr: "127.0.0.1:12345"}
+		WithSeed()(&n.Options)
+		for _, apply := range opts {
+			apply(&n.Options)
+		}
+		if err := n.Startup(); err == nil || !strings.Contains(err.Error(), "mTLS") || n.Handler() != nil {
+			t.Fatalf("expected early mTLS configuration error; got %v", err)
+		}
+	}
+	var a, b cluster.Options
+	dial(&a)
+	dial(&a)
+	if len(a.GRPCOptions) != 2 || len(b.GRPCOptions) != 0 {
+		t.Fatal("dial options leaked or replaced")
+	}
 }

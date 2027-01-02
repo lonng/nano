@@ -120,4 +120,17 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 
 - **Automatic duplicate-login eviction**: Enable `nano.WithSingleSession("duplicate login")` so binding a UID that is already online on the node automatically kicks older sessions with a protocol-level `packet.Kick` frame (`{"reason":"duplicate login"}`).
 - **Manual eviction**: Call `s.Kick("maintenance")` on a specific session, or use `node.SessionsByUID(uid)` and `node.KickByUID(uid, "account suspended")` on an Edge/Unified node.
-- `WithTLS` secures client ingress, not the cluster. Inter-node gRPC defaults to plaintext. `WithGRPCOptions` affects outbound dials only; it cannot enforce client authentication on listeners. Keep node ports private. [Inter-node mTLS](https://github.com/nano-ecosystem/nano/issues/273) is planned.
+- Inter-node gRPC is plaintext by default. Set `WithClusterMTLS` on **every** Seed, Edge and Domain for mutual TLS 1.3, including discovery peers, reverse pushes and calls. `WithTLS` protects only client ingress. Do not combine cluster mTLS with `WithGRPCOptions`.
+
+### gRPC mTLS (v0.13+)
+
+Use a dedicated cluster CA and a separate key and PEM chain per node (leaf first, client and server authentication). Use a concrete local `host:port` and a matching DNS or IP SAN for every advertised target. Registration verifies the host, not a role or port; assign distinct production DNS identities. Never use a wildcard bind as an identity. Protect discovery and HTTP diagnostics separately.
+
+```go
+nano.Listen("seed-1.internal:24560",
+    nano.WithSeed(),
+    nano.WithClusterMTLS("/run/nano/ca.pem", "/run/nano/node.pem", "/run/nano/node.key"),
+)
+```
+
+Check `clusterMTLS: true` in `/stats` and verify a real request and push. Mixed-mode peers cannot join. Migrate via a separate secured pool, validate it, drain the old pool and switch ingress; switch back for rollback. To rotate, distribute both roots, replace leaves, then remove the old root. Restart each node at every stage to reload files and reconnect.

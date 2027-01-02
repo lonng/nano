@@ -235,6 +235,21 @@ Useful flags:
 - `--ready-timeout 30s`: Adjust the per-node `/readyz` readiness wait timeout.
 - `--docker`: Delegate topology execution to `docker compose up --build`.
 
+### `nano dev --mtls` (v0.13+)
+
+Use the v0.13 cluster template and matching runtime on Linux or macOS. For an older project, migrate the generated entrypoints and ignore files first. Use one Seed and loopback addresses only, without `--docker`, `--only`, command arguments or `NANO_*` overrides.
+
+```bash
+nano init arena --template cluster -m example.com/arena
+cd arena
+go mod tidy
+nano dev --mtls
+```
+
+The CLI reuses a project CA (30 days) and distinct node keys (24-hour certificates) under `.nano/mtls/`. Restart to renew leaves within one hour of expiry or issue credentials after `nano add node`. To replace the CA, stop all nodes and run `nano dev --mtls --mtls-reset`. Old key directories are not overwritten. Keep `.nano/` out of Git and Docker; do not deploy it or trust the CA system-wide. Local processes under the same account are not isolated.
+
+`-nano-mtls` → `NANO_CLUSTER_CA_FILE`, `NANO_CLUSTER_CERT_FILE`, `NANO_CLUSTER_KEY_FILE` · [gRPC mTLS](./transports_and_security.md)
+
 ---
 
 ## Live Topology Diagnostics (`nano stats`)

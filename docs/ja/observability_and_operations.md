@@ -18,9 +18,11 @@ make e2e-examples-cluster
 | 組み込み | [クライアント TLS](./transports_and_security.md) · [Seed / Edge / Domain](./clustering.md) · [`/readyz`](./configuration_reference.md) |
 | 公開済みの関連製品 | [Go SDK v0.1.0](https://github.com/nano-ecosystem/nano-client-go/releases/tag/v0.1.0) |
 | 要アダプター | [外部レジストリ (`cluster.Discovery`)](./clustering.md) |
-| 計画中 | [gRPC mTLS](https://github.com/nano-ecosystem/nano/issues/273) · [Operator](https://github.com/nano-ecosystem/nano/issues/275) · [Seed HA](https://github.com/nano-ecosystem/nano/issues/277) · [KCP / QUIC](https://github.com/nano-ecosystem/nano/issues/280) |
+| 計画中 | [Operator](https://github.com/nano-ecosystem/nano/issues/275) · [Seed HA](https://github.com/nano-ecosystem/nano/issues/277) · [KCP / QUIC](https://github.com/nano-ecosystem/nano/issues/280) |
 
-`WithTLS` の対象はクライアント接続です。ノード間 gRPC は既定で平文であり、`WithGRPCOptions` は発信側だけに適用され、受信側のクライアント認証は有効にしません。ノードのポートは信頼できるネットワーク内に限定してください。[ノード間 mTLS](https://github.com/nano-ecosystem/nano/issues/273) は計画段階です。
+ノード間 gRPC は既定で平文です。**すべての** Seed、Edge、Domain で `WithClusterMTLS` を指定すると、サービス検出先、逆方向のプッシュ、ノード間呼び出しに TLS 1.3 の相互認証を適用します。`WithTLS` はクライアント入口専用です。`WithGRPCOptions` とは併用できません。
+
+`/stats` の `clusterMTLS: true` と実際の要求・プッシュを確認します。平文との混在はできません。移行時は別に構築した安全なクラスタを検証し、旧クラスタを排出して切り替えます。復旧時は接続先を戻します。更新時は新旧両方のルートを配布し、リーフを交換してから旧ルートを削除します。各段階で再起動し、再接続します。
 
 ## ヘルス・レディネス・ランタイム統計（`WithHealthAddr`）
 

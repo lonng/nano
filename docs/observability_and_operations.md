@@ -18,9 +18,11 @@ make e2e-examples-cluster
 | Built in | [Client TLS](./transports_and_security.md) · [Seed / Edge / Domain](./clustering.md) · [`/readyz`](./configuration_reference.md) |
 | Ecosystem release | [Go SDK v0.1.0](https://github.com/nano-ecosystem/nano-client-go/releases/tag/v0.1.0) |
 | Requires an adapter | [External registry (`cluster.Discovery`)](./clustering.md) |
-| Planned | [gRPC mTLS](https://github.com/nano-ecosystem/nano/issues/273) · [Operator](https://github.com/nano-ecosystem/nano/issues/275) · [Seed HA](https://github.com/nano-ecosystem/nano/issues/277) · [KCP / QUIC](https://github.com/nano-ecosystem/nano/issues/280) |
+| Planned | [Operator](https://github.com/nano-ecosystem/nano/issues/275) · [Seed HA](https://github.com/nano-ecosystem/nano/issues/277) · [KCP / QUIC](https://github.com/nano-ecosystem/nano/issues/280) |
 
-`WithTLS` secures client ingress, not the cluster. Inter-node gRPC defaults to plaintext. `WithGRPCOptions` affects outbound dials only; it cannot enforce client authentication on listeners. Keep node ports private. [Inter-node mTLS](https://github.com/nano-ecosystem/nano/issues/273) is planned.
+Inter-node gRPC is plaintext by default. Set `WithClusterMTLS` on **every** Seed, Edge and Domain for mutual TLS 1.3, including discovery peers, reverse pushes and calls. `WithTLS` protects only client ingress. Do not combine cluster mTLS with `WithGRPCOptions`.
+
+Check `clusterMTLS: true` in `/stats` and verify a real request and push. Mixed-mode peers cannot join. Migrate via a separate secured pool, validate it, drain the old pool and switch ingress; switch back for rollback. To rotate, distribute both roots, replace leaves, then remove the old root. Restart each node at every stage to reload files and reconnect.
 
 ## Health, Readiness & Runtime Stats (`WithHealthAddr`)
 

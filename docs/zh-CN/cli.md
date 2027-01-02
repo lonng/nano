@@ -235,6 +235,21 @@ nano dev
 - `--ready-timeout 30s`：调整单节点 `/readyz` 就绪等待超时时间。
 - `--docker`：将拓扑运行委托给 `docker compose up --build`。
 
+### `nano dev --mtls` (v0.13+)
+
+在 Linux 或 macOS 上使用 v0.13 集群模板及配套运行库。旧项目先迁移各入口和忽略文件。仅支持单 Seed、回环地址；不要搭配 `--docker`、`--only`、节点启动参数或 `NANO_*` 覆盖项。
+
+```bash
+nano init arena --template cluster -m example.com/arena
+cd arena
+go mod tidy
+nano dev --mtls
+```
+
+CLI 在 `.nano/mtls/` 下复用项目 CA（30 天）和每个节点独立的密钥（证书 24 小时）。证书到期前一小时内重启会自动续签；`nano add node` 后重启会给新节点签发证书。更换 CA 时先停止所有节点，再运行 `nano dev --mtls --mtls-reset`，不会覆盖旧密钥目录。确保 Git 和 Docker 都忽略 `.nano/`；不要部署该目录或将开发 CA 加入系统信任。同一操作系统账户下的进程不相互隔离。
+
+`-nano-mtls` → `NANO_CLUSTER_CA_FILE`, `NANO_CLUSTER_CERT_FILE`, `NANO_CLUSTER_KEY_FILE` · [gRPC mTLS](./transports_and_security.md)
+
 ---
 
 ## 实时拓扑诊断（`nano stats`）

@@ -9,6 +9,7 @@ import (
 
 	"{{.Module}}/internal/room"
 	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/cluster"
 	"github.com/nano-ecosystem/nano/component"
 {{- if .IsJSON}}
 	"github.com/nano-ecosystem/nano/codec"
@@ -29,6 +30,7 @@ func main() {
 	seedAddr := flag.String("seed", envOr("NANO_SEED_ADDR", "127.0.0.1:24560"), "Seed node address")
 	healthAddr := flag.String("health", envOr("NANO_HEALTH_ADDR", "127.0.0.1:28082"), "HTTP diagnostics address")
 	label := flag.String("label", envOr("NANO_LABEL", "room-1"), "Node label")
+	mtls := flag.Bool("nano-mtls", false, "Require mutual TLS for cluster RPCs")
 	flag.Parse()
 
 	comps := component.NewRegistry()
@@ -40,6 +42,7 @@ func main() {
 
 	log.Printf("Starting domain %s (service=%s, seed=%s)", *label, *serviceAddr, *seedAddr)
 	nano.Listen(*serviceAddr,
+		{{.ClusterMTLS}}
 		nano.WithSeedAddr(*seedAddr),
 		nano.WithRegistry(comps),
 {{- if .IsJSON}}

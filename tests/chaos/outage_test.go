@@ -34,6 +34,7 @@ import (
 	"time"
 
 	"github.com/nano-ecosystem/nano/cluster"
+	"github.com/nano-ecosystem/nano/internal/devcert"
 	"github.com/nano-ecosystem/nano/tests/e2e/client"
 )
 
@@ -118,11 +119,23 @@ func TestSeedOutage(t *testing.T) {
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build fixture: %v\n%s", err, out)
 	}
+	t.Run("plaintext", func(t *testing.T) { exerciseSeedOutage(t, bin, nil) })
+	hosts := map[string]string{"seed": "127.0.0.1", "room-1": "127.0.0.1", "room-2": "127.0.0.1", "edge-1": "127.0.0.1", "edge-2": "127.0.0.1", "late-chat": "127.0.0.1"}
+	files, err := devcert.Prepare(t.TempDir(), hosts, false, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Run("mtls", func(t *testing.T) { exerciseSeedOutage(t, bin, files) })
+}
+
+func exerciseSeedOutage(t *testing.T, bin string, files map[string]devcert.Files) {
 	hub := newNode(t, "seed", "seed", 0)
+	hub.tls = files[hub.label]
 	seed := hub.start(t, bin, "")
 	var peers []*process
 	for i, role := range []string{"room", "room", "edge", "edge"} {
 		node := newNode(t, role, fmt.Sprintf("%s-%d", role, i%2+1), i+1)
+		node.tls = files[node.label]
 		peers = append(peers, node.start(t, bin, hub.service))
 	}
 	full := func(s cluster.StatsSnapshot) bool { return s.ClusterMembers == 5 }
@@ -163,7 +176,9 @@ func TestSeedOutage(t *testing.T) {
 	}
 	// Re-registration alone is insufficient: a replacement Seed must also
 	// introduce new services to existing peers.
-	chat := newNode(t, "chat", "late-chat", 5).start(t, bin, hub.service)
+	late := newNode(t, "chat", "late-chat", 5)
+	late.tls = files[late.label]
+	chat := late.start(t, bin, hub.service)
 	seed.wait(t, "late member admission", func(s cluster.StatsSnapshot) bool { return s.ClusterMembers == 6 })
 	for _, edge := range peers[2:] {
 		edge.wait(t, "new chat route", func(s cluster.StatsSnapshot) bool { return slices.Contains(s.RemoteServices, "chat") })

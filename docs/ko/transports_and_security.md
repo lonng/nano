@@ -120,4 +120,17 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 
 - **자동 중복 로그인 차단**: `nano.WithSingleSession("duplicate login")`을 활성화하면 해당 노드에 이미 접속 중인 UID가 새로 바인딩될 때 기존 세션에 프로토콜 수준의 `packet.Kick` 프레임(`{"reason":"duplicate login"}`)을 전송하고 자동으로 연결을 종료합니다.
 - **수동 강제 종료**: 특정 세션에서 `s.Kick("maintenance")`를 호출하거나, Edge/Unified 노드에서 `node.SessionsByUID(uid)` 및 `node.KickByUID(uid, "account suspended")`를 사용할 수 있습니다.
-- `WithTLS`는 클라이언트 연결만 보호합니다. 노드 간 gRPC는 기본적으로 평문입니다. `WithGRPCOptions`는 발신 연결에만 적용되며 수신 측의 클라이언트 인증을 활성화하지 않습니다. 노드 포트는 신뢰할 수 있는 네트워크에만 노출하세요. [노드 간 mTLS](https://github.com/nano-ecosystem/nano/issues/273)는 계획 단계입니다.
+- 노드 간 gRPC는 기본적으로 평문입니다. **모든** Seed, Edge, Domain에서 `WithClusterMTLS`를 설정하면 서비스 검색으로 찾은 노드, 역방향 푸시와 노드 간 호출에 TLS 1.3 상호 인증을 적용합니다. `WithTLS`는 클라이언트 진입점만 보호합니다. `WithGRPCOptions`와 함께 사용할 수 없습니다.
+
+### gRPC mTLS (v0.13+)
+
+전용 CA와 노드별 개인 키 및 클라이언트와 서버 인증이 모두 가능한 PEM 인증서 체인(리프 우선)을 사용하세요. 구체적인 로컬 `host:port`를 알리고 DNS 이름 또는 IP를 SAN에 넣으세요. 등록 시 호스트만 확인하며 역할이나 포트는 검사하지 않습니다. 운영 환경에서는 서로 다른 DNS 이름을 사용하고 와일드카드 주소를 피하세요. 서비스 검색 백엔드와 HTTP 진단은 별도로 보호하세요.
+
+```go
+nano.Listen("seed-1.internal:24560",
+    nano.WithSeed(),
+    nano.WithClusterMTLS("/run/nano/ca.pem", "/run/nano/node.pem", "/run/nano/node.key"),
+)
+```
+
+`/stats`에서 `clusterMTLS: true`와 실제 요청 및 푸시를 확인하세요. 평문과 혼용할 수 없습니다. 별도 보안 클러스터를 검증한 후 기존 연결을 정리하고 트래픽을 전환하세요. 롤백하려면 기존 클러스터로 되돌리세요. 교체 시 두 루트를 함께 배포하고 리프를 바꾼 후 기존 루트를 제거하세요. 단계마다 노드를 다시 시작해 재연결하세요.

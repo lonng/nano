@@ -73,6 +73,7 @@ order: 10
 | `WithRemoteServiceRoute(route cluster.RemoteServiceRoute)` | 隨機選取 | 用於有狀態分片的決定性自訂 Domain 節點選取函式。 |
 | `WithRPCTimeout(d time.Duration)` | `10s` | 跨節點 gRPC 呼叫的 Context 逾時上限（`<= 0` 代表停用逾時）。 |
 | `WithGRPCOptions(opts ...grpc.DialOption)` | 非加密憑證 | 僅影響向外連線，不保護 gRPC 伺服器。 |
+| `WithClusterMTLS(caFile, certFile, keyFile string)` | 關閉 | 叢集 RPC 雙向驗證；傳入三個 PEM 檔。 [TLS 1.3](./transports_and_security.md) |
 | `WithOnMemberRemoved(fn func(member cluster.Member))` | `nil` | 當對等節點註銷或心跳逾時時，於 Seed 節點觸發的回呼函式。 |
 | `WithDiscovery(d cluster.Discovery)` | 內建 Seed | 接入外部服務探索實作（etcd、Consul、NATS、Kubernetes）。 |
 

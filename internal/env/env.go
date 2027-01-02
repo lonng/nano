@@ -30,8 +30,6 @@ import (
 
 	"github.com/nano-ecosystem/nano/codec"
 	"github.com/nano-ecosystem/nano/session"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 )
 
 var (
@@ -92,9 +90,6 @@ var (
 
 	// Codec encodes and decodes handler message payloads.
 	Codec codec.Codec
-
-	// GRPCOptions holds the dial options used for inter-node gRPC connections.
-	GRPCOptions = []grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}
 )
 
 func init() {

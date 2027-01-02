@@ -96,11 +96,19 @@ func WithSeed() Option {
 }
 
 // WithGRPCOptions appends additional gRPC dial options used for inter-node
-// cluster communication.
+// cluster communication. It cannot be combined with WithClusterMTLS.
 func WithGRPCOptions(opts ...grpc.DialOption) Option {
-	return func(_ *cluster.Options) {
-		env.GRPCOptions = append(env.GRPCOptions, opts...)
+	return func(opt *cluster.Options) {
+		opt.GRPCOptions = append(opt.GRPCOptions, opts...)
 	}
+}
+
+// WithClusterMTLS requires TLS 1.3 mutual authentication for all inter-node
+// gRPC traffic, independently of WithTLS. Use a dedicated PEM CA bundle and
+// a key pair valid for both server and client authentication. The leaf must
+// cover this node's service host. Restart the node to reload credentials.
+func WithClusterMTLS(caFile, certFile, keyFile string) Option {
+	return func(opt *cluster.Options) { opt.SetClusterMTLS(caFile, certFile, keyFile) }
 }
 
 // WithComponent registers a single Component and its options directly on the

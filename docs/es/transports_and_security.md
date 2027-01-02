@@ -120,4 +120,17 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 
 - **Expulsión automática por inicio de sesión duplicado**: Activa `nano.WithSingleSession("duplicate login")` para que, al vincular un UID que ya está conectado en el nodo, se expulsen automáticamente las sesiones anteriores con una trama `packet.Kick` a nivel de protocolo (`{"reason":"duplicate login"}`).
 - **Expulsión manual**: Llama a `s.Kick("maintenance")` sobre una sesión concreta, o utiliza `node.SessionsByUID(uid)` y `node.KickByUID(uid, "account suspended")` en un nodo Edge o Unified.
-- `WithTLS` protege la entrada de clientes. Por defecto, gRPC entre nodos usa texto plano. `WithGRPCOptions` solo afecta a las conexiones salientes y no exige autenticación de clientes en el servidor. Restringe los puertos internos a redes de confianza. [mTLS entre nodos](https://github.com/nano-ecosystem/nano/issues/273) está previsto.
+- gRPC entre nodos usa texto plano por defecto. Activa `WithClusterMTLS` en **todos** los Seed, Edge y Domain para usar TLS 1.3 mutuo en el descubrimiento de pares, los envíos inversos y las llamadas entre nodos. `WithTLS` solo protege la entrada de clientes. No combines mTLS con `WithGRPCOptions`.
+
+### gRPC mTLS (v0.13+)
+
+Usa una CA exclusiva y una clave y cadena PEM por nodo (primero la hoja, con usos de cliente y servidor). Anuncia un `host:port` local concreto cuyo DNS o IP coincida con el SAN. El registro comprueba el host, no el rol ni el puerto. Usa nombres DNS distintos en producción; evita direcciones comodín. Protege el servicio de descubrimiento y los diagnósticos HTTP por separado.
+
+```go
+nano.Listen("seed-1.internal:24560",
+    nano.WithSeed(),
+    nano.WithClusterMTLS("/run/nano/ca.pem", "/run/nano/node.pem", "/run/nano/node.key"),
+)
+```
+
+Comprueba `clusterMTLS: true` en `/stats` y prueba una solicitud y un envío inverso. No se permite mezclar modos. Valida un clúster seguro aparte antes de drenar el anterior y cambiar el tráfico. Para revertir, vuelve al anterior. Para rotar certificados, distribuye ambas raíces, cambia las hojas y retira la raíz antigua. Reinicia los nodos en cada fase para renovar las conexiones.

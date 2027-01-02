@@ -262,7 +262,11 @@ describe('Development and deployment workflows', () => {
       expect(cli).toContain('go test ./...');
       expect(ops).toContain('make e2e-examples-cluster');
       expect(ops).toContain('nano-client-go/releases/tag/');
-      for (const issue of [273, 275, 277, 280]) {
+      expect(cli).toContain('nano dev --mtls');
+      expect(cli).toContain('--mtls-reset');
+      expect(ops).toContain('WithClusterMTLS');
+      expect(ops).toContain('clusterMTLS');
+      for (const issue of [275, 277, 280]) {
         expect(ops).toContain(`https://github.com/nano-ecosystem/nano/issues/${issue}`);
       }
     }
