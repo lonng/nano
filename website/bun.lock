@@ -6,7 +6,7 @@
       "name": "nano-website",
       "dependencies": {
         "@astrojs/markdown-remark": "^7.3.0",
-        "@fontsource-variable/figtree": "^5.3.0",
+        "@fontsource-variable/figtree": "^6.0.0",
         "@fontsource-variable/geist-mono": "^5.3.1",
         "@pagefind/default-ui": "^1.5.2",
         "@tailwindcss/vite": "^4.1.15",
@@ -106,7 +106,7 @@
 
     "@emnapi/wasi-threads": ["@emnapi/wasi-threads@2.2.0", "", { "dependencies": { "tslib": "^2.4.0" } }, "sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw=="],
 
-    "@fontsource-variable/figtree": ["@fontsource-variable/figtree@5.3.1", "", {}, "sha512-TIXA8zIYPrUg5Vk3dNvKxRcQdUxx8rXs4UWPg6/YCb1C5WhxQjsVc9KUMRAtyjiD1+Q7MZi13/34AbGTJWkiLw=="],
+    "@fontsource-variable/figtree": ["@fontsource-variable/figtree@6.0.0", "", {}, "sha512-fJjZUuNjKa3b/zyJzZC6+47M28sVtfJbaQjHziDSazPwhd+YpV9M967ygkPwVSvm6KHoZWBLG1aOruprrYh2Iw=="],
 
     "@fontsource-variable/geist-mono": ["@fontsource-variable/geist-mono@5.3.1", "", {}, "sha512-v56FPkAweNYp/9XlfU2pTs+8nDAKDuP8VGyXty/95BDJjEuGftAY7sWQ58C7iQF2MXM4rL2zGlpzPDIEGJWebw=="],
 

@@ -11,7 +11,7 @@
   },
   "dependencies": {
     "@astrojs/markdown-remark": "^7.3.0",
-    "@fontsource-variable/figtree": "^5.3.0",
+    "@fontsource-variable/figtree": "^6.0.0",
     "@fontsource-variable/geist-mono": "^5.3.1",
     "@pagefind/default-ui": "^1.5.2",
     "@tailwindcss/vite": "^4.1.15",
