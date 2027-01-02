@@ -175,6 +175,7 @@ type Handler struct {
 	middlewares []pipeline.Middleware
 	metrics     Metrics
 	currentNode *Node
+	serverDone  <-chan struct{}
 }
 
 // NewHandler creates a Handler bound to currentNode and an optional
@@ -186,6 +187,7 @@ func NewHandler(currentNode *Node, p pipeline.Pipeline) *Handler {
 		remoteServices: make(map[string][]*clusterpb.MemberInfo),
 		pipeline:       p,
 		currentNode:    currentNode,
+		serverDone:     env.Done(),
 	}
 }
 
@@ -339,7 +341,7 @@ func (h *Handler) handle(conn net.Conn) {
 	a := newAgent(conn, h.pipeline, h.remoteProcess, h.callProcess)
 	h.currentNode.storeSession(a.session)
 
-	go a.write()
+	go a.write(h.serverDone)
 
 	if env.Debug {
 		log.Println(fmt.Sprintf("New session established: %s", a.String()))
