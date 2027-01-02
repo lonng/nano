@@ -22,6 +22,7 @@ package session
 
 import (
 	"errors"
+	"maps"
 	"net"
 	"testing"
 )
@@ -228,4 +229,123 @@ func TestSessionKick(t *testing.T) {
 		t.Fatalf("unexpected kick state: kicked=%v closed=%v reason=%q",
 			kickable.kicked, kickable.closed, kickable.reason)
 	}
+}
+
+type controlledSyncEntity struct {
+	closeOnlyEntity
+	sync func(int64, map[string]any) error
+}
+
+func (e *controlledSyncEntity) Sync(uid int64, data map[string]any) error {
+	return e.sync(uid, data)
+}
+
+func TestSyncKeepsInFlightMutationsDirty(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		mutate func(*Session)
+	}{
+		{"Set", func(s *Session) { s.Set("role", "knight") }},
+		{"Delete", func(s *Session) { s.Delete("role") }},
+		{"Bind", func(s *Session) { _ = s.Bind(42) }},
+		{"Restore", func(s *Session) { s.Restore(map[string]any{"rank": 3}) }},
+		{"Clear", func(s *Session) { s.Clear() }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ent := &controlledSyncEntity{}
+			s := New(ent)
+			s.Set("role", "mage")
+
+			var calls int
+			ent.sync = func(uid int64, data map[string]any) error {
+				calls++
+				if calls == 1 {
+					// Mutate after snapshot capture but before its acknowledgement.
+					tc.mutate(s)
+				} else if uid != s.UID() || !maps.Equal(data, s.State()) {
+					t.Errorf("stale retry: uid=%d data=%v", uid, data)
+				}
+				return nil
+			}
+			for range 3 {
+				if err := s.SyncIfDirty(); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if calls != 2 {
+				t.Fatalf("sync calls = %d, want 2 (original and follow-up)", calls)
+			}
+		})
+	}
+}
+
+func TestSyncOlderCompletionDoesNotHideNewerState(t *testing.T) {
+	ent := &controlledSyncEntity{}
+	s := New(ent)
+	s.Set("turn", 1)
+	started, release := make(chan struct{}), make(chan struct{})
+	var applied int
+	ent.sync = func(_ int64, data map[string]any) error {
+		turn := data["turn"].(int)
+		if turn == 1 {
+			close(started)
+			<-release
+		}
+		applied = turn
+		return nil
+	}
+	done := make(chan error, 1)
+	go func() { done <- s.Sync() }()
+	<-started
+	s.Set("turn", 2)
+	err := s.SyncIfDirty()
+	close(release)
+	if firstErr := <-done; firstErr != nil || err != nil {
+		t.Fatalf("sync errors: first=%v second=%v", firstErr, err)
+	}
+	if err := s.SyncIfDirty(); err != nil {
+		t.Fatal(err)
+	}
+	if applied != 2 {
+		t.Fatalf("last applied turn = %d, want 2", applied)
+	}
+}
+
+func TestSyncRetriesFailure(t *testing.T) {
+	offline := errors.New("offline")
+	attempts := 0
+	s := New(&controlledSyncEntity{sync: func(_ int64, _ map[string]any) error {
+		attempts++
+		if attempts == 1 {
+			return offline
+		}
+		return nil
+	}})
+	s.Set("ready", true)
+	if err := s.SyncIfDirty(); !errors.Is(err, offline) {
+		t.Fatalf("first sync error = %v, want %v", err, offline)
+	}
+	for range 2 {
+		if err := s.SyncIfDirty(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if attempts != 2 {
+		t.Fatalf("attempts = %d, want 2", attempts)
+	}
+}
+
+func BenchmarkSessionSyncIfDirty(b *testing.B) {
+	s := New(&syncableEntity{})
+	b.Run("clean", func(b *testing.B) {
+		for b.Loop() {
+			_ = s.SyncIfDirty()
+		}
+	})
+	b.Run("set-and-sync", func(b *testing.B) {
+		for b.Loop() {
+			s.Set("room", "lobby")
+			_ = s.SyncIfDirty()
+		}
+	})
 }

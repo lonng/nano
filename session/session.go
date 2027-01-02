@@ -96,7 +96,10 @@ type Session struct {
 	router   *Router
 	ctx      context.Context
 	cancel   context.CancelFunc
-	dirty    atomic.Bool
+	// Compare revisions instead of clearing a flag when a potentially slow
+	// Sync returns. These counters are local; they never travel on the wire.
+	revision atomic.Uint64
+	synced   atomic.Uint64
 }
 
 // New creates and returns a new Session backed by entity with a globally unique
@@ -225,7 +228,7 @@ func (s *Session) Bind(uid int64) error {
 
 	oldUID := atomic.SwapInt64(&s.uid, uid)
 	if oldUID != uid {
-		s.dirty.Store(true)
+		s.revision.Add(1)
 		Lifetime.Bind(s, oldUID, uid)
 	}
 	return nil
@@ -265,15 +268,17 @@ func (s *Session) Sync() error {
 	if s.entity == nil {
 		return nil
 	}
-	syncer, ok := s.entity.(Syncer)
-	if !ok {
-		s.dirty.Store(false)
-		return nil
+	// Capture the revision before reading either field. An intervening
+	// mutation may cause a redundant sync, but cannot be acknowledged early.
+	rev := s.revision.Load()
+	if syncer, ok := s.entity.(Syncer); ok {
+		if err := syncer.Sync(s.UID(), s.State()); err != nil {
+			return err
+		}
 	}
-	if err := syncer.Sync(s.UID(), s.State()); err != nil {
-		return err
-	}
-	s.dirty.Store(false)
+	// Record the last completion, not a high-water mark: if an older
+	// snapshot finishes last, the next dirty check must resend current state.
+	s.synced.Store(rev)
 	return nil
 }
 
@@ -281,7 +286,7 @@ func (s *Session) Sync() error {
 // changed since the last successful Sync or MarkClean call. Cluster dispatch
 // calls this automatically after handlers complete.
 func (s *Session) SyncIfDirty() error {
-	if s == nil || !s.dirty.Load() {
+	if s == nil || s.revision.Load() == s.synced.Load() {
 		return nil
 	}
 	return s.Sync()
@@ -290,7 +295,7 @@ func (s *Session) SyncIfDirty() error {
 // MarkClean clears the session's dirty flag without performing a remote sync.
 func (s *Session) MarkClean() {
 	if s != nil {
-		s.dirty.Store(false)
+		s.synced.Store(s.revision.Load())
 	}
 }
 
@@ -306,7 +311,7 @@ func (s *Session) Delete(key string) {
 
 	if _, exists := s.data[key]; exists {
 		delete(s.data, key)
-		s.dirty.Store(true)
+		s.revision.Add(1)
 	}
 }
 
@@ -316,7 +321,7 @@ func (s *Session) Set(key string, value any) {
 	defer s.Unlock()
 
 	s.data[key] = value
-	s.dirty.Store(true)
+	s.revision.Add(1)
 }
 
 // Has reports whether key exists in the session store.
@@ -423,7 +428,7 @@ func (s *Session) Restore(data map[string]any) {
 	} else {
 		s.data = maps.Clone(data)
 	}
-	s.dirty.Store(true)
+	s.revision.Add(1)
 }
 
 // Clear resets the bound UID to 0 and removes all entries from the session
@@ -434,5 +439,5 @@ func (s *Session) Clear() {
 
 	atomic.StoreInt64(&s.uid, 0)
 	s.data = make(map[string]any)
-	s.dirty.Store(true)
+	s.revision.Add(1)
 }
