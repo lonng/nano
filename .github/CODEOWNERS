@@ -1,0 +1,12 @@
+# Route changes to the build, release and trust boundary to the project lead.
+# Keep this list in sync with MAINTAINERS.md; never assign unconfirmed reviewers.
+/.github/ @lonng
+/SECURITY.md @lonng
+/MAINTAINERS.md @lonng
+/go.mod @lonng
+/go.sum @lonng
+/website/package.json @lonng
+/website/bun.lock @lonng
+/website/wrangler.jsonc @lonng
+Dockerfile @lonng
+Dockerfile.tmpl @lonng
