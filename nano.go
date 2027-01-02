@@ -26,8 +26,6 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
-	"sync"
-	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -37,11 +35,6 @@ import (
 	"github.com/nano-ecosystem/nano/internal/log"
 	"github.com/nano-ecosystem/nano/internal/runtime"
 	"github.com/nano-ecosystem/nano/scheduler"
-)
-
-var (
-	running      int32
-	shutdownOnce sync.Once
 )
 
 // Version is the current release version of Nano.
@@ -59,10 +52,13 @@ var app = &struct {
 // When none of WithSeed, WithSeedAddr, WithDiscovery, or WithClientAddr is
 // provided, Listen runs in unified mode and accepts client connections on addr.
 func Listen(addr string, opts ...Option) {
-	if atomic.AddInt32(&running, 1) != 1 {
+	release := env.BeginRun()
+	if release == nil {
 		log.Println("Nano is already running")
 		return
 	}
+
+	defer release()
 
 	app.name = strings.TrimLeft(filepath.Base(os.Args[0]), "/")
 	app.startAt = time.Now()
@@ -96,6 +92,7 @@ func Listen(addr string, opts ...Option) {
 	}
 	if err := node.Startup(); err != nil {
 		log.Fatalf("Node startup failed: %v", err)
+		return
 	}
 	runtime.CurrentNode = node
 
@@ -119,29 +116,34 @@ func Listen(addr string, opts ...Option) {
 			app.name, node.ServiceAddr))
 	}
 
-	go scheduler.Run()
 	sg := make(chan os.Signal, 1)
 	signal.Notify(sg, syscall.SIGINT, syscall.SIGQUIT, syscall.SIGTERM)
+	defer signal.Stop(sg)
+
+	// Shutdown can be requested during startup. Close must not race ahead
+	// of Run and leave a scheduler behind for the next server.
+	started := make(chan struct{})
+	go scheduler.Run()
+	scheduler.Post(func() { close(started) })
+	<-started
 
 	select {
-	case <-env.Die:
+	case <-env.Done():
 		log.Println("Nano server received shutdown request")
 	case s := <-sg:
+		Shutdown()
 		log.Println("Nano server received signal:", s)
 	}
 
 	log.Println("Stopping Nano server...")
 
 	node.Shutdown()
-	runtime.CurrentNode = nil
 	scheduler.Close()
-	atomic.StoreInt32(&running, 0)
+	runtime.CurrentNode = nil
 }
 
 // Shutdown signals a running Nano server started by Listen to stop gracefully.
-// Calling Shutdown more than once is safe and has no additional effect.
+// Calling Shutdown repeatedly or while no server is running is a no-op.
 func Shutdown() {
-	shutdownOnce.Do(func() {
-		close(env.Die)
-	})
+	env.Shutdown()
 }

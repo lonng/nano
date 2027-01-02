@@ -36,9 +36,6 @@ var (
 	// Wd is the absolute working directory captured at server startup.
 	Wd string
 
-	// Die is closed to trigger graceful server shutdown.
-	Die chan bool
-
 	// Heartbeat is the interval for client heartbeats and cluster keepalives.
 	Heartbeat time.Duration
 
@@ -93,7 +90,6 @@ var (
 )
 
 func init() {
-	Die = make(chan bool)
 	Heartbeat = 30 * time.Second
 	Debug = false
 	CheckOrigin = func(_ *http.Request) bool { return true }
