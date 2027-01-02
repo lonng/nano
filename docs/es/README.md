@@ -19,21 +19,125 @@
 [license-badge]: https://img.shields.io/badge/license-MIT-blue.svg
 [license-url]: ../../LICENSE
 
-Nano es un framework de red ligero y de alto rendimiento para servidores de videojuegos en Go. Ofrece una arquitectura limpia basada en componentes, un protocolo binario compacto en red, concurrencia vinculada a componentes diseñada para el éxito (*pit-of-success*) y soporte integrado para clústeres distribuidos con gRPC, para que puedas centrarte en la jugabilidad y la lógica de aplicación en lugar de escribir código repetitivo de red.
+Nano es un framework de red ligero y de alto rendimiento para servidores de videojuegos en Go. Combina una CLI oficial para desarrolladores (`nano`), un modelo limpio basado en componentes, un entramado binario compacto en red, concurrencia vinculada a componentes diseñada para el éxito (*pit-of-success*) y soporte integrado para clústeres gRPC, para que puedas pasar de cero a un servidor de videojuegos en ejecución —de un solo proceso o multinodo— en cuestión de segundos.
 
 La documentación completa está disponible en línea en **[nanogg.dev](https://nanogg.dev)** y en [`docs/es/`](./get_started.md) en seis idiomas.
 
-Nano es ideal para videojuegos multijugador en tiempo real, juegos sociales, servidores de juegos móviles y servicios WebSocket interactivos de cualquier escala.
-
 Únete a la comunidad en [Discord](https://discord.gg/eHEDrBH5PV) o [Reddit](https://www.reddit.com/r/nanolabs/).
+
+## Requisitos
+
+- Go 1.26 o superior
+
+## Inicio rápido con la CLI de `nano`
+
+### 1. Instala la CLI de `nano`
+
+Instálala con Go:
+
+```bash
+go install github.com/nano-ecosystem/nano/cmd/nano@latest
+```
+
+O descarga un binario precompilado para macOS, Linux o Windows desde [GitHub Releases](https://github.com/nano-ecosystem/nano/releases). Verifica tu entorno con:
+
+```bash
+nano doctor
+```
+
+### 2. Inicializa un proyecto desde una plantilla
+
+Genera un proyecto listo para ejecutarse con `nano.yaml`, componentes iniciales y pruebas unitarias:
+
+```bash
+# Servidor Unified de un solo proceso (predeterminado: TCP + WebSocket en un mismo puerto)
+nano init mygame
+
+# O una topología de clúster distribuido Seed + Edge + Domain
+nano init mygame -t cluster -m github.com/acme/mygame
+
+# O un servidor interactivo de chat WebSocket con interfaz de navegador
+nano init mygame -t ws-chat
+```
+
+### 3. Comienza a desarrollar con `nano dev`
+
+```bash
+cd mygame
+go mod tidy
+nano dev
+```
+
+`nano dev` lee `nano.yaml`, inicia cada nodo en orden de dependencia (`seed` → `domain` → `edge` / `unified`), inyecta `NANO_SEED_ADDR`, espera a que las sondas de salud `/readyz` respondan correctamente y recompila y reinicia los nodos automáticamente cuando editas archivos `.go`.
+
+### 4. Haz crecer e inspecciona tu topología
+
+```bash
+# Genera un nuevo componente + prueba unitaria con nanotest
+nano add component Match
+
+# Agrega un nuevo nodo Domain y regístralo en nano.yaml
+nano add node match -r domain
+
+# Inspecciona /healthz, /readyz, roles y /stats en vivo en todos los nodos
+nano stats --watch
+```
+
+Consulta la [guía de Nano CLI](./cli.md) para ver todos los comandos (`init`, `add`, `dev`, `stats`, `proto`, `template`, `doctor`, `completion`).
+
+> **¿Usas Nano directamente como biblioteca de Go?** Agrégalo a un módulo existente con `go get github.com/nano-ecosystem/nano`.
+
+## Escritura de componentes
+
+Una vez que `nano init` genera la estructura de tu servidor, puedes concentrarte únicamente en la lógica de tus componentes. Los manejadores usan una firma canónica de Go de 3 argumentos: devolver `(*Resp, error)` responde automáticamente usando el ID de mensaje de solicitud inmutable transportado en `ctx`, y `OnSessionClosed` se ejecuta en el propio carril del planificador del componente sin necesidad de bloqueos:
+
+```go
+type Room struct {
+	component.Base
+	group *nano.Group
+}
+
+func (r *Room) OnSessionClosed(s *session.Session) {
+	_ = r.group.Leave(s)
+}
+
+func (r *Room) Join(_ context.Context, s *session.Session, _ []byte) (*JoinResp, error) {
+	if err := s.Bind(s.ID()); err != nil {
+		return nil, err
+	}
+	if err := r.group.Add(s); err != nil {
+		return nil, err
+	}
+	return &JoinResp{Members: r.group.Count()}, nil
+}
+```
+
+### E/S asíncrona y llamadas transparentes a la ubicación
+
+Mantén las operaciones de E/S bloqueantes (consultas a bases de datos, llamadas HTTP externas) fuera de los carriles serie mediante `scheduler.Async`: `.Then(...)` reanuda la ejecución en el **mismo carril exacto del planificador de origen** sin mutex manuales ni seguimiento manual de MID. Invoca otro componente mediante `s.Call(ctx, "Service.Method", req, &resp)`: se despacha localmente en el mismo carril en modo Unified o de forma transparente sobre gRPC en un clúster distribuido:
+
+```go
+func (m *PlayerManager) Login(ctx context.Context, s *session.Session, req *LoginReq) error {
+	scheduler.Async(ctx, func(ctx context.Context) (*Player, error) {
+		return db.QueryPlayer(ctx, req.PlayerID)
+	}).Then(func(player *Player, err error) error {
+		if err != nil {
+			return err // se enruta automáticamente a nano.WithErrorHandler en este carril
+		}
+		m.players[player.ID] = player
+		return s.Respond(ctx, &LoginResp{Player: player})
+	})
+	return nil
+}
+```
 
 ## Características principales
 
+- **Flujo de desarrollo centrado en la CLI (`nano`)**: Impulsada por Cobra (`spf13/cobra`) con autocompletado de shell; crea proyectos Unified o en clúster (`nano init`), genera componentes y nodos (`nano add`), orquesta topologías locales multinodo con control de disponibilidad `/readyz` y recarga en caliente (`nano dev`), e inspecciona `/stats` en vivo (`nano stats`).
 - **Arquitectura basada en componentes**: Agrupa manejadores en componentes reutilizables con hooks de ciclo de vida (`Init`, `AfterInit`, `BeforeShutdown`, `Shutdown`), limpieza de desconexión en el mismo carril (`component.SessionCloser`), middlewares envolventes conscientes del contexto (`WithMiddleware`), gestión unificada de errores (`WithErrorHandler`) y descubrimiento automático de rutas por reflexión con firma canónica de 3 argumentos.
 - **Concurrencia diseñada para el éxito y planificación en 4 niveles**: Ejecuta manejadores secuencialmente en una única goroutine principal de lógica reiniciable (`scheduler.Global()`) de forma predeterminada —eliminando la contención de bloqueos en la lógica del juego—, o escala componentes mediante carriles dedicados (`component.WithDedicatedScheduler()`), carriles serie por clave (`component.WithKeyedScheduler`, `WithUIDScheduler`, `WithSessionScheduler`) o concurrencia sin estado (`component.WithConcurrent()`), respaldados por `scheduler.Async`/`Result`, `scheduler.KeyedQueue[K]` y `scheduler.Actor[K, S]`.
 - **Transportes flexibles y gobernanza**: Soporte nativo para TCP puro (sin cifrar y con TLS mediante `WithTLS`), WebSocket (`WithWebSocket`), multiplexación TCP+WebSocket en un solo puerto (`WithHybridTransport`), transporte `cluster.Transport` intercambiable (para KCP/QUIC), límites de conexiones (`WithMaxConnections`), tiempos de espera de handshake y filtrado de IP.
 - **Unified Node Architecture y clúster integrado**: Ejecuta todos los roles dentro de un único proceso **Unified** sin sobrecarga RPC, o escala horizontalmente a través de nodos **Seed** (o `cluster.Discovery` intercambiable), **Edge** y **Domain** sobre gRPC —con `s.Call` transparente a la ubicación, `s.Notify` de disparo y olvido, sincronización automática de sesiones modificadas (`s.SyncIfDirty` / `s.Sync`), enrutamiento persistente de sesiones, envíos masivos por lotes entre nodos Edge y expulsión iniciada por el servidor con `s.Kick`.
-- **CLI oficial (`nano`)**: Basada en Cobra (`spf13/cobra`) con autocompletado de shell; crea proyectos Unified o en clúster (`nano init`), genera componentes y nodos (`nano add`), ejecuta topologías locales multinodo con control de disponibilidad `/readyz` y recarga en caliente (`nano dev`), e inspecciona `/stats` en vivo (`nano stats`).
 - **Códecs, pipelines y observabilidad intercambiables**: Incluye Protocol Buffers (`codec.Protobuf()`, predeterminado) y JSON (`codec.JSON()`) mediante `nano.WithCodec`, compresión de diccionario de rutas con control de versiones, grupos de sesiones para difusión multicast/broadcast agrupada, pipelines de entrada y salida conscientes del contexto, hooks de métricas (`WithMetrics`) y sondas `/healthz` / `/readyz` / `/stats` (`WithHealthAddr`).
 
 ## Visión general de la arquitectura
@@ -43,130 +147,6 @@ Nano separa con claridad el entramado de transporte, los pipelines de mensajes, 
 ![Arquitectura de Nano](../../media/architecture.svg)
 
 Un servidor Nano está compuesto por uno o más [componentes](./get_started.md#componente). Cada componente expone métodos manejadores accesibles mediante rutas `<Componente>.<Manejador>`. Cuando un cliente envía una solicitud o notificación, Nano decodifica el paquete, ejecuta los hooks del pipeline de entrada, deserializa la carga útil mediante el `codec.Codec` configurado y despacha la llamada al carril del planificador del componente de destino o la reenvía por gRPC a un nodo Domain remoto.
-
-Los manejadores utilizan una firma canónica de Go de 3 argumentos:
-
-- `ctx context.Context`: transporta la `*session.Session`, el ID de mensaje de solicitud inmutable (`session.MIDFromContext`), la ruta (`session.RouteFromContext`) y el `scheduler.Scheduler` activo, y se cancela automáticamente cuando se cierra la sesión.
-- `s *session.Session`: representa al cliente conectado y almacena estado por conexión seguro para concurrencia.
-- `req *PayloadType` o `raw []byte`: la carga útil deserializada de la solicitud o los bytes sin procesar recibidos de la red.
-
-Devuelve `(*Resp, error)` desde un manejador para responder automáticamente usando el ID de mensaje inmutable en `ctx`, o responde explícitamente con `s.Respond(ctx, payload)`. Envía eventos iniciados por el servidor con `s.Push("eventName", payload)`, invoca servicios locales o remotos de forma transparente con `s.Call(ctx, "Service.Method", req, &resp)` o `s.Notify("Service.Method", payload)`, o desconecta de forma ordenada con `s.Kick("reason")`.
-
-## Requisitos
-
-- Go 1.26 o superior
-
-## Instalación
-
-Instala la biblioteca de Go:
-
-```bash
-go get github.com/nano-ecosystem/nano
-```
-
-De forma opcional, instala la CLI oficial `nano` para inicializar proyectos, orquestar clústeres locales multinodo (`nano dev`) e inspeccionar `/stats` en vivo (`nano stats`):
-
-```bash
-go install github.com/nano-ecosystem/nano/cmd/nano@latest
-nano init --template cluster --module github.com/acme/mygame mygame
-cd mygame && go mod tidy && nano dev
-```
-
-Consulta la [guía de Nano CLI](./cli.md) para ver todos los comandos (`init`, `add`, `dev`, `stats`, `proto`, `template`, `doctor`).
-
-## Inicio rápido
-
-```go
-package main
-
-import (
-	"context"
-	"net/http"
-	"strings"
-
-	"github.com/nano-ecosystem/nano"
-	"github.com/nano-ecosystem/nano/codec"
-	"github.com/nano-ecosystem/nano/component"
-	"github.com/nano-ecosystem/nano/session"
-)
-
-type (
-	Room struct {
-		component.Base
-		group *nano.Group
-	}
-
-	UserMessage struct {
-		Name    string `json:"name"`
-		Content string `json:"content"`
-	}
-
-	JoinResponse struct {
-		Code   int    `json:"code"`
-		Result string `json:"result"`
-	}
-)
-
-func NewRoom() *Room {
-	return &Room{group: nano.NewGroup("room")}
-}
-
-// OnSessionClosed se ejecuta en el propio carril del planificador de Room cuando un cliente se desconecta.
-func (r *Room) OnSessionClosed(s *session.Session) {
-	_ = r.group.Leave(s)
-}
-
-func (r *Room) Join(_ context.Context, s *session.Session, _ []byte) (*JoinResponse, error) {
-	if err := s.Bind(s.ID()); err != nil {
-		return nil, err
-	}
-	if err := r.group.Add(s); err != nil {
-		return nil, err
-	}
-	return &JoinResponse{Result: "success"}, nil
-}
-
-func (r *Room) Message(_ context.Context, _ *session.Session, msg *UserMessage) error {
-	return r.group.Broadcast("onMessage", msg)
-}
-
-func main() {
-	nano.Listen(":3250",
-		nano.WithWebSocket(),
-		nano.WithWSPath("/nano"),
-		nano.WithCheckOrigin(func(_ *http.Request) bool { return true }),
-		nano.WithCodec(codec.JSON()),
-		nano.WithComponent(
-			NewRoom(),
-			component.WithName("room"),
-			component.WithNameFunc(strings.ToLower),
-		),
-	)
-}
-```
-
-### Gestión de trabajo asíncrono
-
-Mantén las operaciones de E/S bloqueantes (como consultas a bases de datos o llamadas HTTP externas) fuera de los carriles serie del planificador. Lanza trabajo asíncrono con `scheduler.Async` y reanuda la ejecución en el **mismo carril exacto del planificador de origen** con `.Then(...)` —sin goroutines manuales, mutex ni gestión manual de MID:
-
-```go
-func (m *PlayerManager) Login(ctx context.Context, s *session.Session, req *LoginRequest) error {
-	scheduler.Async(ctx, func(ctx context.Context) (*Player, error) {
-		return db.QueryPlayer(ctx, req.PlayerID)
-	}).Then(func(player *Player, err error) error {
-		if err != nil {
-			return err // se enruta automáticamente a nano.WithErrorHandler en este carril
-		}
-		m.players[player.ID] = player
-		return s.Respond(ctx, &LoginResponse{Player: player})
-	})
-	return nil
-}
-```
-
-### Clúster distribuido
-
-Nano implementa la **Unified Node Architecture** (`Unified`, `Seed`, `Edge`, `Domain`). Comienza con un único proceso **Unified** y escala horizontalmente separando nodos de entrada **Edge** con estado y nodos de servicio **Domain** sobre gRPC sin reescribir los manejadores de componentes: `s.Call` despacha localmente en el carril o de forma remota sobre gRPC con total transparencia, y las mutaciones de sesión se sincronizan automáticamente de vuelta al nodo Edge al finalizar.
 
 Consulta el [ejemplo de chat en clúster distribuido](../../examples/cluster) y el [ejemplo de enrutamiento remoto personalizado](../../examples/customroute) para ver configuraciones completas y ejecutables.
 
@@ -268,11 +248,11 @@ make proto
 
 ```bash
 make bench
-# o directamente:
-go test -v -tags benchmark ./benchmark/io
+# o el benchmark heredado de E/S de red:
+make bench-io
 ```
 
-## Soporte para AI y Agentes
+## Soporte para IA y agentes
 
 Nano está diseñado para ser amigable con agentes de IA tanto para desarrolladores de aplicaciones como para colaboradores del repositorio:
 

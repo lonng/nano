@@ -19,21 +19,125 @@
 [license-badge]: https://img.shields.io/badge/license-MIT-blue.svg
 [license-url]: ../../LICENSE
 
-Nano 是一个轻量级、高性能的 Go 游戏服务器网络框架。它提供清晰的组件化架构、紧凑的二进制通信协议、开箱即无竞态（Pit-of-Success）的组件级并发调度以及内置的 gRPC 分布式集群能力，让你专注于玩法与业务逻辑，而无需反复编写繁琐的网络底层代码。
+Nano 是一个轻量级、高性能的 Go 游戏服务器网络框架。它融合了官方开发者 CLI（`nano`）、清晰的组件模型、紧凑的二进制通信分帧、开箱即无竞态（Pit-of-Success）的组件级并发调度以及内置的 gRPC 分布式集群能力——让你在几秒钟内从零启动可运行的单进程或多节点游戏服务器。
 
 完整在线文档请访问 **[nanogg.dev](https://nanogg.dev)**，或直接在仓库中阅读 [`docs/zh-CN/`](./get_started.md)（支持六种语言）。
 
-Nano 非常适合实时多人在线游戏、社交游戏、手游后端以及各类规模的交互式 WebSocket 服务。
+欢迎加入社区交流：[Discord](https://discord.gg/eHEDrBH5PV) 或 [Reddit](https://www.reddit.com/r/nanolabs/)。
 
-欢迎加入社区交流：[Discord](https://discord.gg/eHEDrBH5PV) | [Reddit](https://www.reddit.com/r/nanolabs/)
+## 环境要求
+
+- Go 1.26 或更高版本
+
+## 使用 `nano` CLI 快速上手
+
+### 1. 安装 `nano` CLI
+
+使用 Go 安装：
+
+```bash
+go install github.com/nano-ecosystem/nano/cmd/nano@latest
+```
+
+也可以前往 [GitHub Releases](https://github.com/nano-ecosystem/nano/releases) 下载适用于 macOS、Linux 或 Windows 的预编译二进制文件。安装完成后，运行以下命令检查开发环境：
+
+```bash
+nano doctor
+```
+
+### 2. 从模板初始化项目
+
+一键生成包含 `nano.yaml`、入门组件与单元测试的可运行项目：
+
+```bash
+# 单进程 Unified 服务器（默认模板 — 单端口同时支持 TCP + WebSocket）
+nano init mygame
+
+# 或分布式 Seed + Edge + Domain 集群拓扑
+nano init mygame -t cluster -m github.com/acme/mygame
+
+# 或内置浏览器界面的交互式 WebSocket 聊天服务器
+nano init mygame -t ws-chat
+```
+
+### 3. 使用 `nano dev` 开启开发
+
+```bash
+cd mygame
+go mod tidy
+nano dev
+```
+
+`nano dev` 会读取 `nano.yaml`，按依赖顺序（`seed` → `domain` → `edge` / `unified`）拉起各个节点，自动注入 `NANO_SEED_ADDR`，等待 `/readyz` 健康检查就绪，并在你修改 `.go` 文件时自动重新编译并重启对应节点。
+
+### 4. 扩展并观测你的拓扑
+
+```bash
+# 生成新组件及配套的 nanotest 单元测试
+nano add component Match
+
+# 添加新的 Domain 节点并自动注册到 nano.yaml
+nano add node match -r domain
+
+# 实时查看所有节点的 /healthz、/readyz、角色及 /stats 指标
+nano stats --watch
+```
+
+查看 [Nano CLI 指南](./cli.md) 了解全部命令（`init`、`add`、`dev`、`stats`、`proto`、`template`、`doctor`、`completion`）。
+
+> **想直接以 Go 库的形式集成 Nano？** 在已有模块中运行 `go get github.com/nano-ecosystem/nano` 即可。
+
+## 编写组件
+
+使用 `nano init` 生成项目骨架后，你只需专注于组件业务逻辑。处理器采用标准的 Go 三参数签名——返回 `(*Resp, error)` 时会自动使用 `ctx` 携带的不可变请求消息 ID 回复客户端，且 `OnSessionClosed` 会在组件自身的调度车道上无锁执行：
+
+```go
+type Room struct {
+	component.Base
+	group *nano.Group
+}
+
+func (r *Room) OnSessionClosed(s *session.Session) {
+	_ = r.group.Leave(s)
+}
+
+func (r *Room) Join(_ context.Context, s *session.Session, _ []byte) (*JoinResp, error) {
+	if err := s.Bind(s.ID()); err != nil {
+		return nil, err
+	}
+	if err := r.group.Add(s); err != nil {
+		return nil, err
+	}
+	return &JoinResp{Members: r.group.Count()}, nil
+}
+```
+
+### 异步 I/O 与位置透明调用
+
+使用 `scheduler.Async` 将阻塞式 I/O（数据库查询、外部 HTTP 请求）移出串行车道：`.Then(...)` 会自动切回**原发起请求的精确调度车道**继续执行，无需手动加互斥锁或追踪 MID。通过 `s.Call(ctx, "Service.Method", req, &resp)` 调用其他组件——在 Unified 模式下会直接在本地车道分发，在分布式集群中则透明经由 gRPC 转发：
+
+```go
+func (m *PlayerManager) Login(ctx context.Context, s *session.Session, req *LoginReq) error {
+	scheduler.Async(ctx, func(ctx context.Context) (*Player, error) {
+		return db.QueryPlayer(ctx, req.PlayerID)
+	}).Then(func(player *Player, err error) error {
+		if err != nil {
+			return err // 自动在当前调度车道上交由 nano.WithErrorHandler 处理
+		}
+		m.players[player.ID] = player
+		return s.Respond(ctx, &LoginResp{Player: player})
+	})
+	return nil
+}
+```
 
 ## 核心特性
 
+- **CLI 优先的开发工作流（`nano`）**：基于 Cobra（`spf13/cobra`）构建并内置 Shell 自动补全；支持快速初始化 Unified 或集群项目（`nano init`）、生成组件与集群节点（`nano add`）、在本地通过 `/readyz` 就绪门控与热重载编排多节点拓扑（`nano dev`），以及实时查看 `/stats` 状态（`nano stats`）。
 - **组件化架构**：将业务处理函数组织为可复用的组件，提供完整的生命周期钩子（`Init`、`AfterInit`、`BeforeShutdown`、`Shutdown`）、同车道断线清理（`component.SessionCloser`）、上下文感知的环绕式中间件（`WithMiddleware`）、统一错误处理（`WithErrorHandler`）以及基于反射的标准三参数路由自动发现。
 - **开箱即无竞态并发与四级调度**：默认在可重启的单一主逻辑协程（`scheduler.Global()`）上顺序执行处理器——天然消除游戏业务逻辑中的锁竞争；也可按组件灵活扩展为专属串行车道（`component.WithDedicatedScheduler()`）、按 Key 串行车道（`component.WithKeyedScheduler`、`WithUIDScheduler`、`WithSessionScheduler`）或无状态并发执行（`component.WithConcurrent()`），并由 `scheduler.Async`/`Result`、`scheduler.KeyedQueue[K]` 与 `scheduler.Actor[K, S]` 提供支撑。
 - **灵活的传输层与连接治理**：原生支持裸 TCP（明文及通过 `WithTLS` 启用的 TLS）、WebSocket（`WithWebSocket`）、单端口 TCP+WebSocket 混合复用（`WithHybridTransport`）、可插拔 `cluster.Transport`（如 KCP/QUIC），并内置最大连接数限制（`WithMaxConnections`）、握手超时控制与 IP 过滤。
 - **Unified Node 架构与内置分布式集群**：既可在单个零 RPC 开销的 **Unified** 进程内运行全部角色，也可通过 gRPC 水平扩展至 **Seed**（或可插拔 `cluster.Discovery`）、**Edge** 与 **Domain** 节点——支持位置透明的 `s.Call`、单向异步通知 `s.Notify`、自动脏会话同步（`s.SyncIfDirty` / `s.Sync`）、粘性会话路由、跨 Edge 批量推送及服务端主动踢人（`s.Kick`）。
-- **官方 CLI（`nano`）**：基于 Cobra（`spf13/cobra`）构建并内置 Shell 自动补全；支持快速初始化 Unified 或集群项目（`nano init`）、生成组件与集群节点（`nano add`）、在本地通过 `/readyz` 就绪门控与热重载运行多节点拓扑（`nano dev`），以及实时查看 `/stats` 状态（`nano stats`）。
 - **可插拔编解码、管道与可观测性**：通过 `nano.WithCodec` 内置 Protocol Buffers（`codec.Protobuf()`，默认）与 JSON（`codec.JSON()`）编解码器、带版本缓存的路由字典压缩、支持合并组播/广播的会话分组、上下文感知的上下行消息管道、指标采集钩子（`WithMetrics`）以及 `/healthz` / `/readyz` / `/stats` 探针端点（`WithHealthAddr`）。
 
 ## 架构概览
@@ -44,131 +148,7 @@ Nano 将传输层分帧、消息拦截管道、组件级调度器与可选的 gR
 
 一个 Nano 服务器由一个或多个[组件](./get_started.md#组件)构成，每个组件通过 `<Component>.<Handler>` 路由对外暴露处理方法。当客户端发送请求（Request）或通知（Notify）时，Nano 会解码数据包、执行上行管道钩子、通过已配置的 `codec.Codec` 反序列化载荷，并将调用分发至目标组件的调度车道，或通过 gRPC 转发至远端 Domain 节点。
 
-处理器采用标准的 Go 三参数签名：
-
-- `ctx context.Context`：携带 `*session.Session`、不可变的请求消息 ID（`session.MIDFromContext`）、路由（`session.RouteFromContext`）以及当前活跃的 `scheduler.Scheduler`，并在会话关闭时自动取消。
-- `s *session.Session`：代表已连接的客户端会话，保存并发安全的连接级状态数据。
-- `req *PayloadType` 或 `raw []byte`：反序列化后的请求载荷结构体，或原始网络层二进制字节切片。
-
-在处理器中直接返回 `(*Resp, error)` 即可自动使用 `ctx` 中的不可变消息 ID 回复客户端，也可通过 `s.Respond(ctx, payload)` 显式回复；使用 `s.Push("eventName", payload)` 主动推送服务端事件；使用 `s.Call(ctx, "Service.Method", req, &resp)` 或 `s.Notify("Service.Method", payload)` 位置透明地调用本地或远端服务；使用 `s.Kick("reason")` 优雅踢出客户端。
-
-## 环境要求
-
-- Go 1.26 或更高版本
-
-## 安装
-
-安装 Go 框架库：
-
-```bash
-go get github.com/nano-ecosystem/nano
-```
-
-你还可以选装官方 `nano` CLI，用于快速初始化项目、本地编排多节点集群（`nano dev`）以及查看实时 `/stats`（`nano stats`）：
-
-```bash
-go install github.com/nano-ecosystem/nano/cmd/nano@latest
-nano init --template cluster --module github.com/acme/mygame mygame
-cd mygame && go mod tidy && nano dev
-```
-
-完整命令列表（`init`、`add`、`dev`、`stats`、`proto`、`template`、`doctor`）请参阅 [Nano CLI 指南](./cli.md)。
-
-## 快速上手
-
-```go
-package main
-
-import (
-	"context"
-	"net/http"
-	"strings"
-
-	"github.com/nano-ecosystem/nano"
-	"github.com/nano-ecosystem/nano/codec"
-	"github.com/nano-ecosystem/nano/component"
-	"github.com/nano-ecosystem/nano/session"
-)
-
-type (
-	Room struct {
-		component.Base
-		group *nano.Group
-	}
-
-	UserMessage struct {
-		Name    string `json:"name"`
-		Content string `json:"content"`
-	}
-
-	JoinResponse struct {
-		Code   int    `json:"code"`
-		Result string `json:"result"`
-	}
-)
-
-func NewRoom() *Room {
-	return &Room{group: nano.NewGroup("room")}
-}
-
-// OnSessionClosed 在客户端断开时于 Room 自身的调度车道上执行。
-func (r *Room) OnSessionClosed(s *session.Session) {
-	_ = r.group.Leave(s)
-}
-
-func (r *Room) Join(_ context.Context, s *session.Session, _ []byte) (*JoinResponse, error) {
-	if err := s.Bind(s.ID()); err != nil {
-		return nil, err
-	}
-	if err := r.group.Add(s); err != nil {
-		return nil, err
-	}
-	return &JoinResponse{Result: "success"}, nil
-}
-
-func (r *Room) Message(_ context.Context, _ *session.Session, msg *UserMessage) error {
-	return r.group.Broadcast("onMessage", msg)
-}
-
-func main() {
-	nano.Listen(":3250",
-		nano.WithWebSocket(),
-		nano.WithWSPath("/nano"),
-		nano.WithCheckOrigin(func(_ *http.Request) bool { return true }),
-		nano.WithCodec(codec.JSON()),
-		nano.WithComponent(
-			NewRoom(),
-			component.WithName("room"),
-			component.WithNameFunc(strings.ToLower),
-		),
-	)
-}
-```
-
-### 处理异步耗时任务
-
-切勿在串行调度车道上直接执行阻塞式 I/O（如数据库查询或外部 HTTP 请求）。使用 `scheduler.Async` 发起异步操作，并通过 `.Then(...)` 自动切回**原发起请求的精确调度车道**继续执行——无需手动启动 goroutine、加互斥锁或手动记录 MID：
-
-```go
-func (m *PlayerManager) Login(ctx context.Context, s *session.Session, req *LoginRequest) error {
-	scheduler.Async(ctx, func(ctx context.Context) (*Player, error) {
-		return db.QueryPlayer(ctx, req.PlayerID)
-	}).Then(func(player *Player, err error) error {
-		if err != nil {
-			return err // 自动在当前调度车道上交由 nano.WithErrorHandler 处理
-		}
-		m.players[player.ID] = player
-		return s.Respond(ctx, &LoginResponse{Player: player})
-	})
-	return nil
-}
-```
-
-### 分布式集群
-
-Nano 采用 **Unified Node 架构**（`Unified`、`Seed`、`Edge`、`Domain`）。你可以从单个 Unified 进程起步，随后无需重写组件处理器，即可将有状态的 **Edge** 接入节点与 **Domain** 业务服务节点拆分为基于 gRPC 通信的水平扩展集群——`s.Call` 会位置透明地在本地目标车道执行或经由 gRPC 转发至远端，且会话变更在处理器返回时自动同步回 Edge。
-
-完整可运行的集群代码请参考[分布式聊天室集群示例](../../examples/cluster)与[自定义远端服务路由示例](../../examples/customroute)。
+完整可运行的集群配置请参考[分布式聊天室集群示例](../../examples/cluster)与[自定义远端服务路由示例](../../examples/customroute)。
 
 ## 包结构一览
 
@@ -268,8 +248,8 @@ make proto
 
 ```bash
 make bench
-# 或直接执行：
-go test -v -tags benchmark ./benchmark/io
+# 或运行经典网络 I/O 基准测试：
+make bench-io
 ```
 
 ## AI 与 Agent 适配

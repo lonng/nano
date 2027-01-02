@@ -11,28 +11,35 @@ export interface Props {
 const { locale = 'en' } = Astro.props;
 const copy = HOME_COPY[locale];
 const ui = UI[locale];
-const startHref = localeDocHref(locale, 'get_started');
+const startHref = localeDocHref(locale, 'cli');
+const docsHref = localeDocHref(locale, 'get_started');
 
-const standaloneSnippet = `package main
+const cliInstallCmd = 'go install github.com/nano-ecosystem/nano/cmd/nano@latest';
 
-import (
-	"context"
-	"net/http"
-	"strings"
+const cliSnippet = `# 1. Install the official nano CLI (or grab a binary from GitHub Releases)
+go install github.com/nano-ecosystem/nano/cmd/nano@latest
+nano doctor
 
-	"github.com/nano-ecosystem/nano"
-	"github.com/nano-ecosystem/nano/codec"
-	"github.com/nano-ecosystem/nano/component"
-	"github.com/nano-ecosystem/nano/session"
-)
+# 2. Scaffold a project from a template (unified, cluster, or ws-chat)
+nano init mygame -t cluster -m github.com/acme/mygame
 
+# 3. Launch all nodes locally with /readyz gating and hot reload
+cd mygame && go mod tidy && nano dev
+
+# 4. Generate components, add nodes, and inspect live /stats
+nano add component Match
+nano add node match -r domain
+nano stats --watch`;
+
+const handlerSnippet = `// Generated component handler: return (*Resp, error) to auto-reply with
+// the immutable request MID in ctx, and offload blocking I/O via scheduler.Async.
 type Room struct {
 	component.Base
 	group *nano.Group
 }
 
 func (r *Room) OnSessionClosed(s *session.Session) {
-	_ = r.group.Leave(s)
+	_ = r.group.Leave(s) // runs safely on Room's own scheduler lane
 }
 
 func (r *Room) Join(_ context.Context, s *session.Session, _ []byte) (*JoinResp, error) {
@@ -41,23 +48,16 @@ func (r *Room) Join(_ context.Context, s *session.Session, _ []byte) (*JoinResp,
 	return &JoinResp{Members: r.group.Count()}, nil
 }
 
-func (r *Room) Message(_ context.Context, _ *session.Session, msg *UserMessage) error {
-	return r.group.Broadcast("onMessage", msg)
-}
-
-func main() {
-	nano.Listen(":3250",
-		nano.WithHybridTransport(), // TCP + WebSocket on one port
-		nano.WithWSPath("/nano"),
-		nano.WithCheckOrigin(func(_ *http.Request) bool { return true }),
-		nano.WithCodec(codec.JSON()),
-		nano.WithHealthAddr(":18080"),
-		nano.WithComponent(&Room{group: nano.NewGroup("room")},
-			component.WithName("room"),
-			component.WithNameFunc(strings.ToLower),
-			component.WithDedicatedScheduler(),
-		),
-	)
+func (r *Room) Login(ctx context.Context, s *session.Session, req *LoginReq) error {
+	scheduler.Async(ctx, func(ctx context.Context) (*Player, error) {
+		return db.QueryPlayer(ctx, req.PlayerID)
+	}).Then(func(p *Player, err error) error {
+		if err != nil {
+			return err
+		}
+		return s.Respond(ctx, &LoginResp{Player: p})
+	})
+	return nil
 }`;
 
 const clusterSnippet = `// Domain service handler (e.g. with component.WithUIDScheduler()):
@@ -106,8 +106,8 @@ const jsonLd = JSON.stringify({
         <a class="btn btn--primary" href={startHref}>{copy.startCta} →</a>
         <a class="btn btn--secondary" href={REPO_URL} target="_blank" rel="noopener noreferrer">{copy.githubCta}</a>
         <div class="install-pill">
-          <code>go get github.com/nano-ecosystem/nano</code>
-          <button type="button" id="copy-install" data-copy={ui.copy} data-copied={ui.copied}>{ui.copy}</button>
+          <code>{cliInstallCmd}</code>
+          <button type="button" id="copy-install" data-cmd={cliInstallCmd} data-copy={ui.copy} data-copied={ui.copied}>{ui.copy}</button>
         </div>
       </div>
 
@@ -161,12 +161,16 @@ const jsonLd = JSON.stringify({
       </div>
 
       <div class="h-tabs" role="tablist">
-        <button class="h-tab" type="button" role="tab" aria-selected="true" data-tab="standalone">{copy.tabStandalone}</button>
+        <button class="h-tab" type="button" role="tab" aria-selected="true" data-tab="cli">{copy.tabCli}</button>
+        <button class="h-tab" type="button" role="tab" aria-selected="false" data-tab="handler">{copy.tabHandler}</button>
         <button class="h-tab" type="button" role="tab" aria-selected="false" data-tab="cluster">{copy.tabCluster}</button>
       </div>
 
-      <div class="h-panel code-block" data-panel="standalone">
-        <Code code={standaloneSnippet} lang="go" themes={{ light: 'github-light', dark: 'github-dark-dimmed' }} defaultColor={false} />
+      <div class="h-panel code-block" data-panel="cli">
+        <Code code={cliSnippet} lang="bash" themes={{ light: 'github-light', dark: 'github-dark-dimmed' }} defaultColor={false} />
+      </div>
+      <div class="h-panel code-block" data-panel="handler" hidden>
+        <Code code={handlerSnippet} lang="go" themes={{ light: 'github-light', dark: 'github-dark-dimmed' }} defaultColor={false} />
       </div>
       <div class="h-panel code-block" data-panel="cluster" hidden>
         <Code code={clusterSnippet} lang="go" themes={{ light: 'github-light', dark: 'github-dark-dimmed' }} defaultColor={false} />
@@ -197,7 +201,7 @@ const jsonLd = JSON.stringify({
       <p>{copy.closingLead}</p>
       <div class="h-actions">
         <a class="btn btn--primary" href={startHref}>{copy.startCta} →</a>
-        <a class="btn btn--secondary" href={localeDocHref(locale, 'clustering')}>{ui.groups.production}</a>
+        <a class="btn btn--secondary" href={docsHref}>{ui.docs}</a>
       </div>
     </div>
   </section>
@@ -207,7 +211,8 @@ const jsonLd = JSON.stringify({
   const copyBtn = document.getElementById('copy-install');
   copyBtn?.addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText('go get github.com/nano-ecosystem/nano');
+      const cmd = copyBtn.dataset.cmd || 'go install github.com/nano-ecosystem/nano/cmd/nano@latest';
+      await navigator.clipboard.writeText(cmd);
       copyBtn.textContent = copyBtn.dataset.copied || 'Copied';
       setTimeout(() => {
         copyBtn.textContent = copyBtn.dataset.copy || 'Copy';
