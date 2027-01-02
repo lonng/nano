@@ -26,6 +26,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"slices"
@@ -109,7 +110,11 @@ func (p player) probe(t *testing.T, phase string) {
 // It intentionally keeps the Seed dead across multiple heartbeat intervals.
 func TestSeedOutage(t *testing.T) {
 	bin := filepath.Join(t.TempDir(), "node")
-	build := exec.CommandContext(t.Context(), "go", "build", "-race", "-o", bin, "../e2e/app")
+	args := []string{"build", "-race", "-o", bin}
+	if os.Getenv("NANO_CHAOS_COVERDIR") != "" {
+		args = append(args, "-cover", "-covermode=atomic", "-coverpkg=github.com/nano-ecosystem/nano/...")
+	}
+	build := exec.CommandContext(t.Context(), "go", append(args, "../e2e/app")...)
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build fixture: %v\n%s", err, out)
 	}

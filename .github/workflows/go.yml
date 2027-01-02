@@ -52,8 +52,6 @@ jobs:
   unit-test:
     name: Unit Tests (-race)
     runs-on: ubuntu-latest
-    outputs:
-      total: ${{ steps.coverage.outputs.total }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -64,35 +62,60 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Test with atomic coverage
-        id: coverage
+      - name: Test with atomic cross-package coverage
         run: |
-          set -o pipefail
-          go test -v -race -count=1 -covermode=atomic -coverprofile=coverage.out ./... | tee test.log
-          TOTAL=$(go tool cover -func=coverage.out | awk '/^total:/ {print $3}')
-          echo "total=${TOTAL}" >> "$GITHUB_OUTPUT"
-          {
-            echo "## Go Test Coverage: **${TOTAL}**"
-            echo ""
-            echo "| Package | Coverage |"
-            echo "| --- | --- |"
-            awk '/^ok[[:space:]]/ && /coverage:/ {
-              pkg=$2
-              for (i=1; i<=NF; i++) if ($i == "coverage:") cov=$(i+1)
-              printf "| `%s` | `%s` |\n", pkg, cov
-            }' test.log
-          } >> "$GITHUB_STEP_SUMMARY"
+          python3 -B -m unittest discover -s .github/coverage
+          go test -v -race -count=1 -covermode=atomic -coverpkg=./...,./benchmark/testdata \
+            -coverprofile=unit.out ./... ./benchmark/testdata
 
-      - name: Upload coverage artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: profile-unit
+          path: unit.out
+          if-no-files-found: error
+          retention-days: 7
+
+  unified:
+    uses: ./.github/workflows/e2e-unified.yml
+  cluster:
+    uses: ./.github/workflows/e2e-cluster.yml
+  resilience:
+    uses: ./.github/workflows/e2e-resilience.yml
+
+  coverage:
+    name: Aggregate coverage (85%)
+    needs: [unit-test, cli-e2e, unified, cluster, resilience]
+    # A skipped required job can count as passing. Fail closed instead.
+    if: always()
+    runs-on: ubuntu-latest
+    outputs:
+      total: ${{ steps.aggregate.outputs.total }}
+    steps:
+      - name: Require successful producers
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: profile-*
+          path: profiles
+          merge-multiple: true
+      - name: Enforce repository-wide coverage
+        id: aggregate
+        run: python3 .github/coverage/gate.py profiles
+      - name: Publish aggregate results even when below target
+        if: always() && hashFiles('coverage.out') != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: go-coverage-profile
-          path: coverage.out
+          path: |
+            coverage.out
+            coverage.md
           retention-days: 7
 
   coverage-badge:
     name: Publish Coverage Badge
-    needs: unit-test
+    needs: coverage
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
@@ -108,7 +131,7 @@ jobs:
       - name: Update coverage.json on badges branch
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TOTAL_COV: ${{ needs.unit-test.outputs.total }}
+          TOTAL_COV: ${{ needs.coverage.outputs.total }}
         run: |
           set -euo pipefail
           PCT="${TOTAL_COV%\%}"
@@ -166,6 +189,8 @@ jobs:
 
   cli-e2e:
     name: CLI Scaffold & Cross-Compile E2E
+    env:
+      GOCOVERDIR: ${{ github.workspace }}/cli-counters
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -179,10 +204,10 @@ jobs:
 
       - name: Build nano CLI
         run: |
-          mkdir -p bin
+          mkdir -p bin "$GOCOVERDIR"
           COMMIT=$(git rev-parse --short HEAD)
           DATE=$(date -u +%Y-%m-%dT%H:%M:%SZ)
-          go build -trimpath \
+          go build -cover -coverpkg=./... -covermode=atomic -trimpath \
             -ldflags "-X github.com/nano-ecosystem/nano/internal/cli.Commit=${COMMIT} -X github.com/nano-ecosystem/nano/internal/cli.Date=${DATE}" \
             -o bin/nano ./cmd/nano
 
@@ -218,6 +243,15 @@ jobs:
               go test -v -race -count=1 ./...
             )
           done
+
+      - name: Collect CLI counters
+        run: go tool covdata textfmt -i="$GOCOVERDIR" -o=cli.out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: profile-cli
+          path: cli.out
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Verify Cross-Platform CLI Builds
         run: |

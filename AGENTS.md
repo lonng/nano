@@ -31,7 +31,7 @@ Read only the reference page relevant to the area you are editing. Do not load t
 | --- | --- |
 | Package ownership, examples, website, and Core vs Ecosystem boundary | [docs/dev/repository-map.md](docs/dev/repository-map.md) |
 | Scheduler lanes, `Async`/`Result[T]`, immutable `ctx` MID (`s.Respond`), cluster lifecycle, wire compatibility, and test pitfalls | [docs/dev/architecture-invariants.md](docs/dev/architecture-invariants.md) |
-| Worktrees, Conventional Commits, 12-job CI matrix, and release checklist | [docs/dev/workflow.md](docs/dev/workflow.md) |
+| Worktrees, Conventional Commits, CI matrix and coverage gate, and release checklist | [docs/dev/workflow.md](docs/dev/workflow.md) |
 | Containerized multi-topology E2E, chaos, and stress harness | [tests/e2e/README.md](tests/e2e/README.md) |
 | Public contribution policy and coding conventions | [CONTRIBUTING.md](CONTRIBUTING.md) |
 
@@ -72,4 +72,4 @@ make website-test          # builds Astro + Pagefind and runs bun run test
 - Every change goes through a focused topic branch (or `git worktree`) and Pull Request against `main` — never push directly to `main`.
 - Use Conventional Commits (`<type>(<scope>): <imperative summary>`, `<= 70` chars) for commit messages and PR titles; PRs merge via **Squash and Merge**.
 - Follow [skills/nano-pr-author/SKILL.md](skills/nano-pr-author/SKILL.md) for PRs and [skills/nano-issue-author/SKILL.md](skills/nano-issue-author/SKILL.md) for Issues.
-- Wait for all 12 GitHub Actions checks (`Go` incl. `CLI Scaffold & Cross-Compile E2E`, `Website`, `E2E Unified`, `E2E Cluster`, `E2E Resilience`) to pass green before merging.
+- Wait for all 12 existing GitHub Actions checks plus the required 85% aggregate coverage gate (`Go` incl. `CLI Scaffold & Cross-Compile E2E`, `Website`, `E2E Unified`, `E2E Cluster`, `E2E Resilience`) to pass green before merging.

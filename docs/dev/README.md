@@ -10,7 +10,7 @@ Read only the reference page relevant to the area you are modifying:
 | --- | --- |
 | [Repository Map](repository-map.md) | Finding package ownership, internal modules, examples, E2E suites, website code, and the Core vs `nano-ecosystem` scope boundary |
 | [Architecture & Invariants](architecture-invariants.md) | Modifying `scheduler`, `session`, `cluster`, `component`, `pipeline`, wire protocol (`internal/packet`, `internal/message`), transports, or tests |
-| [Workflow, CI & Releases](workflow.md) | Branching with worktrees, running local verification, navigating the 11-job CI matrix, writing PRs/Issues, and preparing releases |
+| [Workflow, CI & Releases](workflow.md) | Branching with worktrees, running local verification, navigating the CI matrix and coverage gate, writing PRs/Issues, and preparing releases |
 | [v0.13 architecture review](v0.13-design.md) | Proposed decisions only: inter-node mTLS, Seed HA, fault budgets and client transport profiles |
 
 See also:
