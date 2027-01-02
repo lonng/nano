@@ -47,12 +47,12 @@ func TestDevMTLSScaffold(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var edge string
+	ports := freeLocalAddrs(t, 2*len(m.Nodes)+1)
+	edge := ports[0]
 	for i := range m.Nodes {
 		n := &m.Nodes[i]
-		n.ServiceAddr, n.HealthAddr = freeLocalAddr(t), freeLocalAddr(t)
+		n.ServiceAddr, n.HealthAddr = ports[2*i+1], ports[2*i+2]
 		if n.Role == RoleEdge {
-			edge = freeLocalAddr(t)
 			n.ClientAddr = edge
 		}
 	}

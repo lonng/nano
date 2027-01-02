@@ -120,7 +120,7 @@ Explain the bug, root cause, or feature gap in 2–4 sentences.
 ## 7. CI & Merge Hygiene
 
 1. Push the branch and open the PR with `gh pr create`.
-2. Watch the required 85% aggregate coverage gate and all 12 existing GitHub Actions checks (`Go` incl. `CLI Scaffold & Cross-Compile E2E`, `Website`, `E2E Unified`, `E2E Cluster`, `E2E Resilience`) until every check is green:
+2. Watch the required 85% aggregate coverage gate and all applicable GitHub Actions checks (`Go` incl. `CLI Scaffold & Cross-Compile E2E` and `Windows CLI lifecycle (-race)`, `Website`, `E2E Unified`, `E2E Cluster`, `E2E Resilience`) until every check is green:
 
    ```bash
    gh pr checks <pr-number> --watch

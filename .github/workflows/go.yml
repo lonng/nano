@@ -79,6 +79,24 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  cli-windows:
+    name: Windows CLI lifecycle (-race)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Verify Windows process cleanup and credential restrictions
+        run: go test -v -race -count=1 -timeout=90s -run '^TestWindows' ./internal/cli ./internal/devcert
+
   unified:
     uses: ./.github/workflows/e2e-unified.yml
   cluster:
@@ -88,7 +106,7 @@ jobs:
 
   coverage:
     name: Aggregate coverage (85%)
-    needs: [unit-test, cli-e2e, unified, cluster, resilience]
+    needs: [unit-test, cli-e2e, cli-windows, unified, cluster, resilience]
     # A skipped required job can count as passing. Fail closed instead.
     if: always()
     runs-on: ubuntu-latest
@@ -223,7 +241,7 @@ jobs:
 
       - name: Smoke Test CLI Metadata Commands
         run: |
-          ./bin/nano version --json
+          python3 .github/coverage/cli_smoke.py ./bin/nano
           ./bin/nano doctor --json
           ./bin/nano template list
 
