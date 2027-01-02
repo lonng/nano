@@ -303,7 +303,7 @@ func (a *agent) setLastAt(ts int64) {
 	atomic.StoreInt64(&a.lastAt, ts)
 }
 
-func (a *agent) write() {
+func (a *agent) write(serverDone <-chan struct{}) {
 	ticker := time.NewTicker(env.Heartbeat)
 	chWrite := make(chan []byte, a.backlog)
 
@@ -413,7 +413,7 @@ func (a *agent) write() {
 		case <-a.chDie:
 			return
 
-		case <-env.Die:
+		case <-serverDone:
 			return
 		}
 	}
