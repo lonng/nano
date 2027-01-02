@@ -22,6 +22,7 @@ package cluster
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -103,6 +104,7 @@ type Node struct {
 
 	listenerMu     sync.Mutex
 	clientListener net.Listener
+	clientHTTP     *http.Server
 	healthServer   *http.Server
 	ready          atomic.Bool
 
@@ -148,6 +150,15 @@ func (n *Node) Startup() error {
 		c.Comp.AfterInit()
 	}
 
+	// A ready node must already own the port. In particular, the startup
+	// log is used by clients as a signal to connect immediately.
+	if n.ClientAddr != "" {
+		if err := n.startClient(); err != nil {
+			// Components, membership and the RPC server are already live.
+			n.Shutdown()
+			return fmt.Errorf("cluster: start client listener: %w", err)
+		}
+	}
 	n.ready.Store(true)
 
 	if n.HealthAddr != "" {
@@ -162,23 +173,6 @@ func (n *Node) Startup() error {
 		go func() {
 			if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 				log.Println("Health server stopped:", err.Error())
-			}
-		}()
-	}
-
-	if n.ClientAddr != "" {
-		go func() {
-			switch {
-			case n.IsHybrid:
-				n.listenAndServeHybrid()
-			case n.IsWebSocket:
-				if len(n.TLSCertificate) != 0 {
-					n.listenAndServeWSTLS()
-				} else {
-					n.listenAndServeWS()
-				}
-			default:
-				n.listenAndServe()
 			}
 		}()
 	}
@@ -400,9 +394,14 @@ func (n *Node) Shutdown() {
 		_ = n.clientListener.Close()
 		n.clientListener = nil
 	}
+	clientHTTP := n.clientHTTP
+	n.clientHTTP = nil
 	healthSrv := n.healthServer
 	n.healthServer = nil
 	n.listenerMu.Unlock()
+	if clientHTTP != nil {
+		_ = clientHTTP.Close()
+	}
 	if healthSrv != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		_ = healthSrv.Shutdown(ctx)
@@ -436,16 +435,43 @@ func (n *Node) setClientListener(ln net.Listener) {
 	n.listenerMu.Unlock()
 }
 
-func (n *Node) listenAndServe() {
-	listener, err := n.listenTCP()
-	if err != nil {
-		log.Fatal(err.Error())
+func (n *Node) startClient() error {
+	if n.IsWebSocket && !n.IsHybrid {
+		var cert *tls.Certificate
+		if n.TLSCertificate != "" || n.TLSKey != "" {
+			pair, err := tls.LoadX509KeyPair(n.TLSCertificate, n.TLSKey)
+			if err != nil {
+				return err
+			}
+			cert = &pair
+		}
+		ln, err := net.Listen("tcp", n.ClientAddr)
+		if err != nil {
+			return err
+		}
+		n.setClientListener(ln)
+		if cert == nil {
+			n.startWS(ln)
+		} else {
+			n.startWSTLS(ln, *cert)
+		}
+		return nil
 	}
-	n.setClientListener(listener)
 
-	defer func() {
-		_ = listener.Close()
-	}()
+	ln, err := n.listenTCP()
+	if err != nil {
+		return err
+	}
+	n.setClientListener(ln)
+	if n.IsHybrid {
+		go n.serveHybrid(ln)
+	} else {
+		go n.serveTCP(ln)
+	}
+	return nil
+}
+
+func (n *Node) serveTCP(listener net.Listener) {
 	for {
 		conn, err := listener.Accept()
 		if err != nil {
@@ -460,14 +486,35 @@ func (n *Node) listenAndServe() {
 	}
 }
 
-func (n *Node) listenAndServeWS() {
+// Keep the upgrade route local to this listener. The demos register static
+// routes on the default mux; a root WebSocket route must not hide them.
+func webSocketMux(upgrade http.HandlerFunc) http.Handler {
+	path := "/" + strings.TrimPrefix(env.WSPath, "/")
+	fallback := http.DefaultServeMux
+	mux := http.NewServeMux()
+	if path != "/" {
+		mux.HandleFunc(path, upgrade)
+		mux.Handle("/", fallback)
+	} else {
+		mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+			if _, pattern := fallback.Handler(r); pattern != "" {
+				fallback.ServeHTTP(w, r)
+				return
+			}
+			upgrade(w, r)
+		})
+	}
+	return mux
+}
+
+func (n *Node) startWS(ln net.Listener) {
 	upgrader := websocket.Upgrader{
 		ReadBufferSize:  1024,
 		WriteBufferSize: 1024,
 		CheckOrigin:     env.CheckOrigin,
 	}
 
-	http.HandleFunc("/"+strings.TrimPrefix(env.WSPath, "/"), func(w http.ResponseWriter, r *http.Request) {
+	mux := webSocketMux(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
 			log.Println(fmt.Sprintf("WebSocket upgrade failed, URI=%s, Error=%s", r.RequestURI, err.Error()))
@@ -477,19 +524,17 @@ func (n *Node) listenAndServeWS() {
 		n.handler.handleWS(conn)
 	})
 
-	if err := http.ListenAndServe(n.ClientAddr, nil); err != nil {
-		log.Fatal(err.Error())
-	}
+	n.serveClientHTTP(ln, &http.Server{Handler: mux})
 }
 
-func (n *Node) listenAndServeWSTLS() {
+func (n *Node) startWSTLS(ln net.Listener, cert tls.Certificate) {
 	upgrader := websocket.Upgrader{
 		ReadBufferSize:  1024,
 		WriteBufferSize: 1024,
 		CheckOrigin:     env.CheckOrigin,
 	}
 
-	http.HandleFunc("/"+strings.TrimPrefix(env.WSPath, "/"), func(w http.ResponseWriter, r *http.Request) {
+	mux := webSocketMux(func(w http.ResponseWriter, r *http.Request) {
 		conn, err := upgrader.Upgrade(w, r, nil)
 		if err != nil {
 			log.Println(fmt.Sprintf("WebSocket TLS upgrade failed, URI=%s, Error=%s", r.RequestURI, err.Error()))
@@ -499,9 +544,28 @@ func (n *Node) listenAndServeWSTLS() {
 		n.handler.handleWS(conn)
 	})
 
-	if err := http.ListenAndServeTLS(n.ClientAddr, n.TLSCertificate, n.TLSKey, nil); err != nil {
-		log.Fatal(err.Error())
-	}
+	n.serveClientHTTP(ln, &http.Server{
+		Handler:   mux,
+		TLSConfig: &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS12},
+	})
+}
+
+func (n *Node) serveClientHTTP(ln net.Listener, srv *http.Server) {
+	n.listenerMu.Lock()
+	n.clientHTTP = srv
+	n.listenerMu.Unlock()
+	go func() {
+		var err error
+		if srv.TLSConfig == nil {
+			err = srv.Serve(ln)
+		} else {
+			err = srv.ServeTLS(ln, "", "")
+		}
+		if err != nil && !errors.Is(err, net.ErrClosed) && !errors.Is(err, http.ErrServerClosed) {
+			n.ready.Store(false)
+			log.Println("WebSocket server stopped:", err.Error())
+		}
+	}()
 }
 
 func (n *Node) ensureBindHook() {

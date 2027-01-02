@@ -186,15 +186,3 @@ func (n *Node) dispatchHybridConn(conn net.Conn, wsListener *chanListener) {
 
 	n.handler.handle(pc)
 }
-
-func (n *Node) listenAndServeHybrid() {
-	listener, err := n.listenTCP()
-	if err != nil {
-		log.Fatal(err.Error())
-	}
-	n.setClientListener(listener)
-	defer func() {
-		_ = listener.Close()
-	}()
-	n.serveHybrid(listener)
-}

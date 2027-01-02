@@ -55,13 +55,8 @@ func TestCustomPluggableTransport(t *testing.T) {
 	}
 	defer node.Shutdown()
 
-	// Wait until listenAndServe registers the custom transport listener.
-	deadline := time.Now().Add(2 * time.Second)
-	for listenAddr.Load() == nil {
-		if time.Now().After(deadline) {
-			t.Fatal("timed out waiting for custom transport Listen")
-		}
-		time.Sleep(10 * time.Millisecond)
+	if listenAddr.Load() == nil {
+		t.Fatal("Startup returned before Transport.Listen")
 	}
 	if got := listenAddr.Load().(string); got != "kcp://custom:9999" {
 		t.Fatalf("Transport.Listen addr = %q, want kcp://custom:9999", got)
