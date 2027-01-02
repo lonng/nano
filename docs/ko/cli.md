@@ -220,7 +220,7 @@ nano dev
 
 유용한 플래그:
 - `--no-watch`: 파일 감시 및 핫 리로드를 비활성화합니다.
-- `--only seed,edge-1`: `nano.yaml`의 노드 중 일부만 선택하여 실행합니다.
+- `--only seed,edge-1`: `nano.yaml`의 노드 중 일부만 선택하여 실행합니다. 옵션을 생략하면 모든 노드를 실행합니다. 빈 목록(예: `--only ", ,"`)을 명시하면 빌드 전에 오류가 발생하며 어떤 노드도 실행되지 않습니다.
 - `--poll 500ms`: 파일 감시자의 폴링 간격을 조정합니다.
 - `--ready-timeout 30s`: 노드별 `/readyz` 준비 대기 타임아웃을 조정합니다.
 - `--docker`: 토폴로지 실행을 `docker compose up --build`로 위임합니다.

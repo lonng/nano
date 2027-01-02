@@ -220,7 +220,7 @@ nano dev
 
 常用旗標：
 - `--no-watch`：停用檔案監看與熱重載。
-- `--only seed,edge-1`：只執行 `nano.yaml` 中的部分節點。
+- `--only seed,edge-1`：只執行 `nano.yaml` 中的部分節點。省略此選項會啟動所有節點。明確指定空清單（例如 `--only ", ,"`）會在建置前回報錯誤，不會啟動任何節點。
 - `--poll 500ms`：調整檔案監看器的輪詢間隔。
 - `--ready-timeout 30s`：調整單一節點等待 `/readyz` 就緒的逾時時間。
 - `--docker`：改將拓撲執行委派給 `docker compose up --build`。

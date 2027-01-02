@@ -325,3 +325,41 @@ func TestDevUnknownOnlyNodeReturnsError(t *testing.T) {
 		t.Fatalf("unexpected stderr: %q", stderr.String())
 	}
 }
+
+func TestDevOnlyRejectsEmptySelectionBeforeBuild(t *testing.T) {
+	dir := t.TempDir()
+	m := &Manifest{Name: "test", Mode: RoleUnified, Serializer: "json", Nodes: []NodeSpec{{Name: "server", Role: RoleUnified, Cmd: "."}}}
+	if err := SaveManifest(filepath.Join(dir, ManifestFilename), m); err != nil {
+		t.Fatal(err)
+	}
+	// A regression must not launch any node or invoke a real build.
+	t.Setenv("PATH", dir)
+	if _, err := parseOnlyFilter(", ,", m); err == nil {
+		t.Fatal("accepted a selector without any names")
+	}
+	for _, raw := range []string{"", " ", ",", ", ,", "\t,\t"} {
+		var stdout, stderr bytes.Buffer
+		app := &App{Stdout: &stdout, Stderr: &stderr, WorkDir: dir}
+		code := app.runDevContext(t.Context(), []string{"--only", raw, "--no-watch"})
+		if code != 2 || !strings.Contains(stderr.String(), "--only requires at least one node") || stdout.Len() != 0 {
+			t.Errorf("selector %q: exit %d, stdout %q, stderr %q", raw, code, stdout.String(), stderr.String())
+		}
+	}
+}
+
+func TestDevOnlyPreservesSelectionOrder(t *testing.T) {
+	m := &Manifest{Nodes: []NodeSpec{{Name: "seed"}, {Name: "room"}, {Name: "edge"}}}
+	only, err := parseOnlyFilter("edge, seed,seed,", m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	runner := devRunner{onlySet: only}
+	got := runner.filterNodes(m.Nodes)
+	if len(got) != 2 || got[0].Name != "seed" || got[1].Name != "edge" {
+		t.Fatalf("unexpected startup order: %+v", got)
+	}
+	runner.onlySet, err = parseOnlyFilter("", m)
+	if err != nil || len(runner.filterNodes(m.Nodes)) != 3 {
+		t.Fatalf("omitted selector must run the full topology: %v", err)
+	}
+}
