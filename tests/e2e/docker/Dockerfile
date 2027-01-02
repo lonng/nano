@@ -7,6 +7,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . .
+ARG GOFLAGS
 RUN CGO_ENABLED=0 GOOS=linux go build -o /out/e2e-server ./tests/e2e/app
 
 FROM alpine:3.21

@@ -1,10 +1,7 @@
 name: E2E Cluster
 
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_call:
   workflow_dispatch:
 
 jobs:
@@ -36,11 +33,16 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Start Topology (${{ matrix.name }})
-        run: docker compose -f ${{ matrix.compose }} up -d --build --wait
+      - name: Run instrumented topology and collect counters
+        run: bash .github/coverage/e2e.sh "${{ matrix.name }}" "${{ matrix.compose }}" "${{ matrix.test }}"
 
-      - name: Run E2E Suite
-        run: go test -tags e2e -v -count=1 -timeout 4m -run '^${{ matrix.test }}$' ./tests/e2e
+      - name: Upload coverage
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: profile-${{ matrix.name }}
+          path: profiles/*.out
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Collect Container Logs on Failure
         if: failure()

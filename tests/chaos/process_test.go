@@ -30,6 +30,7 @@ import (
 	"math/rand/v2"
 	"net"
 	"net/http"
+	"os"
 	"os/exec"
 	"strconv"
 	"syscall"
@@ -97,6 +98,9 @@ func (n *node) start(t *testing.T, bin, seed string) *process {
 	}
 	p := &process{node: n, cmd: exec.Command(bin, args...), done: make(chan struct{})}
 	p.cmd.Env = []string{"GORACE=halt_on_error=1 atexit_sleep_ms=0"}
+	if dir := os.Getenv("NANO_CHAOS_COVERDIR"); dir != "" {
+		p.cmd.Env = append(p.cmd.Env, "GOCOVERDIR="+dir)
+	}
 	p.cmd.Stdout, p.cmd.Stderr = &p.log, &p.log
 	n.release()
 	if err := p.cmd.Start(); err != nil {
