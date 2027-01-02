@@ -195,6 +195,7 @@ func (h *Handler) register(comp component.Component, opts []component.Option) er
 	s := component.NewService(comp, opts)
 
 	if _, ok := h.localServices[s.Name]; ok {
+		s.CloseScheduler()
 		return fmt.Errorf("cluster: service already defined: %s", s.Name)
 	}
 
