@@ -8,9 +8,6 @@
 [![License: MIT][license-badge]][license-url]
 
 [![Go CI][ci-badge]][ci-url]
-[![E2E Unified][e2e-unified-badge]][e2e-unified-url]
-[![E2E Cluster][e2e-cluster-badge]][e2e-cluster-url]
-[![E2E Resilience][e2e-resilience-badge]][e2e-resilience-url]
 [![Coverage][coverage-badge]][coverage-url]
 [![OpenSSF Scorecard][scorecard-badge]][scorecard-url]
 [![Discord][discord-badge]][discord-url]
@@ -31,12 +28,6 @@
 [license-url]: LICENSE
 [ci-badge]: https://github.com/nano-ecosystem/nano/actions/workflows/go.yml/badge.svg?branch=main
 [ci-url]: https://github.com/nano-ecosystem/nano/actions/workflows/go.yml
-[e2e-unified-badge]: https://github.com/nano-ecosystem/nano/actions/workflows/e2e-unified.yml/badge.svg?branch=main
-[e2e-unified-url]: https://github.com/nano-ecosystem/nano/actions/workflows/e2e-unified.yml
-[e2e-cluster-badge]: https://github.com/nano-ecosystem/nano/actions/workflows/e2e-cluster.yml/badge.svg?branch=main
-[e2e-cluster-url]: https://github.com/nano-ecosystem/nano/actions/workflows/e2e-cluster.yml
-[e2e-resilience-badge]: https://github.com/nano-ecosystem/nano/actions/workflows/e2e-resilience.yml/badge.svg?branch=main
-[e2e-resilience-url]: https://github.com/nano-ecosystem/nano/actions/workflows/e2e-resilience.yml
 [coverage-badge]: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/nano-ecosystem/nano/badges/coverage.json
 [coverage-url]: https://github.com/nano-ecosystem/nano/actions/workflows/go.yml
 [scorecard-badge]: https://api.scorecard.dev/projects/github.com/nano-ecosystem/nano/badge
