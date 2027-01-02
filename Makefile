@@ -7,7 +7,7 @@ DOCKER_COMPOSE ?= docker compose
 	cli cli-install \
 	e2e-build e2e e2e-unified-tcp-tls e2e-unified-hybrid \
 	e2e-cluster-minimal e2e-cluster-sharded e2e-examples-cluster \
-	e2e-chaos e2e-stress \
+	e2e-chaos e2e-stress chaos-smoke \
 	website-dev website-build website-test
 
 all: vet build test
@@ -70,6 +70,12 @@ e2e-cluster-sharded:
 
 e2e-examples-cluster:
 	$(call run_e2e,examples/cluster/docker-compose.yml,TestExamplesClusterSmoke)
+
+# Native, isolated single-Seed control; the Docker scenarios remain separate.
+CHAOS_RUNS ?= 1
+chaos-smoke:
+	$(GO) vet -tags chaos ./tests/chaos
+	$(GO) test -tags chaos -race -v -count=$(CHAOS_RUNS) -timeout 6m ./tests/chaos
 
 e2e-chaos:
 	$(call run_e2e,tests/e2e/docker/compose.cluster-chaos.yml,TestClusterChaos)

@@ -35,6 +35,12 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      - name: Native Seed outage and safety controls
+        if: matrix.name == 'cluster-chaos'
+        env:
+          CHAOS_RUNS: ${{ github.event_name == 'schedule' && '3' || '1' }}
+        run: make chaos-smoke
+
       - name: Start Topology (${{ matrix.name }})
         run: docker compose -f ${{ matrix.compose }} up -d --build --wait
 
