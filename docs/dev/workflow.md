@@ -46,13 +46,13 @@ Every PR targeting `main` runs 5 workflows in parallel (~1–2.5 minutes wall-cl
 
 | Workflow | Jobs | What It Verifies |
 | --- | --- | --- |
-| `.github/workflows/go.yml` | `Lint`, `Unit Tests (-race)`, `Build & Verify Examples/Tags`, `CLI Scaffold & Cross-Compile E2E` | `gofmt`, `go vet` (default + `e2e` tag), `golangci-lint` (default + `e2e` tag), `go test -race -count=1 ./...`, `go build ./...`, `benchmark` & `e2e` build tags, `nano` CLI scaffolding across all 3 templates + `add` generators + 6-target cross-compile |
+| `.github/workflows/go.yml` | `Lint`, `Unit Tests (-race)`, `Build & Verify Examples/Tags`, `CLI Scaffold & Cross-Compile E2E`, `Windows CLI lifecycle (-race)` | `gofmt`, `go vet` (default + `e2e` tag), `golangci-lint` (default + `e2e` tag), `go test -race -count=1 ./...`, `go build ./...`, `benchmark` & `e2e` build tags, `nano` CLI scaffolding across all 3 templates + `add` generators + 6-target cross-compile, CLI exit codes and streams, native Windows process cleanup and certificate restrictions |
 | `.github/workflows/website.yml` | `Build & Test Website` | Astro 7 production build, Pagefind 6-locale indexing, `bun run test` (6-locale parity, zero broken links, built `dist/` integrity, AI/skills checks) |
 | `.github/workflows/e2e-unified.yml` | `E2E (unified-tcp-tls)`, `E2E (unified-hybrid)` | Docker Compose Unified node transport, TLS, handshake, governance, middleware, and coalescing suites |
 | `.github/workflows/e2e-cluster.yml` | `E2E (cluster-minimal)`, `E2E (cluster-sharded)`, `E2E (examples-cluster)` | Docker Compose multi-node Seed/Edge/Domain clusters, Snowflake IDs, `Session.Call`, sharding, `HandleBatchPush`, and `examples/cluster` |
 | `.github/workflows/e2e-resilience.yml` | `E2E (cluster-chaos)`, `E2E (concurrency-stress)` | Live `docker kill`/restart failover, Seed self-healing, Edge `SIGTERM` drain, 48-client churn, and `/stats` zero-leak assertions |
 
-Wait for **all 12 existing checks plus the aggregate gate** to turn green before merging (`gh pr checks <pr-number> --watch`).
+Wait for **all applicable checks plus the aggregate gate** to turn green before merging (`gh pr checks <pr-number> --watch`).
 
 ## Required aggregate coverage
 
@@ -61,6 +61,11 @@ changed lines or the average of package percentages. The Go workflow calls
 the three reusable E2E workflows so all artifacts belong to the same run
 and revision. A failed, cancelled or skipped producer, a missing profile
 or conflicting block metadata fails the gate. Do not override a red gate.
+
+The Windows CLI job must also pass. It tests platform-specific process
+shutdown and rejection of local certificate issuance on a native runner.
+Its results do not enter the Linux coverage profile: the platforms compile
+different source files, so their statement inventories differ.
 
 1. The race-enabled unit run instruments all module packages, including
    examples, generated code and the explicit benchmark fixture that Go

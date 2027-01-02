@@ -141,3 +141,28 @@ func TestUnsafeInput(t *testing.T) {
 		})
 	}
 }
+
+func TestRefuseUnmanagedIndexWithoutOverwrite(t *testing.T) {
+	project := t.TempDir()
+	root := filepath.Join(project, ".nano", "mtls")
+	if err := os.MkdirAll(root, 0700); err != nil {
+		t.Fatal(err)
+	}
+	index := filepath.Join(root, "issuer.json")
+	const sentinel = "operator-managed PRIVATE KEY"
+	if err := os.WriteFile(index, []byte(sentinel), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, reset := range []bool{false, true} {
+		files, err := Prepare(project, map[string]string{"edge": "localhost"}, reset, time.Now())
+		if err == nil || files != nil || strings.Contains(err.Error(), sentinel) {
+			t.Fatal("unsafe issuer accepted or contents disclosed")
+		}
+		if data, err := os.ReadFile(index); err != nil || string(data) != sentinel {
+			t.Fatal("operator file modified")
+		}
+		if entries, err := os.ReadDir(root); err != nil || len(entries) != 1 {
+			t.Fatal("unexpected issuer files")
+		}
+	}
+}

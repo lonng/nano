@@ -72,4 +72,4 @@ make website-test          # builds Astro + Pagefind and runs bun run test
 - Every change goes through a focused topic branch (or `git worktree`) and Pull Request against `main` — never push directly to `main`.
 - Use Conventional Commits (`<type>(<scope>): <imperative summary>`, `<= 70` chars) for commit messages and PR titles; PRs merge via **Squash and Merge**.
 - Follow [skills/nano-pr-author/SKILL.md](skills/nano-pr-author/SKILL.md) for PRs and [skills/nano-issue-author/SKILL.md](skills/nano-issue-author/SKILL.md) for Issues.
-- Wait for all 12 existing GitHub Actions checks plus the required 85% aggregate coverage gate (`Go` incl. `CLI Scaffold & Cross-Compile E2E`, `Website`, `E2E Unified`, `E2E Cluster`, `E2E Resilience`) to pass green before merging.
+- Wait for all applicable GitHub Actions checks plus the required 85% aggregate coverage gate (`Go` incl. `CLI Scaffold & Cross-Compile E2E` and `Windows CLI lifecycle (-race)`, `Website`, `E2E Unified`, `E2E Cluster`, `E2E Resilience`) to pass green before merging.
