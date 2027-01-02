@@ -251,3 +251,20 @@ describe('Built static site (dist/) integrity', () => {
     }
   });
 });
+
+describe('Development and deployment workflows', () => {
+  test('every published locale links runnable examples and separates plans from shipped features', () => {
+    for (const locale of ['', ...NON_EN_LOCALES]) {
+      const docs = join(DIST_ROOT, locale, 'docs');
+      const cli = readFileSync(join(docs, 'cli.md'), 'utf8');
+      const ops = readFileSync(join(docs, 'observability_and_operations.md'), 'utf8');
+      expect(cli).toContain('https://nanogg.dev/skills/nano-app-dev.md');
+      expect(cli).toContain('go test ./...');
+      expect(ops).toContain('make e2e-examples-cluster');
+      expect(ops).toContain('nano-client-go/releases/tag/');
+      for (const issue of [273, 275, 277, 280]) {
+        expect(ops).toContain(`https://github.com/nano-ecosystem/nano/issues/${issue}`);
+      }
+    }
+  });
+});

@@ -7,7 +7,7 @@ order: 10
 
 # 分散式叢集與 Unified Node 架構
 
-Nano 實作了 **Unified Node 架構**：每個行程執行同一套 `cluster.Node` 執行期，而你的業務邏輯只需以標準 `component.Component` 型別撰寫一次。你可以先在零 RPC 開銷的單一 **Unified** 行程內執行所有角色，再於需要時無須改寫任何處理函式，即可透過 gRPC 水平拆分為 **Seed**、**Edge** 與 **Domain** 節點。
+Unified 在單一行程中執行元件。叢集中的 Seed 管理成員，Edge 接受用戶端連線，Domain 執行服務。Seed 重啟後重新註冊不代表能自動容錯移轉。鏡像 Session ID 和 UID 不會保存房間成員或遊戲狀態。
 
 ![Nano Unified Node 架構圖](../../media/architecture.svg)
 
@@ -173,4 +173,4 @@ type Discovery interface {
 
 設定 `WithDiscovery` 後，節點將直接向你的服務探索實作進行註冊，並動態回應 `onAdd` 與 `onRemove` 事件，同時享有自動清除失效黏性路由的能力。
 
-官方與社群維護的第三方服務探索外掛（etcd、Consul、NATS、Kubernetes）集中維護於 [Nano Ecosystem](https://github.com/nano-ecosystem) 組織，讓核心 `nano-ecosystem/nano` 保持無外部註冊中心相依。
+核心提供 `cluster.Discovery` 介面，需自行提供登錄服務的介接程式。服務探索只追蹤節點，不會安裝 Operator，也不會管理 Kubernetes 工作負載。

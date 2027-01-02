@@ -7,7 +7,20 @@ order: 30
 
 # オブザーバビリティと運用
 
-Nano は、外部依存ゼロのテレメトリフック、Kubernetes 対応のヘルスエンドポイント、グレースフルなセッションドレイン、マルチトポロジー対応のコンテナ化 E2E テストスイートを提供しており、ゲームクラスターを安心して本番運用できます。
+デプロイの確認にはプローブだけでなく実際のリクエストも使います。Go 1.26 以上、Make、Docker、Compose v2 を用意し、新しく取得した Nano リポジトリのルートで以下の[クラスタ例](https://github.com/nano-ecosystem/nano/tree/v0.12.0/examples/cluster)のスモークテストを実行します。Seed、Edge、チャット用 Domain を起動し、通信を確認してからテスト環境を削除します。必要なポートが空いている隔離環境を使ってください。
+
+```bash
+make e2e-examples-cluster
+```
+
+| 状態 | 機能と参照先 |
+| --- | --- |
+| 組み込み | [クライアント TLS](./transports_and_security.md) · [Seed / Edge / Domain](./clustering.md) · [`/readyz`](./configuration_reference.md) |
+| 公開済みの関連製品 | [Go SDK v0.1.0](https://github.com/nano-ecosystem/nano-client-go/releases/tag/v0.1.0) |
+| 要アダプター | [外部レジストリ (`cluster.Discovery`)](./clustering.md) |
+| 計画中 | [gRPC mTLS](https://github.com/nano-ecosystem/nano/issues/273) · [Operator](https://github.com/nano-ecosystem/nano/issues/275) · [Seed HA](https://github.com/nano-ecosystem/nano/issues/277) · [KCP / QUIC](https://github.com/nano-ecosystem/nano/issues/280) |
+
+`WithTLS` の対象はクライアント接続です。ノード間 gRPC は既定で平文であり、`WithGRPCOptions` は発信側だけに適用され、受信側のクライアント認証は有効にしません。ノードのポートは信頼できるネットワーク内に限定してください。[ノード間 mTLS](https://github.com/nano-ecosystem/nano/issues/273) は計画段階です。
 
 ## ヘルス・レディネス・ランタイム統計（`WithHealthAddr`）
 

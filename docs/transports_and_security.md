@@ -61,7 +61,7 @@ nano.Listen(":3250",
 )
 ```
 
-Third-party transport adapters (such as KCP or QUIC) are maintained outside the core module under the [Nano Ecosystem](https://github.com/nano-ecosystem) organization.
+KCP and QUIC require custom adapters today. [Official profiles](https://github.com/nano-ecosystem/nano/issues/280) are planned, not bundled transports.
 
 ## Connection Governance & Abuse Protection
 
@@ -119,4 +119,4 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 
 - **Automatic duplicate-login eviction**: Enable `nano.WithSingleSession("duplicate login")` so binding a UID that is already online on the node automatically kicks older sessions with a protocol-level `packet.Kick` frame (`{"reason":"duplicate login"}`).
 - **Manual eviction**: Call `s.Kick("maintenance")` on a specific session, or use `node.SessionsByUID(uid)` and `node.KickByUID(uid, "account suspended")` on an Edge/Unified node.
-- **Inter-node gRPC TLS**: By default, inter-node gRPC uses insecure credentials for trusted private VPCs/Docker networks. In zero-trust environments, pass mTLS credentials via `nano.WithGRPCOptions(grpc.WithTransportCredentials(creds))`.
+- `WithTLS` secures client ingress, not the cluster. Inter-node gRPC defaults to plaintext. `WithGRPCOptions` affects outbound dials only; it cannot enforce client authentication on listeners. Keep node ports private. [Inter-node mTLS](https://github.com/nano-ecosystem/nano/issues/273) is planned.

@@ -7,7 +7,7 @@ order: 10
 
 # 分散クラスタリングと Unified Node Architecture
 
-Nano は **Unified Node Architecture** を採用しています。すべてのプロセスが同一の `cluster.Node` ランタイムを実行し、ビジネスロジックは標準の `component.Component` 型として 1 度書くだけです。最初はすべての役割を単一の **Unified** プロセス内で RPC オーバーヘッドゼロで実行し、必要に応じてハンドラーを 1 行も書き換えることなく、gRPC 経由で **Seed**・**Edge**・**Domain** ノードへ水平分割できます。
+Unified は 1 プロセスでコンポーネントを実行します。クラスタでは Seed がメンバーを管理し、Edge が接続を受け付け、Domain がサービスを実行します。Seed 再起動後の再登録は自動フェイルオーバーではありません。セッション ID と UID のミラーリングではルーム参加情報やゲーム状態は永続化されません。
 
 ![Nano Unified Node Architecture](../../media/architecture.svg)
 
@@ -173,4 +173,4 @@ type Discovery interface {
 
 `WithDiscovery` を設定すると、各ノードは実装したディスカバリーバックエンドへ直接登録され、`onAdd` / `onRemove` コールバックに応じてスティッキールートの自動無効化を含めて動的に追従します。
 
-公式およびコミュニティによるサードパーティ製ディスカバリープラグイン（etcd、Consul、NATS、Kubernetes）は [Nano Ecosystem](https://github.com/nano-ecosystem) 組織で提供されており、コアの `nano-ecosystem/nano` に外部レジストリ依存を持ち込まない設計になっています。
+コアは `cluster.Discovery` インターフェースを提供します。レジストリ用のアダプターは利用者が用意します。サービスディスカバリーはノードを追跡しますが、Operator の導入や Kubernetes ワークロードの管理は行いません。

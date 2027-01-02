@@ -7,7 +7,20 @@ order: 30
 
 # 可觀測性與維運
 
-Nano 提供零外部相依的遙測掛鉤、相容 Kubernetes 的健康檢查端點、優雅 Session 排空流程，以及多拓撲容器化 E2E 測試套件，讓你安心維運正式環境遊戲叢集。
+檢查部署時，除了探針也要驗證實際請求。準備 Go 1.26 以上版本、Make、Docker 和 Compose v2，在全新簽出的 Nano 儲存庫根目錄執行下列[叢集範例](https://github.com/nano-ecosystem/nano/tree/v0.12.0/examples/cluster)冒煙測試。它會啟動 Seed、Edge 和聊天 Domain，驗證用戶端通訊後移除測試環境。請使用範例連接埠未被占用的隔離環境。
+
+```bash
+make e2e-examples-cluster
+```
+
+| 狀態 | 功能與依據 |
+| --- | --- |
+| 內建 | [用戶端 TLS](./transports_and_security.md) · [Seed / Edge / Domain](./clustering.md) · [`/readyz`](./configuration_reference.md) |
+| 生態系已發布 | [Go SDK v0.1.0](https://github.com/nano-ecosystem/nano-client-go/releases/tag/v0.1.0) |
+| 需要介接程式 | [外部登錄服務 (`cluster.Discovery`)](./clustering.md) |
+| 規劃中 | [gRPC mTLS](https://github.com/nano-ecosystem/nano/issues/273) · [Operator](https://github.com/nano-ecosystem/nano/issues/275) · [Seed HA](https://github.com/nano-ecosystem/nano/issues/277) · [KCP / QUIC](https://github.com/nano-ecosystem/nano/issues/280) |
+
+`WithTLS` 只保護用戶端入口。節點間 gRPC 預設使用明文，`WithGRPCOptions` 只影響向外連線，不能讓監聽端驗證用戶端憑證。請將節點連接埠限制在受信任的網路內。[節點間 mTLS](https://github.com/nano-ecosystem/nano/issues/273) 仍在規劃中。
 
 ## 健康檢查、就緒狀態與執行期統計（`WithHealthAddr`）
 

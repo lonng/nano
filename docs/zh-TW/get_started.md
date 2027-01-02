@@ -7,7 +7,7 @@ order: 10
 
 # Nano 快速入門
 
-本指南將帶你一步步使用 Nano 建置完整的即時伺服器：一個同時支援 WebSocket 與 TCP 的聊天室，涵蓋 Nano 的核心基礎元件——元件、標準三參數處理函式、Session、群組、中介軟體、以 `nanotest` 撰寫單元測試與優雅的錯誤處理機制。
+Nano 是以 Go 撰寫的即時遊戲伺服器框架。元件可在單一行程中執行，也能分散到透過 gRPC 通訊的多個節點。 可以直接使用 [CLI](./cli.md) 與測試，也能搭配 AI 助手。[維運指南](./observability_and_operations.md) 說明如何檢查就緒狀態，以及哪些功能需要介接程式。開發時不需要 AI 服務或 Kubernetes。
 
 ## 前置需求
 
@@ -22,7 +22,7 @@ order: 10
 go get github.com/nano-ecosystem/nano
 ```
 
-若想在數秒內建立包含 `nano.yaml`、中介軟體、健康探針與 `nanotest` 單元測試的專案骨架，也可以安裝官方的 [`nano` CLI](./cli.md)：
+安裝 [CLI](./cli.md) 以產生附帶測試的專案：
 
 ```bash
 go install github.com/nano-ecosystem/nano/cmd/nano@latest

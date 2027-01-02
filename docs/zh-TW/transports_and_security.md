@@ -61,7 +61,7 @@ nano.Listen(":3250",
 )
 ```
 
-第三方傳輸層外掛（如 KCP、QUIC 等介面卡）統一維護於核心模組之外的 [Nano Ecosystem](https://github.com/nano-ecosystem) 組織中。
+目前使用 KCP 和 QUIC 需自行提供介接程式。[官方支援方案](https://github.com/nano-ecosystem/nano/issues/280) 仍在規劃中，並非內建傳輸。
 
 ## 連線治理與濫用防護
 
@@ -119,4 +119,4 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 
 - **自動重複登入踢除**：啟用 `nano.WithSingleSession("duplicate login")` 後，若某個 UID 在該節點上已處於線上狀態，再次綁定同一 UID 時會自動以協定層級的 `packet.Kick` 封包（`{"reason":"duplicate login"}`）踢除舊連線。
 - **手動踢除**：可對特定 Session 呼叫 `s.Kick("maintenance")`，或在 Edge／Unified 節點上使用 `node.SessionsByUID(uid)` 與 `node.KickByUID(uid, "account suspended")`。
-- **節點間 gRPC TLS**：預設情況下，節點間 gRPC 使用非加密憑證，適用於受信任的私有 VPC 或 Docker 內部網路。在零信任環境中，請透過 `nano.WithGRPCOptions(grpc.WithTransportCredentials(creds))` 傳入 mTLS 憑證。
+- `WithTLS` 只保護用戶端入口。節點間 gRPC 預設使用明文，`WithGRPCOptions` 只影響向外連線，不能讓監聽端驗證用戶端憑證。請將節點連接埠限制在受信任的網路內。[節點間 mTLS](https://github.com/nano-ecosystem/nano/issues/273) 仍在規劃中。

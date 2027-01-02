@@ -44,7 +44,7 @@
 [discord-badge]: https://img.shields.io/badge/Discord-community-5865F2.svg?logo=discord&logoColor=white
 [discord-url]: https://discord.gg/eHEDrBH5PV
 
-Nano 是一個專為 Go 語言打造的輕量級、高效能遊戲伺服器網路框架。它結合了官方開發者 CLI（`nano`）、簡潔的元件模型、精簡的二進位封包組幀、開箱即無競態（Pit-of-Success）的元件綁定並行排程，以及內建的 gRPC 叢集能力——讓你在幾秒內從零啟動可執行的單行程或多節點遊戲伺服器。
+Nano 是以 Go 撰寫的即時遊戲伺服器框架。元件可在單一行程中執行，也能分散到透過 gRPC 通訊的多個節點。 可以直接使用 [CLI](./cli.md) 與測試，也能搭配 AI 助手。[維運指南](./observability_and_operations.md) 說明如何檢查就緒狀態，以及哪些功能需要介接程式。開發時不需要 AI 服務或 Kubernetes。
 
 完整線上文件請參閱 **[nanogg.dev](https://nanogg.dev)**，或於儲存庫的 [`docs/`](./get_started.md) 目錄中閱讀六種語言版本。
 
@@ -222,7 +222,7 @@ Nano 清楚劃分傳輸層封包組幀、訊息管線、元件綁定排程器，
 
 ### 生態系與第三方外掛
 
-官方第三方外掛、外部整合（如 etcd / Consul / NATS / Kubernetes 的 `cluster.Discovery` 服務探索後端、KCP / QUIC 等自訂 `cluster.Transport` 傳輸外掛、Prometheus / OpenTelemetry `cluster.Metrics` 匯出器與自訂編解碼器）以及用戶端 SDK 均統一維護於 **[Nano Ecosystem](https://github.com/nano-ecosystem)** 組織，讓核心框架 `github.com/nano-ecosystem/nano` 持續保持輕量與精簡相依。
+目前使用 KCP 和 QUIC 需自行提供介接程式。[官方支援方案](https://github.com/nano-ecosystem/nano/issues/280) 仍在規劃中，並非內建傳輸。 核心提供 `cluster.Discovery` 介面，需自行提供登錄服務的介接程式。服務探索只追蹤節點，不會安裝 Operator，也不會管理 Kubernetes 工作負載。
 
 ### 範例專案
 

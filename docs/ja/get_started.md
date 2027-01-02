@@ -7,7 +7,7 @@ order: 10
 
 # Nano をはじめる
 
-このガイドでは、Nano を使って実践的なリアルタイムサーバーを構築する手順を順を追って解説します。WebSocket と TCP の両方に対応するチャットルームを作成しながら、コンポーネント、正規の 3 引数ハンドラー、セッション、グループ、ミドルウェア、`nanotest` を使ったユニットテスト、統一エラーハンドリングといった Nano のコア機能を一通り体験できます。
+Nano は Go 製のリアルタイムゲームサーバーフレームワークです。コンポーネントを単一プロセスで実行することも、gRPC で通信する複数のノードに分散することもできます。 [CLI](./cli.md) とテストは単独でも AI アシスタントと一緒でも使えます。[運用ガイド](./observability_and_operations.md) では準備状態の確認方法とアダプターが必要な機能を説明します。AI サービスも Kubernetes も必須ではありません。
 
 ## 前提条件
 
@@ -22,7 +22,7 @@ order: 10
 go get github.com/nano-ecosystem/nano
 ```
 
-`nano.yaml`、ミドルウェア、ヘルスプローブ、`nanotest` ユニットテストを備えたプロジェクトを数秒でスキャフォールドするには、公式の [`nano` CLI](./cli.md) もインストールできます：
+テスト付きプロジェクトを生成するには [CLI](./cli.md) をインストールします。
 
 ```bash
 go install github.com/nano-ecosystem/nano/cmd/nano@latest

@@ -71,7 +71,7 @@ Pass these functional options to `nano.Listen(addr, opts...)`.
 | `WithNodeID(nodeID uint64)` | OS PID | Unique Snowflake node ID for multi-edge session ID generation (calls `session.ResetNodeID`). |
 | `WithRemoteServiceRoute(route cluster.RemoteServiceRoute)` | Random selection | Deterministic custom Domain selector for stateful sharding. |
 | `WithRPCTimeout(d time.Duration)` | `10s` | Context deadline for inter-node gRPC calls (`<= 0` disables timeout). |
-| `WithGRPCOptions(opts ...grpc.DialOption)` | Insecure credentials | Appends custom gRPC dial options (such as mTLS) for inter-node links. |
+| `WithGRPCOptions(opts ...grpc.DialOption)` | Insecure credentials | Dial options only; does not secure the gRPC server. |
 | `WithOnMemberRemoved(fn func(member cluster.Member))` | `nil` | Invoked on the Seed node when a peer unregisters or times out. |
 | `WithDiscovery(d cluster.Discovery)` | Built-in Seed | Plugs in an external discovery backend (etcd, Consul, NATS, Kubernetes). |
 

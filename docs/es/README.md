@@ -44,7 +44,7 @@
 [discord-badge]: https://img.shields.io/badge/Discord-community-5865F2.svg?logo=discord&logoColor=white
 [discord-url]: https://discord.gg/eHEDrBH5PV
 
-Nano es un framework de red ligero y de alto rendimiento para servidores de videojuegos en Go. Combina una CLI oficial para desarrolladores (`nano`), un modelo limpio basado en componentes, un entramado binario compacto en red, concurrencia vinculada a componentes diseñada para el éxito (*pit-of-success*) y soporte integrado para clústeres gRPC, para que puedas pasar de cero a un servidor de videojuegos en ejecución —de un solo proceso o multinodo— en cuestión de segundos.
+Nano es un framework en Go para servidores de juegos en tiempo real. Puedes ejecutar los componentes en un proceso o distribuirlos en un clúster conectado por gRPC. Usa la [CLI](./cli.md) y las pruebas con o sin un asistente de IA. La [guía de operaciones](./observability_and_operations.md) explica cómo comprobar que un nodo está listo y qué funciones requieren adaptadores. No necesitas un servicio de IA ni Kubernetes.
 
 La documentación completa está disponible en línea en **[nanogg.dev](https://nanogg.dev)** y en [`docs/es/`](./get_started.md) en seis idiomas.
 
@@ -222,7 +222,7 @@ SDKs JavaScript heredados: [nano-websocket-client](https://github.com/nano-ecosy
 
 ### Ecosistema y plugins de terceros
 
-Los plugins oficiales de terceros, integraciones externas (proveedores de `cluster.Discovery` para etcd/Consul/NATS/Kubernetes, adaptadores personalizados de `cluster.Transport` como KCP/QUIC, exportadores de `cluster.Metrics` para Prometheus/OpenTelemetry y códecs personalizados) y SDKs de cliente se mantienen en la organización **[Nano Ecosystem](https://github.com/nano-ecosystem)** para que el núcleo `github.com/nano-ecosystem/nano` siga siendo ligero y con dependencias mínimas.
+Hoy KCP y QUIC requieren adaptadores propios. Los [perfiles oficiales](https://github.com/nano-ecosystem/nano/issues/280) están previstos, no incluidos. El núcleo define `cluster.Discovery`. Debes aportar un adaptador para el registro. El descubrimiento identifica nodos; no instala un Operator ni gestiona las cargas de Kubernetes.
 
 ### Ejemplos
 

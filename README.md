@@ -44,7 +44,7 @@
 [discord-badge]: https://img.shields.io/badge/Discord-community-5865F2.svg?logo=discord&logoColor=white
 [discord-url]: https://discord.gg/eHEDrBH5PV
 
-Nano is a lightweight, high-performance game server networking framework for Go. It combines an official developer CLI (`nano`), a clean component model, compact binary wire framing, pit-of-success component-bound concurrency, and built-in gRPC clustering—so you can go from zero to a running single-process or multi-node game server in seconds.
+Nano is a Go framework for real-time game servers. Run components in a single process or distribute them across a gRPC cluster. Use the [CLI](./docs/cli.md) and tests directly or with an AI assistant. The [operations guide](./docs/observability_and_operations.md) shows how to check readiness and which deployment features require an adapter. Neither an AI service nor Kubernetes is required.
 
 Full documentation is available online at **[nanogg.dev](https://nanogg.dev)** and in [`docs/`](./docs/get_started.md) across six languages.
 
@@ -222,7 +222,7 @@ Legacy JavaScript SDKs: [nano-websocket-client](https://github.com/nano-ecosyste
 
 ### Ecosystem & Third-Party Plugins
 
-Official third-party plugins, integrations (`cluster.Discovery` backends for etcd/Consul/NATS/Kubernetes, custom `cluster.Transport` adapters such as KCP/QUIC, `cluster.Metrics` exporters for Prometheus/OpenTelemetry, custom codecs), and client SDKs are maintained in the **[Nano Ecosystem](https://github.com/nano-ecosystem)** organization so `github.com/nano-ecosystem/nano` stays lightweight and minimal in dependencies.
+KCP and QUIC require custom adapters today. [Official profiles](https://github.com/nano-ecosystem/nano/issues/280) are planned, not bundled transports. Core defines `cluster.Discovery`. Supply your own registry adapter. Discovery tracks peers; it does not install an Operator or reconcile Kubernetes workloads.
 
 ### Examples
 

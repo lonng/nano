@@ -7,7 +7,7 @@ order: 10
 
 # Nano 시작하기
 
-이 가이드에서는 Nano로 완전한 실시간 서버를 처음부터 구축하는 과정을 단계별로 안내합니다. WebSocket과 TCP를 동시에 지원하는 채팅방을 구현하며 컴포넌트, 표준 3인자 핸들러, 세션, 그룹, 미들웨어, `nanotest` 기반 단위 테스트, 그리고 체계적인 오류 처리까지 Nano의 핵심 기능을 모두 다룹니다.
+Nano는 Go로 작성한 실시간 게임 서버 프레임워크입니다. 컴포넌트를 한 프로세스에서 실행하거나 gRPC로 통신하는 여러 노드에 분산할 수 있습니다. [CLI](./cli.md)와 테스트는 직접 사용하거나 AI 도우미와 함께 사용할 수 있습니다. [운영 가이드](./observability_and_operations.md)에서 준비 상태 확인 방법과 어댑터가 필요한 기능을 살펴보세요. AI 서비스나 Kubernetes는 필수가 아닙니다.
 
 ## 사전 준비
 
@@ -22,7 +22,7 @@ order: 10
 go get github.com/nano-ecosystem/nano
 ```
 
-`nano.yaml`, 미들웨어, 상태 점검 프로브, `nanotest` 단위 테스트가 포함된 프로젝트를 몇 초 만에 스캐폴딩하려면 공식 [`nano` CLI](./cli.md)도 함께 설치할 수 있습니다.
+테스트가 포함된 프로젝트를 만들려면 [CLI](./cli.md)를 설치하세요.
 
 ```bash
 go install github.com/nano-ecosystem/nano/cmd/nano@latest

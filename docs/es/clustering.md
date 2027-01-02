@@ -7,7 +7,7 @@ order: 10
 
 # Clúster distribuido y Unified Node Architecture
 
-Nano implementa una **Unified Node Architecture**: cada proceso ejecuta el mismo entorno de ejecución `cluster.Node`, y tu lógica de negocio se escribe una sola vez como tipos estándar `component.Component`. Comienza ejecutando todos los roles dentro de un único proceso **Unified** sin sobrecarga RPC y, cuando necesites crecer, divide horizontalmente en nodos **Seed**, **Edge** y **Domain** sobre gRPC sin reescribir ni un solo manejador.
+Unified ejecuta los componentes en un proceso. En un clúster, Seed gestiona los miembros, Edge acepta conexiones y Domain ejecuta servicios. Volver a registrarse tras reiniciar Seed no equivale a sustituirlo automáticamente. Replicar el ID de sesión y el UID no conserva las salas ni el estado del juego.
 
 ![Unified Node Architecture de Nano](../../media/architecture.svg)
 
@@ -173,4 +173,4 @@ type Discovery interface {
 
 Cuando se configura `WithDiscovery`, los nodos se registran directamente en tu implementación de descubrimiento y reaccionan dinámicamente a los callbacks `onAdd` y `onRemove` con invalidación automática de rutas persistentes.
 
-Los plugins oficiales y comunitarios de descubrimiento de terceros (etcd, Consul, NATS, Kubernetes) se alojan en la organización [Nano Ecosystem](https://github.com/nano-ecosystem) para mantener el núcleo `nano-ecosystem/nano` libre de dependencias de registros externos.
+El núcleo define `cluster.Discovery`. Debes aportar un adaptador para el registro. El descubrimiento identifica nodos; no instala un Operator ni gestiona las cargas de Kubernetes.

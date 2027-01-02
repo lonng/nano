@@ -33,6 +33,17 @@ make cli          # ./bin/nano 빌드
 make cli-install  # $GOBIN / $GOPATH/bin에 설치
 ```
 
+## 생성한 프로젝트 확인
+
+Go 1.26 이상과 CLI를 설치한 후 새 디렉터리에서 다음 명령을 실행하세요. 입장 핸들러를 수정할 때는 [nano-app-dev](https://nanogg.dev/skills/nano-app-dev.md)를 직접 읽거나 AI 도우미에게 전달하세요. `TestRoomJoinAndMessage`에 검증 항목을 추가하고 다시 테스트하세요. [가이드 색인](https://nanogg.dev/llms.txt)은 개발용이며 Nano는 모델을 호스팅하거나 게임 AI를 구현하지 않습니다.
+
+```bash
+nano init arena --template unified -m example.com/arena
+cd arena
+go mod tidy
+go test ./...
+```
+
 ## 빠른 워크플로
 
 ```bash

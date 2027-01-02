@@ -1,7 +1,7 @@
 export const SITE_URL = 'https://nanogg.dev';
 export const SITE_TITLE = 'Nano';
 export const SITE_DESCRIPTION =
-  'Lightweight, high-performance Go game server networking framework with single-goroutine scheduling, binary wire protocol, and built-in gRPC clustering.';
+  'Nano is a Go framework for real-time game servers. Run components in a single process or distribute them across a gRPC cluster.';
 export const REPO_URL = 'https://github.com/nano-ecosystem/nano';
 export const ECOSYSTEM_URL = 'https://github.com/nano-ecosystem';
 export const PKG_URL = 'https://pkg.go.dev/github.com/nano-ecosystem/nano';
@@ -90,7 +90,7 @@ export const UI: Record<Locale, UiStrings> = {
     copied: 'Copied',
     onThisPage: 'On this page',
     menu: 'Menu',
-    footerTagline: 'Lightweight, high-performance Go game server framework.',
+    footerTagline: 'A Go framework for real-time game servers',
     footerDocs: 'Documentation',
     footerResources: 'Resources',
     footerCommunity: 'Community',
@@ -123,7 +123,7 @@ export const UI: Record<Locale, UiStrings> = {
     copied: '已复制',
     onThisPage: '本页内容',
     menu: '菜单',
-    footerTagline: '轻量、高性能的 Go 游戏服务器网络框架。',
+    footerTagline: '用 Go 构建实时游戏服务器',
     footerDocs: '文档指南',
     footerResources: '开发资源',
     footerCommunity: '社区交流',
@@ -156,7 +156,7 @@ export const UI: Record<Locale, UiStrings> = {
     copied: '已複製',
     onThisPage: '本頁目錄',
     menu: '選單',
-    footerTagline: '輕量、高效能的 Go 遊戲伺服器網路框架。',
+    footerTagline: '用 Go 建立即時遊戲伺服器',
     footerDocs: '文件指南',
     footerResources: '開發資源',
     footerCommunity: '社群交流',
@@ -189,7 +189,7 @@ export const UI: Record<Locale, UiStrings> = {
     copied: 'コピーしました',
     onThisPage: 'このページの内容',
     menu: 'メニュー',
-    footerTagline: '軽量・高性能な Go 製ゲームサーバーネットワーキングフレームワーク。',
+    footerTagline: 'Go でリアルタイムゲームサーバーを構築',
     footerDocs: 'ドキュメント',
     footerResources: 'リソース',
     footerCommunity: 'コミュニティ',
@@ -222,7 +222,7 @@ export const UI: Record<Locale, UiStrings> = {
     copied: '복사됨',
     onThisPage: '이 페이지 목차',
     menu: '메뉴',
-    footerTagline: '경량 고성능 Go 게임 서버 네트워킹 프레임워크.',
+    footerTagline: 'Go로 만드는 실시간 게임 서버',
     footerDocs: '문서',
     footerResources: '리소스',
     footerCommunity: '커뮤니티',
@@ -255,7 +255,7 @@ export const UI: Record<Locale, UiStrings> = {
     copied: 'Copiado',
     onThisPage: 'En esta página',
     menu: 'Menú',
-    footerTagline: 'Framework ligero y de alto rendimiento en Go para servidores de juegos.',
+    footerTagline: 'Un framework en Go para servidores de juegos en tiempo real',
     footerDocs: 'Documentación',
     footerResources: 'Recursos',
     footerCommunity: 'Comunidad',

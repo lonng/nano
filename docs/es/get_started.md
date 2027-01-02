@@ -7,7 +7,7 @@ order: 10
 
 # Primeros pasos con Nano
 
-Esta guía te acompaña en la creación de un servidor completo en tiempo real con Nano: una sala de chat sobre WebSocket y TCP que pone en práctica las primitivas esenciales de Nano —componentes, manejadores canónicos de 3 argumentos, sesiones, grupos, middlewares, pruebas unitarias con `nanotest` y gestión ordenada de errores.
+Nano es un framework en Go para servidores de juegos en tiempo real. Puedes ejecutar los componentes en un proceso o distribuirlos en un clúster conectado por gRPC. Usa la [CLI](./cli.md) y las pruebas con o sin un asistente de IA. La [guía de operaciones](./observability_and_operations.md) explica cómo comprobar que un nodo está listo y qué funciones requieren adaptadores. No necesitas un servicio de IA ni Kubernetes.
 
 ## Requisitos previos
 
@@ -22,7 +22,7 @@ Puedes encontrar una versión completa y ejecutable de este tutorial en [`exampl
 go get github.com/nano-ecosystem/nano
 ```
 
-Para crear en segundos la estructura inicial de un proyecto con `nano.yaml`, middleware, sondas de salud y pruebas unitarias con `nanotest`, también puedes instalar la [CLI oficial `nano`](./cli.md):
+Para generar un proyecto con pruebas, instala la [CLI](./cli.md):
 
 ```bash
 go install github.com/nano-ecosystem/nano/cmd/nano@latest

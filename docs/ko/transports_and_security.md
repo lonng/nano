@@ -61,7 +61,7 @@ nano.Listen(":3250",
 )
 ```
 
-KCP나 QUIC 같은 서드파티 전송 계층 어댑터는 코어 모듈 외부의 [Nano Ecosystem](https://github.com/nano-ecosystem) 조직에서 관리됩니다.
+현재 KCP와 QUIC는 별도 어댑터가 필요합니다. [공식 지원](https://github.com/nano-ecosystem/nano/issues/280)은 계획 단계이며 기본 제공되지 않습니다.
 
 ## 연결 거버넌스 및 악용 방지
 
@@ -119,4 +119,4 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 
 - **자동 중복 로그인 차단**: `nano.WithSingleSession("duplicate login")`을 활성화하면 해당 노드에 이미 접속 중인 UID가 새로 바인딩될 때 기존 세션에 프로토콜 수준의 `packet.Kick` 프레임(`{"reason":"duplicate login"}`)을 전송하고 자동으로 연결을 종료합니다.
 - **수동 강제 종료**: 특정 세션에서 `s.Kick("maintenance")`를 호출하거나, Edge/Unified 노드에서 `node.SessionsByUID(uid)` 및 `node.KickByUID(uid, "account suspended")`를 사용할 수 있습니다.
-- **노드 간 gRPC TLS**: 기본적으로 노드 간 gRPC는 신뢰할 수 있는 프라이빗 VPC나 Docker 네트워크를 가정하여 비암호화 자격 증명을 사용합니다. 제로 트러스트 환경에서는 `nano.WithGRPCOptions(grpc.WithTransportCredentials(creds))`를 통해 mTLS 자격 증명을 전달하십시오.
+- `WithTLS`는 클라이언트 연결만 보호합니다. 노드 간 gRPC는 기본적으로 평문입니다. `WithGRPCOptions`는 발신 연결에만 적용되며 수신 측의 클라이언트 인증을 활성화하지 않습니다. 노드 포트는 신뢰할 수 있는 네트워크에만 노출하세요. [노드 간 mTLS](https://github.com/nano-ecosystem/nano/issues/273)는 계획 단계입니다.

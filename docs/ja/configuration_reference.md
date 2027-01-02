@@ -71,7 +71,7 @@ order: 10
 | `WithNodeID(nodeID uint64)` | OS PID | マルチ Edge 環境でのセッション ID 生成に用いる一意な Snowflake ノード ID（`session.ResetNodeID` を呼び出します）。 |
 | `WithRemoteServiceRoute(route cluster.RemoteServiceRoute)` | ランダム選択 | ステートフルシャーディング用の決定論的カスタム Domain 選択関数。 |
 | `WithRPCTimeout(d time.Duration)` | `10s` | ノード間 gRPC 呼び出しのコンテキストデッドライン（`<= 0` でタイムアウト無効）。 |
-| `WithGRPCOptions(opts ...grpc.DialOption)` | 平文クレデンシャル | ノード間リンク用のカスタム gRPC ダイヤルオプション（mTLS など）を追加します。 |
+| `WithGRPCOptions(opts ...grpc.DialOption)` | 平文クレデンシャル | 発信側の設定のみで、gRPC サーバーは保護しません。 |
 | `WithOnMemberRemoved(fn func(member cluster.Member))` | `nil` | ピアの登録解除またはタイムアウト時に Seed ノード上で呼び出されます。 |
 | `WithDiscovery(d cluster.Discovery)` | 組み込み Seed | 外部のサービスディスカバリーバックエンド（etcd、Consul、NATS、Kubernetes など）を差し込みます。 |
 

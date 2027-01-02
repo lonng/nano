@@ -71,7 +71,7 @@ order: 10
 | `WithNodeID(nodeID uint64)` | 操作系统 PID | 多 Edge 集群中用于 Snowflake 会话 ID 生成的唯一节点 ID（内部调用 `session.ResetNodeID`）。 |
 | `WithRemoteServiceRoute(route cluster.RemoteServiceRoute)` | 随机选择 | 自定义确定性 Domain 节点路由函数，用于有状态分片。 |
 | `WithRPCTimeout(d time.Duration)` | `10s` | 跨节点 gRPC 调用的上下文超时时间（`<= 0` 表示禁用超时）。 |
-| `WithGRPCOptions(opts ...grpc.DialOption)` | 明文凭据 | 追加跨节点 gRPC 拨号选项（如配置 mTLS 证书）。 |
+| `WithGRPCOptions(opts ...grpc.DialOption)` | 明文凭据 | 只影响拨号，不保护 gRPC 服务端。 |
 | `WithOnMemberRemoved(fn func(member cluster.Member))` | `nil` | 当集群成员主动注销或心跳超时下线时，在 Seed 节点触发的回调。 |
 | `WithDiscovery(d cluster.Discovery)` | 内置 Seed | 注入外部服务发现实现（etcd、Consul、NATS、Kubernetes 等）。 |
 

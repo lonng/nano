@@ -44,7 +44,7 @@
 [discord-badge]: https://img.shields.io/badge/Discord-community-5865F2.svg?logo=discord&logoColor=white
 [discord-url]: https://discord.gg/eHEDrBH5PV
 
-Nano は、Go 向けの軽量かつ高性能なゲームサーバーネットワーキングフレームワークです。公式の開発者 CLI（`nano`）、クリーンなコンポーネントモデル、コンパクトなバイナリワイヤフレーミング、自然に安全なコードを書ける（Pit-of-Success）コンポーネント単位の並行処理、そして組み込みの gRPC クラスタリングを統合しており、ゼロから数秒で単一プロセスまたはマルチノードのゲームサーバーを立ち上げられます。
+Nano は Go 製のリアルタイムゲームサーバーフレームワークです。コンポーネントを単一プロセスで実行することも、gRPC で通信する複数のノードに分散することもできます。 [CLI](./cli.md) とテストは単独でも AI アシスタントと一緒でも使えます。[運用ガイド](./observability_and_operations.md) では準備状態の確認方法とアダプターが必要な機能を説明します。AI サービスも Kubernetes も必須ではありません。
 
 完全なドキュメントはオンラインの **[nanogg.dev](https://nanogg.dev)**、または本リポジトリの [`docs/`](./get_started.md) にて 6 言語で公開しています。
 
@@ -222,7 +222,7 @@ Nano サーバーは 1 つ以上の[コンポーネント](./get_started.md#コ�
 
 ### エコシステムとサードパーティプラグイン
 
-公式のサードパーティプラグインや外部連携（etcd / Consul / NATS / Kubernetes 向け `cluster.Discovery` バックエンド、KCP / QUIC などのカスタム `cluster.Transport` アダプター、Prometheus / OpenTelemetry 向け `cluster.Metrics` エクスポーター、カスタムコーデック）およびクライアント SDK は **[Nano Ecosystem](https://github.com/nano-ecosystem)** 組織でメンテナンスされており、コアライブラリ `github.com/nano-ecosystem/nano` の軽量性と最小依存性を保っています。
+現在 KCP と QUIC には独自のアダプターが必要です。[公式対応](https://github.com/nano-ecosystem/nano/issues/280) は計画段階で、まだ同梱されていません。 コアは `cluster.Discovery` インターフェースを提供します。レジストリ用のアダプターは利用者が用意します。サービスディスカバリーはノードを追跡しますが、Operator の導入や Kubernetes ワークロードの管理は行いません。
 
 ### サンプル集
 

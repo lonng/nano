@@ -33,6 +33,17 @@ make cli          # ./bin/nano をビルド
 make cli-install  # $GOBIN / $GOPATH/bin にインストール
 ```
 
+## 生成したプロジェクトを検証する
+
+Go 1.26 以上と CLI をインストールし、新しいディレクトリで次のコマンドを実行します。入室処理を変更する際は [nano-app-dev](https://nanogg.dev/skills/nano-app-dev.md) を自分で読むか、AI アシスタントに渡してください。`TestRoomJoinAndMessage` にアサーションを追加し、テストを再実行します。[ガイド一覧](https://nanogg.dev/llms.txt) は開発用です。Nano はモデルのホスティングやゲーム AI を提供しません。
+
+```bash
+nano init arena --template unified -m example.com/arena
+cd arena
+go mod tidy
+go test ./...
+```
+
 ## クイックワークフロー
 
 ```bash
