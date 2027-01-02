@@ -1,5 +1,8 @@
 blank_issues_enabled: true
 contact_links:
+  - name: Report a security vulnerability privately
+    url: https://github.com/nano-ecosystem/nano/security/advisories/new
+    about: Use this confidential channel instead of opening a public issue.
   - name: Online Documentation (nanogg.dev)
     url: https://nanogg.dev
     about: Browse guides, architecture docs, protocol references, and configuration options in 6 languages.

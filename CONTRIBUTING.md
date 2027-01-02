@@ -2,6 +2,8 @@
 
 Thank you for your interest in contributing to Nano! This document explains our development setup, coding standards, and pull request workflow.
 
+For suspected vulnerabilities, please use [private reporting](SECURITY.md), not a public issue.
+
 ## Getting Started
 
 1. Fork the repository on GitHub and clone your fork locally.
@@ -57,6 +59,19 @@ go mod tidy
 3. Add or update unit tests (including `-race` coverage for concurrent code) for every bug fix or new feature.
 4. Ensure `gofmt -l .`, `go vet ./...`, `golangci-lint run ./...`, and `go test -race -count=1 ./...` all pass.
 5. Open a pull request against `main` using the PR template. Pull requests are merged using **Squash and Merge** to keep a clean, linear commit history.
+
+### Review and exceptions
+
+Request an independent human review. [CODEOWNERS](.github/CODEOWNERS)
+routes changes to build, release, dependency and policy files to the project
+lead. A reviewer must inspect the latest revision; resolve outstanding review
+threads before merging. Authors cannot approve their own changes. Automated
+analysis and a green test run are not human approvals.
+
+A maintainer-authorized exception to the approval requirement must be
+recorded on the PR. It does not waive CI, the aggregate coverage gate or
+unresolved objections. Never create a synthetic approval. See the
+[security evidence guide](docs/dev/security-practices.md) for release checks.
 
 ## Code Style
 

@@ -111,6 +111,7 @@ an older artifact. Run the gate tests with
 
 1. Confirm every Sub-Issue in the Milestone is merged and closed, and `main` is green including the aggregate coverage gate.
 2. Open a release preparation PR updating `CHANGELOG.md` (Keep a Changelog format), `nano.Version` in `nano.go` (when bumping library version), and any website release metadata.
+   Include the advisory identifiers of all publicly disclosed Nano runtime vulnerabilities fixed in the release, affected versions, and upgrade instructions. Coordinate disclosure first; never paste a private report into the changelog.
 3. Merge the release PR once all CI checks pass.
 4. Check that the release commit has passed CI on `main` and that immutable releases are enabled. Create and push an **annotated** tag at that commit (`git tag -a vX.Y.Z -m "Release vX.Y.Z" && git push origin vX.Y.Z`). Do **not** publish a release manually.
 5. Watch [Release](../../.github/workflows/release.yml). The build job has no write permission. The next job signs the six CLI archives and checksum list using GitHub artifact attestations (SLSA build provenance). Only the final job can publish; it verifies each subject against the repository, workflow, tag and source commit, checks the manifest, and creates the release with all eight assets. Verify a download using the [CLI instructions](../cli.md#prebuilt-binaries).
