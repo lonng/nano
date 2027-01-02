@@ -220,7 +220,7 @@ nano dev
 
 常用标志：
 - `--no-watch`：禁用文件监听与热重载。
-- `--only seed,edge-1`：仅运行 `nano.yaml` 中的部分节点。
+- `--only seed,edge-1`：仅运行 `nano.yaml` 中的部分节点。省略该参数会启动所有节点。显式传入空列表（如 `--only ", ,"`）会在构建前报错，不会启动任何节点。
 - `--poll 500ms`：调整文件监听器的轮询间隔。
 - `--ready-timeout 30s`：调整单节点 `/readyz` 就绪等待超时时间。
 - `--docker`：将拓扑运行委托给 `docker compose up --build`。

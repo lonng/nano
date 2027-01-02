@@ -220,7 +220,7 @@ What `nano dev` does automatically:
 
 Useful flags:
 - `--no-watch`: Disable file watching and hot reload.
-- `--only seed,edge-1`: Run a subset of nodes from `nano.yaml`.
+- `--only seed,edge-1`: Run a subset of nodes from `nano.yaml`. Omit the flag to run every node. An explicit empty list (for example, `--only ", ,"`) is rejected before any node is built.
 - `--poll 500ms`: Adjust the file-watcher polling interval.
 - `--ready-timeout 30s`: Adjust the per-node `/readyz` readiness wait timeout.
 - `--docker`: Delegate topology execution to `docker compose up --build`.

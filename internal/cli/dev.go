@@ -73,6 +73,11 @@ func (a *App) newDevCmd() *cobra.Command {
 			"Go source files and nano.yaml for changes to rebuild and restart automatically.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			// An omitted selector runs every node. An explicit empty list
+			// must never widen a requested subset to the full topology.
+			if cmd.Flags().Changed("only") && strings.TrimSpace(strings.ReplaceAll(opts.onlyRaw, ",", "")) == "" {
+				return usageErrorf("nano dev: --only requires at least one node")
+			}
 			ctx := cmd.Context()
 			if ctx == nil || ctx == context.Background() {
 				var stop context.CancelFunc
@@ -189,7 +194,7 @@ func parseOnlyFilter(raw string, m *Manifest) (map[string]struct{}, error) {
 		selected[name] = struct{}{}
 	}
 	if len(selected) == 0 {
-		return nil, nil
+		return nil, errors.New("--only requires at least one node")
 	}
 	return selected, nil
 }
