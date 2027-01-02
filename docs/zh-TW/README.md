@@ -1,23 +1,48 @@
 # Nano
 
-[![CI][ci-badge]][ci-url]
+[![Release][release-badge]][release-url]
+[![Go Version][goversion-badge]][goversion-url]
 [![Go Reference][pkg-badge]][pkg-url]
-[![Go Report Card][report-badge]][report-url]
 [![Website][site-badge]][site-url]
+[![Agent Skills][skills-badge]][skills-url]
 [![License: MIT][license-badge]][license-url]
+
+[![Go CI][ci-badge]][ci-url]
+[![E2E Unified][e2e-unified-badge]][e2e-unified-url]
+[![E2E Cluster][e2e-cluster-badge]][e2e-cluster-url]
+[![E2E Resilience][e2e-resilience-badge]][e2e-resilience-url]
+[![Coverage][coverage-badge]][coverage-url]
+[![OpenSSF Scorecard][scorecard-badge]][scorecard-url]
+[![Discord][discord-badge]][discord-url]
 
 [English](../../README.md) | [简体中文](../zh-CN/README.md) | **繁體中文** | [日本語](../ja/README.md) | [한국어](../ko/README.md) | [Español](../es/README.md)
 
-[ci-badge]: https://github.com/nano-ecosystem/nano/actions/workflows/go.yml/badge.svg?branch=main
-[ci-url]: https://github.com/nano-ecosystem/nano/actions/workflows/go.yml
+[release-badge]: https://img.shields.io/github/v/release/nano-ecosystem/nano?sort=semver
+[release-url]: https://github.com/nano-ecosystem/nano/releases/latest
+[goversion-badge]: https://img.shields.io/github/go-mod/go-version/nano-ecosystem/nano
+[goversion-url]: ../../go.mod
 [pkg-badge]: https://pkg.go.dev/badge/github.com/nano-ecosystem/nano.svg
 [pkg-url]: https://pkg.go.dev/github.com/nano-ecosystem/nano
-[report-badge]: https://goreportcard.com/badge/github.com/nano-ecosystem/nano
-[report-url]: https://goreportcard.com/report/github.com/nano-ecosystem/nano
 [site-badge]: https://img.shields.io/badge/docs-nanogg.dev-0d9488.svg
 [site-url]: https://nanogg.dev
+[skills-badge]: https://img.shields.io/badge/AI-Agent_Skills-0d9488.svg
+[skills-url]: https://nanogg.dev/skills.json
 [license-badge]: https://img.shields.io/badge/license-MIT-blue.svg
 [license-url]: ../../LICENSE
+[ci-badge]: https://github.com/nano-ecosystem/nano/actions/workflows/go.yml/badge.svg?branch=main
+[ci-url]: https://github.com/nano-ecosystem/nano/actions/workflows/go.yml
+[e2e-unified-badge]: https://github.com/nano-ecosystem/nano/actions/workflows/e2e-unified.yml/badge.svg?branch=main
+[e2e-unified-url]: https://github.com/nano-ecosystem/nano/actions/workflows/e2e-unified.yml
+[e2e-cluster-badge]: https://github.com/nano-ecosystem/nano/actions/workflows/e2e-cluster.yml/badge.svg?branch=main
+[e2e-cluster-url]: https://github.com/nano-ecosystem/nano/actions/workflows/e2e-cluster.yml
+[e2e-resilience-badge]: https://github.com/nano-ecosystem/nano/actions/workflows/e2e-resilience.yml/badge.svg?branch=main
+[e2e-resilience-url]: https://github.com/nano-ecosystem/nano/actions/workflows/e2e-resilience.yml
+[coverage-badge]: https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/nano-ecosystem/nano/badges/coverage.json
+[coverage-url]: https://github.com/nano-ecosystem/nano/actions/workflows/go.yml
+[scorecard-badge]: https://api.scorecard.dev/projects/github.com/nano-ecosystem/nano/badge
+[scorecard-url]: https://scorecard.dev/viewer/?uri=github.com/nano-ecosystem/nano
+[discord-badge]: https://img.shields.io/badge/Discord-community-5865F2.svg?logo=discord&logoColor=white
+[discord-url]: https://discord.gg/eHEDrBH5PV
 
 Nano 是一個專為 Go 語言打造的輕量級、高效能遊戲伺服器網路框架。它結合了官方開發者 CLI（`nano`）、簡潔的元件模型、精簡的二進位封包組幀、開箱即無競態（Pit-of-Success）的元件綁定並行排程，以及內建的 gRPC 叢集能力——讓你在幾秒內從零啟動可執行的單行程或多節點遊戲伺服器。
 
@@ -185,13 +210,13 @@ Nano 清楚劃分傳輸層封包組幀、訊息管線、元件綁定排程器，
 
 ### 用戶端 SDK
 
-| 語言 / 執行環境 | 儲存庫 | 傳輸協定 |
-| --- | --- | --- |
-| **Go** | [nano-client-go](https://github.com/nano-ecosystem/nano-client-go) | TCP、TLS 1.2+、WS/WSS |
-| **TypeScript / JavaScript**（瀏覽器、Node.js、Bun、Cocos、微信小遊戲） | [nano-client-ts](https://github.com/nano-ecosystem/nano-client-ts) | WebSocket / WSS |
-| **Python**（`asyncio`，3.10+，零外部相依） | [nano-client-python](https://github.com/nano-ecosystem/nano-client-python) | TCP、TLS、WebSocket |
-| **C# / .NET 與 Unity**（UPM） | [nano-client-csharp](https://github.com/nano-ecosystem/nano-client-csharp) | TCP、TLS、WebSocket |
-| **Rust**（`tokio` 非同步） | [nano-client-rust](https://github.com/nano-ecosystem/nano-client-rust) | TCP |
+| 語言 / 執行環境 | 儲存庫 | 傳輸協定 | 狀態 |
+| --- | --- | --- | --- |
+| **Go** | [nano-client-go](https://github.com/nano-ecosystem/nano-client-go) | TCP、TLS 1.2+、WS/WSS | [![CI](https://github.com/nano-ecosystem/nano-client-go/actions/workflows/ci.yml/badge.svg)](https://github.com/nano-ecosystem/nano-client-go/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/nano-ecosystem/nano-client-go?sort=semver)](https://github.com/nano-ecosystem/nano-client-go/releases/latest) |
+| **TypeScript / JavaScript**（瀏覽器、Node.js、Bun、Cocos、微信小遊戲） | [nano-client-ts](https://github.com/nano-ecosystem/nano-client-ts) | WebSocket / WSS | [![CI](https://github.com/nano-ecosystem/nano-client-ts/actions/workflows/ci.yml/badge.svg)](https://github.com/nano-ecosystem/nano-client-ts/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/nano-ecosystem/nano-client-ts?sort=semver)](https://github.com/nano-ecosystem/nano-client-ts/releases/latest) |
+| **Python**（`asyncio`，3.10+，零外部相依） | [nano-client-python](https://github.com/nano-ecosystem/nano-client-python) | TCP、TLS、WebSocket | [![CI](https://github.com/nano-ecosystem/nano-client-python/actions/workflows/ci.yml/badge.svg)](https://github.com/nano-ecosystem/nano-client-python/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/nano-ecosystem/nano-client-python?sort=semver)](https://github.com/nano-ecosystem/nano-client-python/releases/latest) |
+| **C# / .NET 與 Unity**（UPM） | [nano-client-csharp](https://github.com/nano-ecosystem/nano-client-csharp) | TCP、TLS、WebSocket | [![CI](https://github.com/nano-ecosystem/nano-client-csharp/actions/workflows/ci.yml/badge.svg)](https://github.com/nano-ecosystem/nano-client-csharp/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/nano-ecosystem/nano-client-csharp?sort=semver)](https://github.com/nano-ecosystem/nano-client-csharp/releases/latest) |
+| **Rust**（`tokio` 非同步） | [nano-client-rust](https://github.com/nano-ecosystem/nano-client-rust) | TCP | [![CI](https://github.com/nano-ecosystem/nano-client-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/nano-ecosystem/nano-client-rust/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/nano-ecosystem/nano-client-rust?sort=semver)](https://github.com/nano-ecosystem/nano-client-rust/releases/latest) |
 
 歷史 JavaScript SDK：[nano-websocket-client](https://github.com/nano-ecosystem/nano-websocket-client)、[nano-egret-client](https://github.com/nano-ecosystem/nano-egret-client)。
 
