@@ -1,6 +1,7 @@
 package nano
 
 import (
+	"net/netip"
 	"testing"
 	"time"
 
@@ -52,5 +53,19 @@ func TestNormalizedOptions(t *testing.T) {
 	}
 	if opt.Components == nil || len(opt.Components.List()) != 1 {
 		t.Fatalf("expected 1 registered component, got %v", opt.Components)
+	}
+}
+
+func TestTrustedWebSocketProxiesAreNodeLocal(t *testing.T) {
+	want := netip.MustParsePrefix("192.0.2.1/32")
+	prefixes := []netip.Prefix{want}
+	opt := WithTrustedWebSocketProxies(prefixes...)
+	prefixes[0] = netip.MustParsePrefix("0.0.0.0/0")
+	var a, b cluster.Options
+	opt(&a)
+	a.TrustedWebSocketProxies[0] = netip.Prefix{}
+	opt(&b)
+	if b.TrustedWebSocketProxies[0] != want {
+		t.Fatal("trusted prefixes were modified through a shared slice")
 	}
 }

@@ -34,6 +34,7 @@ Pass these functional options to `nano.Listen(addr, opts...)`.
 | `WithHybridTransport()` | `false` | Enables single-port raw TCP + WebSocket multiplexing. |
 | `WithWSPath(path string)` | `""` (`"/"`) | HTTP path registered for WebSocket upgrades (for example, `"/nano"`). |
 | `WithCheckOrigin(fn func(*http.Request) bool)` | Allow all | Origin validator for incoming WebSocket upgrade requests. |
+| `WithTrustedWebSocketProxies(prefixes ...netip.Prefix)` | `nil` | Trust only the listed proxy networks for WebSocket client addresses. |
 | `WithTLS(certFile, keyFile string)` | Plaintext | Enables TLS 1.2+ for both native TCP TLS and WSS listeners. |
 | `WithTransport(t cluster.Transport)` | `cluster.TCPTransport` | Plugs in a custom `net.Listener` transport (KCP, QUIC, Unix sockets). |
 

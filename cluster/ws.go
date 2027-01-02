@@ -23,6 +23,8 @@ package cluster
 import (
 	"io"
 	"net"
+	"net/netip"
+	"strings"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -34,10 +36,11 @@ type wsConn struct {
 	conn   *websocket.Conn
 	typ    int
 	reader io.Reader
+	remote net.Addr
 }
 
-func newWSConn(conn *websocket.Conn) (*wsConn, error) {
-	c := &wsConn{conn: conn}
+func newWSConn(conn *websocket.Conn, remote net.Addr) (*wsConn, error) {
+	c := &wsConn{conn: conn, remote: remote}
 
 	t, r, err := conn.NextReader()
 	if err != nil {
@@ -87,7 +90,7 @@ func (c *wsConn) LocalAddr() net.Addr {
 
 // RemoteAddr implements net.Conn.
 func (c *wsConn) RemoteAddr() net.Addr {
-	return c.conn.RemoteAddr()
+	return c.remote
 }
 
 // SetDeadline implements net.Conn.
@@ -106,4 +109,51 @@ func (c *wsConn) SetReadDeadline(t time.Time) error {
 // SetWriteDeadline implements net.Conn.
 func (c *wsConn) SetWriteDeadline(t time.Time) error {
 	return c.conn.SetWriteDeadline(t)
+}
+
+// webSocketRemoteAddr follows X-Forwarded-For from the socket towards the
+// client. Never interpret anything to the left of the first untrusted hop.
+func webSocketRemoteAddr(peer net.Addr, forwarded []string, trusted []netip.Prefix) net.Addr {
+	if len(trusted) == 0 || len(forwarded) == 0 {
+		return peer
+	}
+	isProxy := func(ip netip.Addr) bool {
+		for _, prefix := range trusted {
+			if prefix.Contains(ip) {
+				return true
+			}
+		}
+		return false
+	}
+	tcp, ok := peer.(*net.TCPAddr)
+	if !ok || !isProxy(tcp.AddrPort().Addr().Unmap()) {
+		return peer
+	}
+
+	const maxHops = 32
+	hops := 0
+	for i := len(forwarded) - 1; i >= 0; i-- {
+		line := forwarded[i]
+		for {
+			hops++
+			if hops > maxHops {
+				return peer
+			}
+			comma := strings.LastIndexByte(line, ',')
+			ip, err := netip.ParseAddr(strings.Trim(line[comma+1:], " \t"))
+			if err != nil || ip.Zone() != "" {
+				return peer
+			}
+			ip = ip.Unmap()
+			if !isProxy(ip) {
+				// X-Forwarded-For carries no verified client port.
+				return &net.TCPAddr{IP: ip.AsSlice()}
+			}
+			if comma < 0 {
+				break
+			}
+			line = line[:comma]
+		}
+	}
+	return peer
 }

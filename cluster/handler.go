@@ -880,8 +880,9 @@ func (h *Handler) processMessage(a *agent, msg *message.Message) {
 	}
 }
 
-func (h *Handler) handleWS(conn *websocket.Conn) {
-	c, err := newWSConn(conn)
+func (h *Handler) handleWS(conn *websocket.Conn, forwarded []string) {
+	remote := webSocketRemoteAddr(conn.RemoteAddr(), forwarded, h.currentNode.TrustedWebSocketProxies)
+	c, err := newWSConn(conn, remote)
 	if err != nil {
 		log.Println(err)
 		return

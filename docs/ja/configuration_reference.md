@@ -34,6 +34,7 @@ order: 10
 | `WithHybridTransport()` | `false` | 単一ポートでの生 TCP + WebSocket 多重化を有効にします。 |
 | `WithWSPath(path string)` | `""`（`"/"`） | WebSocket アップグレードを待ち受ける HTTP パス（例: `"/nano"`）。 |
 | `WithCheckOrigin(fn func(*http.Request) bool)` | すべて許可 | 着信 WebSocket アップグレードリクエストの Origin 検証関数。 |
+| `WithTrustedWebSocketProxies(prefixes ...netip.Prefix)` | `nil` | WebSocket の接続元として指定したプロキシのネットワークのみを信頼します。 |
 | `WithTLS(certFile, keyFile string)` | 平文 | ネイティブ TCP TLS と WSS リスナーの両方で TLS 1.2+ を有効にします。 |
 | `WithTransport(t cluster.Transport)` | `cluster.TCPTransport` | カスタム `net.Listener` トランスポート（KCP、QUIC、Unix ソケットなど）を差し込みます。 |
 

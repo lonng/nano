@@ -87,6 +87,7 @@ nano.Listen(":3250",
 - **`WithMaxConnections(n)`**：基于 `session.Connections` 精确追踪实时在线连接数。超出上限 `n` 的新连接会在分配会话前立即关闭，断开时计数器准确递减。
 - **`WithHandshakeTimeout(d)`**：对刚建立的新连接施加读超时截止时间，直到收到 `HandshakeAck` 后才解除，有效抵御 Slowloris 与恶意空连接耗尽资源。
 - **`WithIPFilter(fn)`**：在 `Accept()` 之后立即执行；返回 `false` 时直接关闭底层套接字，不计入连接指标也不分配会话。
+- **`nano.WithTrustedWebSocketProxies(netip.MustParsePrefix("192.0.2.10/32"))`**: 适用于 WS、WSS 和混合端口的 WebSocket。只列出会追加真实对端 IP 或覆盖不可信请求头的代理。只有直连代理受信时才读取 `X-Forwarded-For`，从右向左最多检查 32 跳。`WithIPFilter` 和 `Session.RemoteAddr()` 看到首个不受信的 IP，端口为 0。默认、遇到非法地址或找不到客户端时使用直连地址。裸 TCP 不读取请求头。
 - **帧合法性校验**：遇到非法包类型（`< 0x01` 或 `> 0x05`）或声明长度超过 `framing.MaxPacketSize`（64 KiB，`internal/framing`）的畸形数据包，服务端会立即断开该恶意客户端。
 - **`WithWriteBacklog(n)`**：限制每个会话的下行发送缓冲区容量（默认 `16`）。慢消费客户端会快速失败并返回 `cluster.ErrSendBufferFull`，防止内存无限膨胀。
 - **`WithWriteFlushInterval(d)`**：开启会话级 TCP 写合并缓冲，每隔 `d`（或缓冲区累计达到 64 KiB 时立即）刷写一次，大幅降低高频广播场景下的系统调用开销。

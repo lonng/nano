@@ -27,6 +27,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -81,6 +82,7 @@ type Options struct {
 	Metrics                 Metrics
 	HealthAddr              string
 	Discovery               Discovery
+	TrustedWebSocketProxies []netip.Prefix
 }
 
 // Node represents a single runtime instance under Nano's Unified Node
@@ -474,7 +476,7 @@ func (n *Node) listenAndServeWS() {
 			return
 		}
 
-		n.handler.handleWS(conn)
+		n.handler.handleWS(conn, r.Header.Values("X-Forwarded-For"))
 	})
 
 	if err := http.ListenAndServe(n.ClientAddr, nil); err != nil {
@@ -496,7 +498,7 @@ func (n *Node) listenAndServeWSTLS() {
 			return
 		}
 
-		n.handler.handleWS(conn)
+		n.handler.handleWS(conn, r.Header.Values("X-Forwarded-For"))
 	})
 
 	if err := http.ListenAndServeTLS(n.ClientAddr, n.TLSCertificate, n.TLSKey, nil); err != nil {

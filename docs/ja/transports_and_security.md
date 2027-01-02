@@ -87,6 +87,7 @@ nano.Listen(":3250",
 - **`WithMaxConnections(n)`**: `session.Connections` を通じてアクティブ接続数を追跡します。`n` を超える接続はセッションを割り当てる前に即座にクローズされ、切断時にカウンターが正確にデクリメントされます。
 - **`WithHandshakeTimeout(d)`**: 新規に Accept された接続に対し、`HandshakeAck` が届くまでの読み取りデッドラインを適用し、Slowloris 攻撃やアイドルソケット枯渇を防ぎます。
 - **`WithIPFilter(fn)`**: `Accept()` 直後に実行されます。`false` を返した場合、接続メトリクスのインクリメントやセッション割り当てを行う前にソケットを閉じます。
+- **`nano.WithTrustedWebSocketProxies(netip.MustParsePrefix("192.0.2.10/32"))`**: WS、WSS、ハイブリッドの WebSocket では、実際の接続元 IP を追記するか、不正なヘッダーを置き換えるプロキシだけを指定します。直前のプロキシが信頼できる場合のみ `X-Forwarded-For` を右から左へ最大 32 ホップ確認し、`WithIPFilter` と `Session.RemoteAddr()` に最初の信頼範囲外の IP（ポート 0）を渡します。未設定、無効な値、クライアント不明の場合は直接の接続元を使います。生 TCP ではヘッダーを使いません。
 - **フレーム検証**: 無効な種別（`< 0x01` または `> 0x05`）や `framing.MaxPacketSize`（64 KiB、`internal/framing`）を超える長さを持つ受信パケットは、即座に該当クライアントを切断します。
 - **`WithWriteBacklog(n)`**: 各セッションの送信キュー容量に上限を設けます（デフォルト `16`）。処理が遅いコンシューマーに対してメモリを無制限に消費するのではなく、`cluster.ErrSendBufferFull` で早期に失敗させます。
 - **`WithWriteFlushInterval(d)`**: セッションごとの TCP 書き込みを結合（コアレッシング）し、`d` 間隔（またはバッファが 64 KiB に達した時点で即座）にフラッシュすることで、大規模ブロードキャスト時のシステムコール負荷を削減します。

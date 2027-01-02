@@ -87,6 +87,7 @@ nano.Listen(":3250",
 - **`WithMaxConnections(n)`**：透過 `session.Connections` 追蹤即時連線數。超過 `n` 的連線會在配置 Session 前立即關閉，並在斷線時精確遞減計數。
 - **`WithHandshakeTimeout(d)`**：針對剛接受的新連線套用讀取逾時，直到收到 `HandshakeAck` 為止，有效防禦 Slowloris 與閒置連線資源耗盡攻擊。
 - **`WithIPFilter(fn)`**：於 `Accept()` 後立即執行；回傳 `false` 時會在遞增連線計量或配置 Session 前直接關閉 socket。
+- **`nano.WithTrustedWebSocketProxies(netip.MustParsePrefix("192.0.2.10/32"))`**: 適用於 WS、WSS 和混合連接埠的 WebSocket。只列出會附加實際對端 IP 或覆寫不可信標頭的代理。僅當直接連線的代理受信任時才讀取 `X-Forwarded-For`，從右向左最多檢查 32 跳。`WithIPFilter` 和 `Session.RemoteAddr()` 會取得首個不受信任的 IP，連接埠為 0。預設、遇到無效位址或找不到用戶端時使用直連位址。純 TCP 不讀取標頭。
 - **封包訊框驗證**：若收到無效封包型別（`< 0x01` 或 `> 0x05`）或宣告長度超過 `framing.MaxPacketSize`（64 KiB，`internal/framing`）的封包，將立即中斷違規用戶端的連線。
 - **`WithWriteBacklog(n)`**：限制每個 Session 的輸出傳送佇列容量（預設 `16`）。當慢速用戶端無法及時讀取時會快速失敗並回傳 `cluster.ErrSendBufferFull`，避免記憶體無止盡膨脹。
 - **`WithWriteFlushInterval(d)`**：啟用個別 Session 的 TCP 寫入合併，每隔 `d`（或緩衝資料達 64 KiB 時立即）刷出一次，在高頻廣播扇出場景下顯著減少系統呼叫開銷。

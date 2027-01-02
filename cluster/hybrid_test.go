@@ -22,6 +22,8 @@ package cluster
 
 import (
 	"net"
+	"net/http"
+	"net/netip"
 	"testing"
 	"time"
 
@@ -33,12 +35,20 @@ import (
 )
 
 func TestHybridSinglePortTCPAndWebSocket(t *testing.T) {
+	prevFilter := env.IPFilter
+	t.Cleanup(func() { env.IPFilter = prevFilter })
+	addrs := make(chan net.Addr, 2)
+	env.IPFilter = func(addr net.Addr) bool {
+		addrs <- addr
+		return true
+	}
 	prevWSPath := env.WSPath
 	t.Cleanup(func() { env.WSPath = prevWSPath })
 	env.WSPath = "/nano"
 	cache()
 
 	node := &Node{
+		Options:  Options{TrustedWebSocketProxies: []netip.Prefix{netip.MustParsePrefix("127.0.0.1/32")}},
 		sessions: make(map[int64]*session.Session),
 	}
 	node.handler = NewHandler(node, nil)
@@ -85,7 +95,7 @@ func TestHybridSinglePortTCPAndWebSocket(t *testing.T) {
 
 	// 2. WebSocket client on the exact same port completes upgrade + handshake.
 	wsURL := "ws://" + addr + "/nano"
-	wsConn, _, err := websocket.DefaultDialer.Dial(wsURL, nil)
+	wsConn, _, err := websocket.DefaultDialer.Dial(wsURL, http.Header{"X-Forwarded-For": {"192.0.2.10, 203.0.113.42"}})
 	if err != nil {
 		t.Fatalf("WebSocket dial failed: %v", err)
 	}
@@ -102,4 +112,10 @@ func TestHybridSinglePortTCPAndWebSocket(t *testing.T) {
 		t.Fatalf("unexpected WS handshake response: pkts=%+v err=%v", wsPkts, err)
 	}
 	_ = wsConn.Close()
+	if got := (<-addrs).String(); got != tcpConn.LocalAddr().String() {
+		t.Fatalf("TCP address = %s; want original socket address", got)
+	}
+	if got := (<-addrs).String(); got != "203.0.113.42:0" {
+		t.Fatalf("WebSocket filter address = %s; want client address", got)
+	}
 }
