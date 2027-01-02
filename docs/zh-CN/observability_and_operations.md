@@ -18,9 +18,11 @@ make e2e-examples-cluster
 | 内置 | [客户端 TLS](./transports_and_security.md) · [Seed / Edge / Domain](./clustering.md) · [`/readyz`](./configuration_reference.md) |
 | 生态已发布 | [Go SDK v0.1.0](https://github.com/nano-ecosystem/nano-client-go/releases/tag/v0.1.0) |
 | 需要适配器 | [外部注册中心 (`cluster.Discovery`)](./clustering.md) |
-| 规划中 | [gRPC mTLS](https://github.com/nano-ecosystem/nano/issues/273) · [Operator](https://github.com/nano-ecosystem/nano/issues/275) · [Seed HA](https://github.com/nano-ecosystem/nano/issues/277) · [KCP / QUIC](https://github.com/nano-ecosystem/nano/issues/280) |
+| 规划中 | [Operator](https://github.com/nano-ecosystem/nano/issues/275) · [Seed HA](https://github.com/nano-ecosystem/nano/issues/277) · [KCP / QUIC](https://github.com/nano-ecosystem/nano/issues/280) |
 
-`WithTLS` 只保护客户端入口。节点间 gRPC 默认明文，`WithGRPCOptions` 只影响出站拨号，无法让监听端验证客户端证书。节点端口应限制在受信网络内。[节点间 mTLS](https://github.com/nano-ecosystem/nano/issues/273) 尚在规划中。
+节点间 gRPC 默认明文。请在**所有** Seed、Edge、Domain 启用 `WithClusterMTLS`，用双向 TLS 1.3 保护服务发现返回的节点、反向推送及跨节点调用。`WithTLS` 只保护客户端入口。集群 mTLS 不可与 `WithGRPCOptions` 混用。
+
+确认 `/stats` 显示 `clusterMTLS: true`，并验证实际请求和回推。明文节点与 mTLS 节点不能混用。迁移时另建加密集群，验证后排空旧集群并切流；回滚时切回旧集群。轮换时先同时下发新旧根证书，再更换节点证书，最后移除旧根。每个阶段均须重启节点以重载证书并重连。
 
 ## 健康检查、就绪探针与运行态快照（`WithHealthAddr`）
 

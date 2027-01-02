@@ -41,6 +41,7 @@ var embeddedTemplates embed.FS
 
 // TemplateData provides template variables when scaffolding a Nano project.
 type TemplateData struct {
+	ClusterMTLS string
 	ProjectName string
 	Module      string
 	NanoVersion string
@@ -122,6 +123,7 @@ func (a *App) newInitCmd() *cobra.Command {
 			}
 
 			data := TemplateData{
+				ClusterMTLS: clusterMTLSOption,
 				ProjectName: projectName,
 				Module:      mod,
 				NanoVersion: "v" + nano.Version,

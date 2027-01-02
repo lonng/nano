@@ -235,6 +235,21 @@ nano dev
 - `--ready-timeout 30s`: 노드별 `/readyz` 준비 대기 타임아웃을 조정합니다.
 - `--docker`: 토폴로지 실행을 `docker compose up --build`로 위임합니다.
 
+### `nano dev --mtls` (v0.13+)
+
+Linux 또는 macOS에서 v0.13 클러스터 템플릿과 호환 런타임을 사용하세요. 기존 프로젝트는 진입점과 제외 파일을 먼저 갱신하세요. 단일 Seed와 루프백 주소만 지원합니다. `--docker`, `--only`, 노드 인수 또는 `NANO_*` 재정의는 허용되지 않습니다.
+
+```bash
+nano init arena --template cluster -m example.com/arena
+cd arena
+go mod tidy
+nano dev --mtls
+```
+
+CLI는 `.nano/mtls/`에 프로젝트 CA(30일)와 노드별 키(인증서 24시간)를 저장합니다. 만료 전 한 시간 이내에 재시작하면 갱신되며 `nano add node` 후 재시작하면 새 인증서가 발급됩니다. CA를 교체하려면 모든 노드를 중지하고 `nano dev --mtls --mtls-reset`을 실행하세요. 기존 키는 덮어쓰지 않습니다. Git과 Docker에서 `.nano/`를 제외하고 배포하거나 시스템에 CA를 등록하지 마세요. 동일한 계정의 프로세스 간에는 격리가 없습니다.
+
+`-nano-mtls` → `NANO_CLUSTER_CA_FILE`, `NANO_CLUSTER_CERT_FILE`, `NANO_CLUSTER_KEY_FILE` · [gRPC mTLS](./transports_and_security.md)
+
 ---
 
 ## 실시간 토폴로지 진단 (`nano stats`)

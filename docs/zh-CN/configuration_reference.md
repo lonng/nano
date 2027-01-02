@@ -73,6 +73,7 @@ order: 10
 | `WithRemoteServiceRoute(route cluster.RemoteServiceRoute)` | 随机选择 | 自定义确定性 Domain 节点路由函数，用于有状态分片。 |
 | `WithRPCTimeout(d time.Duration)` | `10s` | 跨节点 gRPC 调用的上下文超时时间（`<= 0` 表示禁用超时）。 |
 | `WithGRPCOptions(opts ...grpc.DialOption)` | 明文凭据 | 只影响拨号，不保护 gRPC 服务端。 |
+| `WithClusterMTLS(caFile, certFile, keyFile string)` | 关闭 | 集群 RPC 双向认证；传入三个 PEM 文件。 [TLS 1.3](./transports_and_security.md) |
 | `WithOnMemberRemoved(fn func(member cluster.Member))` | `nil` | 当集群成员主动注销或心跳超时下线时，在 Seed 节点触发的回调。 |
 | `WithDiscovery(d cluster.Discovery)` | 内置 Seed | 注入外部服务发现实现（etcd、Consul、NATS、Kubernetes 等）。 |
 

@@ -39,6 +39,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/nano-ecosystem/nano/internal/devcert"
 	"github.com/spf13/cobra"
 )
 
@@ -54,6 +55,7 @@ var nodeColorPalette = []string{
 const ansiReset = "\033[0m"
 
 type devOptions struct {
+	mtls, reset  bool
 	noWatch      bool
 	onlyRaw      string
 	docker       bool
@@ -90,6 +92,8 @@ func (a *App) newDevCmd() *cobra.Command {
 
 	cmd.Flags().BoolVar(&opts.noWatch, "no-watch", false, "Disable file watching and automatic rebuild/restart")
 	cmd.Flags().StringVar(&opts.onlyRaw, "only", "", "Comma-separated subset of node names from nano.yaml to run")
+	cmd.Flags().BoolVar(&opts.mtls, "mtls", false, "Generate local credentials and require cluster mTLS on every node")
+	cmd.Flags().BoolVar(&opts.reset, "mtls-reset", false, "Issue a new development CA and node credentials (requires --mtls)")
 	cmd.Flags().BoolVar(&opts.docker, "docker", false, "Delegate topology execution to docker compose up --build")
 	cmd.Flags().DurationVar(&opts.poll, "poll", 500*time.Millisecond, "Polling interval for file watcher")
 	cmd.Flags().DurationVar(&opts.readyTimeout, "ready-timeout", 30*time.Second, "Maximum time to wait for each node's /readyz probe")
@@ -102,6 +106,12 @@ func (a *App) runDevContext(ctx context.Context, args []string) int {
 }
 
 func (a *App) executeDev(ctx context.Context, opts devOptions) error {
+	if opts.reset && !opts.mtls {
+		return usageErrorf("nano dev: --mtls-reset requires --mtls")
+	}
+	if opts.mtls && (opts.docker || opts.onlyRaw != "") {
+		return usageErrorf("nano dev: --mtls cannot be combined with --docker or --only")
+	}
 	if opts.poll <= 0 {
 		return usageErrorf("nano dev: --poll must be positive")
 	}
@@ -209,6 +219,7 @@ type runningNode struct {
 }
 
 type devRunner struct {
+	files        map[string]devcert.Files
 	app          *App
 	manifestPath string
 	projectDir   string
@@ -325,6 +336,11 @@ func (r *devRunner) startTopology(ctx context.Context, manifest *Manifest) error
 		return errors.New("no nodes selected to run")
 	}
 
+	if r.opts.mtls {
+		if err := r.prepareMTLS(manifest); err != nil {
+			return err
+		}
+	}
 	binDir := filepath.Join(r.projectDir, ".nano", "bin")
 	if err := os.MkdirAll(binDir, 0o755); err != nil {
 		return fmt.Errorf("create build cache directory: %w", err)
@@ -367,6 +383,11 @@ func (r *devRunner) startTopology(ctx context.Context, manifest *Manifest) error
 			r.logf("waiting for %s /readyz (%s)...", n.Name, n.HealthAddr)
 			if err := waitForReady(ctx, n.HealthAddr, r.opts.readyTimeout, rn.done); err != nil {
 				return fmt.Errorf("node %q failed readiness check: %w", n.Name, err)
+			}
+			if r.opts.mtls {
+				if err := checkMTLS(ctx, n); err != nil {
+					return err
+				}
 			}
 			r.logf("node %s is ready", n.Name)
 		} else {
@@ -430,6 +451,11 @@ func (r *devRunner) launchNode(n NodeSpec, binPath, seedAddr, color string) (*ru
 		for _, k := range keys {
 			env = append(env, k+"="+n.Env[k])
 		}
+	}
+	if r.opts.mtls {
+		f := r.files[n.Name]
+		cmd.Args = append(cmd.Args, "-nano-mtls")
+		env = append(env, "NANO_CLUSTER_CA_FILE="+f.CA, "NANO_CLUSTER_CERT_FILE="+f.Cert, "NANO_CLUSTER_KEY_FILE="+f.Key)
 	}
 	cmd.Env = env
 

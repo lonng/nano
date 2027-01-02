@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/cluster"
 	"github.com/nano-ecosystem/nano/cluster/clusterpb"
 {{- if .IsJSON}}
 	"github.com/nano-ecosystem/nano/codec"
@@ -62,11 +63,13 @@ func main() {
 	healthAddr := flag.String("health", envOr("NANO_HEALTH_ADDR", "127.0.0.1:28081"), "HTTP diagnostics address")
 	label := flag.String("label", envOr("NANO_LABEL", "edge-1"), "Node label")
 	nodeID := flag.Uint64("node-id", envUint64Or("NANO_NODE_ID", 1), "Unique Snowflake node ID")
+	mtls := flag.Bool("nano-mtls", false, "Require mutual TLS for cluster RPCs")
 	flag.Parse()
 
 	log.Printf("Starting edge %s (client=%s, service=%s, seed=%s, nodeID=%d)",
 		*label, *clientAddr, *serviceAddr, *seedAddr, *nodeID)
 	nano.Listen(*serviceAddr,
+		{{.ClusterMTLS}}
 		nano.WithSeedAddr(*seedAddr),
 		nano.WithClientAddr(*clientAddr),
 		nano.WithHybridTransport(),

@@ -44,6 +44,7 @@ import (
 	"github.com/nano-ecosystem/nano/scheduler"
 	"github.com/nano-ecosystem/nano/session"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 )
 
 func rpcContext() (context.Context, context.CancelFunc) {
@@ -83,6 +84,8 @@ type Options struct {
 	Metrics                 Metrics
 	HealthAddr              string
 	Discovery               Discovery
+	GRPCOptions             []grpc.DialOption
+	mtls                    *tlsFiles
 	TrustedWebSocketProxies []netip.Prefix
 }
 
@@ -123,6 +126,10 @@ func (n *Node) Startup() error {
 	if n.ServiceAddr == "" {
 		return errors.New("cluster: service address cannot be empty")
 	}
+	cfg, err := n.clusterTLS()
+	if err != nil {
+		return err
+	}
 	n.sessions = make(map[int64]*session.Session)
 	n.uidSessions = make(map[int64]map[int64]*session.Session)
 	n.ensureBindHook()
@@ -134,6 +141,7 @@ func (n *Node) Startup() error {
 	components := n.Components.List()
 	for _, c := range components {
 		if err := n.handler.register(c.Comp, c.Opts); err != nil {
+			n.cluster.stop()
 			n.handler.closeSchedulers()
 			return err
 		}
@@ -141,7 +149,19 @@ func (n *Node) Startup() error {
 	n.closeHookCancel = session.Lifetime.OnClosedCancel(n.handler.dispatchSessionClosed)
 
 	cache()
-	if err := n.initNode(); err != nil {
+	if err := n.initNode(cfg); err != nil {
+		// Component Init has not run. Do not call shutdown hooks or unregister
+		// a peer whose admission never completed.
+		n.cluster.stop()
+		if n.Discovery != nil {
+			_ = n.Discovery.Close()
+		}
+		if n.rpcClient != nil {
+			n.rpcClient.closePool()
+		}
+		n.closeHookCancel()
+		n.closeHookCancel = nil
+		n.handler.closeSchedulers()
 		return err
 	}
 
@@ -205,7 +225,7 @@ func (n *Node) Handler() *Handler {
 	return n.handler
 }
 
-func (n *Node) initNode() error {
+func (n *Node) initNode(cfg *tls.Config) (err error) {
 	// Run in unified mode without gRPC when neither seed, seed address, nor
 	// external discovery is configured.
 	if !n.IsSeed && n.SeedAddr == "" && n.Discovery == nil {
@@ -217,8 +237,24 @@ func (n *Node) initNode() error {
 		return err
 	}
 
-	n.server = grpc.NewServer()
-	n.rpcClient = newRPCClient()
+	if cfg != nil {
+		n.server = grpc.NewServer(grpc.Creds(credentials.NewTLS(cfg)), grpc.UnaryInterceptor(n.verifyMembership))
+		n.rpcClient = &rpcClient{
+			secure:  true,
+			pools:   make(map[string]*connPool),
+			options: []grpc.DialOption{grpc.WithTransportCredentials(credentials.NewTLS(cfg))},
+		}
+	} else {
+		n.server = grpc.NewServer()
+		n.rpcClient = newRPCClient(n.GRPCOptions...)
+	}
+	defer func() {
+		if err != nil {
+			n.server.Stop()
+			// Serve may not have taken ownership of the listener yet.
+			_ = listener.Close()
+		}
+	}()
 	clusterpb.RegisterMemberServer(n.server, n)
 
 	selfInfo := &clusterpb.MemberInfo{

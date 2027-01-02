@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/nano-ecosystem/nano"
+	"github.com/nano-ecosystem/nano/cluster"
 )
 
 func envOr(key, fallback string) string {
@@ -20,10 +21,12 @@ func main() {
 	serviceAddr := flag.String("service", envOr("NANO_SERVICE_ADDR", "127.0.0.1:24560"), "Seed gRPC service address")
 	healthAddr := flag.String("health", envOr("NANO_HEALTH_ADDR", "127.0.0.1:28080"), "HTTP diagnostics address")
 	label := flag.String("label", envOr("NANO_LABEL", "seed"), "Node label")
+	mtls := flag.Bool("nano-mtls", false, "Require mutual TLS for cluster RPCs")
 	flag.Parse()
 
 	log.Printf("Starting seed %s (service=%s, health=%s)", *label, *serviceAddr, *healthAddr)
 	nano.Listen(*serviceAddr,
+		{{.ClusterMTLS}}
 		nano.WithSeed(),
 		nano.WithLabel(*label),
 		nano.WithHeartbeatInterval(5*time.Second),

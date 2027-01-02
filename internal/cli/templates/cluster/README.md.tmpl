@@ -15,6 +15,12 @@ nano dev
 nano stats --watch 1s
 ```
 
+For local inter-node mutual TLS, run `nano dev --mtls` instead of `nano dev`
+on Linux or macOS. Keep `.nano/` out of Git and Docker. Use
+`nano dev --mtls --mtls-reset` after stopping all nodes to rotate the
+development CA. These credentials do not secure the public client port and
+are not for production. See the [CLI guide](https://nanogg.dev/docs/cli/).
+
 Or run containerized with Docker Compose:
 
 ```bash

@@ -25,9 +25,9 @@ import (
 	"sync"
 	"sync/atomic"
 
-	"github.com/nano-ecosystem/nano/internal/env"
 	"github.com/nano-ecosystem/nano/internal/log"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials/insecure"
 )
 
 const defaultConnPoolSize = 10
@@ -40,22 +40,24 @@ type connPool struct {
 type rpcClient struct {
 	sync.RWMutex
 	isClosed bool
+	secure   bool
+	options  []grpc.DialOption
 	pools    map[string]*connPool
 }
 
-func newConnArray(maxSize uint, addr string) (*connPool, error) {
+func newConnArray(maxSize uint, addr string, opts []grpc.DialOption) (*connPool, error) {
 	a := &connPool{
 		v: make([]*grpc.ClientConn, maxSize),
 	}
-	if err := a.init(addr); err != nil {
+	if err := a.init(addr, opts); err != nil {
 		return nil, err
 	}
 	return a, nil
 }
 
-func (a *connPool) init(addr string) error {
+func (a *connPool) init(addr string, opts []grpc.DialOption) error {
 	for i := range a.v {
-		conn, err := grpc.NewClient(addr, env.GRPCOptions...)
+		conn, err := grpc.NewClient(addr, opts...)
 		if err != nil {
 			a.Close()
 			return err
@@ -71,19 +73,20 @@ func (a *connPool) Get() *grpc.ClientConn {
 }
 
 func (a *connPool) Close() {
-	for i, c := range a.v {
+	// Keep the slice immutable: a concurrent caller may still hold the pool.
+	for _, c := range a.v {
 		if c != nil {
 			if err := c.Close(); err != nil {
 				log.Println("Close gRPC connection error:", err)
 			}
-			a.v[i] = nil
 		}
 	}
 }
 
-func newRPCClient() *rpcClient {
+func newRPCClient(opts ...grpc.DialOption) *rpcClient {
 	return &rpcClient{
-		pools: make(map[string]*connPool),
+		options: append([]grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}, opts...),
+		pools:   make(map[string]*connPool),
 	}
 }
 
@@ -111,7 +114,12 @@ func (c *rpcClient) createConnPool(addr string) (*connPool, error) {
 	array, ok := c.pools[addr]
 	if !ok {
 		var err error
-		array, err = newConnArray(defaultConnPoolSize, addr)
+		if c.secure {
+			if _, err := peerHost(addr); err != nil {
+				return nil, err
+			}
+		}
+		array, err = newConnArray(defaultConnPoolSize, addr, c.options)
 		if err != nil {
 			return nil, err
 		}

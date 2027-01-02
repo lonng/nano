@@ -73,6 +73,7 @@ Pass these functional options to `nano.Listen(addr, opts...)`.
 | `WithRemoteServiceRoute(route cluster.RemoteServiceRoute)` | Random selection | Deterministic custom Domain selector for stateful sharding. |
 | `WithRPCTimeout(d time.Duration)` | `10s` | Context deadline for inter-node gRPC calls (`<= 0` disables timeout). |
 | `WithGRPCOptions(opts ...grpc.DialOption)` | Insecure credentials | Dial options only; does not secure the gRPC server. |
+| `WithClusterMTLS(caFile, certFile, keyFile string)` | Off | Mutual TLS for cluster RPCs; supply three PEM files. [TLS 1.3](./transports_and_security.md) |
 | `WithOnMemberRemoved(fn func(member cluster.Member))` | `nil` | Invoked on the Seed node when a peer unregisters or times out. |
 | `WithDiscovery(d cluster.Discovery)` | Built-in Seed | Plugs in an external discovery backend (etcd, Consul, NATS, Kubernetes). |
 

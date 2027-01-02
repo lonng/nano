@@ -82,6 +82,7 @@ type StatsSnapshot struct {
 	ServiceAddr         string   `json:"serviceAddr"`
 	Label               string   `json:"label,omitempty"`
 	Role                string   `json:"role"`
+	ClusterMTLS         bool     `json:"clusterMTLS,omitempty"`
 	Ready               bool     `json:"ready"`
 	Connections         int64    `json:"connections"`
 	ActiveSessions      int      `json:"activeSessions"`
@@ -115,6 +116,7 @@ func (n *Node) Stats() StatsSnapshot {
 		Label:               n.Label,
 		Role:                n.Role(),
 		Ready:               n.ready.Load(),
+		ClusterMTLS:         n.rpcClient != nil && n.rpcClient.secure,
 		Connections:         session.Connections.Count(),
 		ActiveSessions:      activeSessions,
 		SchedulerQueueDepth: scheduler.QueueLen(),

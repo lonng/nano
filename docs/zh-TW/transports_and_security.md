@@ -120,4 +120,17 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 
 - **自動重複登入踢除**：啟用 `nano.WithSingleSession("duplicate login")` 後，若某個 UID 在該節點上已處於線上狀態，再次綁定同一 UID 時會自動以協定層級的 `packet.Kick` 封包（`{"reason":"duplicate login"}`）踢除舊連線。
 - **手動踢除**：可對特定 Session 呼叫 `s.Kick("maintenance")`，或在 Edge／Unified 節點上使用 `node.SessionsByUID(uid)` 與 `node.KickByUID(uid, "account suspended")`。
-- `WithTLS` 只保護用戶端入口。節點間 gRPC 預設使用明文，`WithGRPCOptions` 只影響向外連線，不能讓監聽端驗證用戶端憑證。請將節點連接埠限制在受信任的網路內。[節點間 mTLS](https://github.com/nano-ecosystem/nano/issues/273) 仍在規劃中。
+- 節點間 gRPC 預設為明文。請在**所有** Seed、Edge、Domain 啟用 `WithClusterMTLS`，以雙向 TLS 1.3 保護服務探索回傳的節點、反向推播與跨節點呼叫。`WithTLS` 只保護用戶端入口。叢集 mTLS 不可與 `WithGRPCOptions` 混用。
+
+### gRPC mTLS (v0.13+)
+
+使用叢集專用 CA。每個節點分別設定私鑰與 PEM 憑證鏈（葉憑證在前，支援用戶端與伺服器驗證）。公告位址使用本機具體的 `host:port`，憑證 SAN 必須符合 DNS 名稱或 IP。註冊時只驗證主機，不區分角色與連接埠；正式環境請使用不同的 DNS 身分，不要以萬用監聽位址作為身分。服務探索後端與 HTTP 診斷端點需另行保護。
+
+```go
+nano.Listen("seed-1.internal:24560",
+    nano.WithSeed(),
+    nano.WithClusterMTLS("/run/nano/ca.pem", "/run/nano/node.pem", "/run/nano/node.key"),
+)
+```
+
+確認 `/stats` 顯示 `clusterMTLS: true`，並驗證實際請求和推播。明文節點與 mTLS 節點無法混用。遷移時另建加密叢集，驗證後排空舊叢集再切換流量；復原時切回舊叢集。輪替時先部署新舊根憑證，再更換節點憑證，最後移除舊根。每個階段皆須重新啟動節點以重新載入憑證並連線。

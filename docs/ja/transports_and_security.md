@@ -120,4 +120,17 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 
 - **重複ログインの自動追い出し**: `nano.WithSingleSession("duplicate login")` を有効にすると、そのノード上で既にオンラインの UID が新たにバインドされた際、古いセッションに対してプロトコルレベルの `packet.Kick` フレーム（`{"reason":"duplicate login"}`）を送信して自動的に切断します。
 - **手動での追い出し**: 特定のセッションに対して `s.Kick("maintenance")` を呼び出すか、Edge／Unified ノード上で `node.SessionsByUID(uid)` や `node.KickByUID(uid, "account suspended")` を使用します。
-- `WithTLS` の対象はクライアント接続です。ノード間 gRPC は既定で平文であり、`WithGRPCOptions` は発信側だけに適用され、受信側のクライアント認証は有効にしません。ノードのポートは信頼できるネットワーク内に限定してください。[ノード間 mTLS](https://github.com/nano-ecosystem/nano/issues/273) は計画段階です。
+- ノード間 gRPC は既定で平文です。**すべての** Seed、Edge、Domain で `WithClusterMTLS` を指定すると、サービス検出先、逆方向のプッシュ、ノード間呼び出しに TLS 1.3 の相互認証を適用します。`WithTLS` はクライアント入口専用です。`WithGRPCOptions` とは併用できません。
+
+### gRPC mTLS (v0.13+)
+
+専用 CA とノードごとの秘密鍵、クライアント・サーバー両用途の PEM 証明書チェーン（リーフが先頭）を用意します。具体的なローカルの `host:port` を通知し、DNS 名または IP を SAN に含めます。登録時に検証するのはホストであり、役割やポートではありません。本番では別々の DNS 名を使用し、ワイルドカードの待受アドレスは避けます。サービス検出基盤と HTTP 診断は別途保護してください。
+
+```go
+nano.Listen("seed-1.internal:24560",
+    nano.WithSeed(),
+    nano.WithClusterMTLS("/run/nano/ca.pem", "/run/nano/node.pem", "/run/nano/node.key"),
+)
+```
+
+`/stats` の `clusterMTLS: true` と実際の要求・プッシュを確認します。平文との混在はできません。移行時は別に構築した安全なクラスタを検証し、旧クラスタを排出して切り替えます。復旧時は接続先を戻します。更新時は新旧両方のルートを配布し、リーフを交換してから旧ルートを削除します。各段階で再起動し、再接続します。

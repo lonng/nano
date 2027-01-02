@@ -18,9 +18,11 @@ make e2e-examples-cluster
 | 기본 제공 | [클라이언트 TLS](./transports_and_security.md) · [Seed / Edge / Domain](./clustering.md) · [`/readyz`](./configuration_reference.md) |
 | 생태계 출시 버전 | [Go SDK v0.1.0](https://github.com/nano-ecosystem/nano-client-go/releases/tag/v0.1.0) |
 | 어댑터 필요 | [외부 레지스트리 (`cluster.Discovery`)](./clustering.md) |
-| 계획 단계 | [gRPC mTLS](https://github.com/nano-ecosystem/nano/issues/273) · [Operator](https://github.com/nano-ecosystem/nano/issues/275) · [Seed HA](https://github.com/nano-ecosystem/nano/issues/277) · [KCP / QUIC](https://github.com/nano-ecosystem/nano/issues/280) |
+| 계획 단계 | [Operator](https://github.com/nano-ecosystem/nano/issues/275) · [Seed HA](https://github.com/nano-ecosystem/nano/issues/277) · [KCP / QUIC](https://github.com/nano-ecosystem/nano/issues/280) |
 
-`WithTLS`는 클라이언트 연결만 보호합니다. 노드 간 gRPC는 기본적으로 평문입니다. `WithGRPCOptions`는 발신 연결에만 적용되며 수신 측의 클라이언트 인증을 활성화하지 않습니다. 노드 포트는 신뢰할 수 있는 네트워크에만 노출하세요. [노드 간 mTLS](https://github.com/nano-ecosystem/nano/issues/273)는 계획 단계입니다.
+노드 간 gRPC는 기본적으로 평문입니다. **모든** Seed, Edge, Domain에서 `WithClusterMTLS`를 설정하면 서비스 검색으로 찾은 노드, 역방향 푸시와 노드 간 호출에 TLS 1.3 상호 인증을 적용합니다. `WithTLS`는 클라이언트 진입점만 보호합니다. `WithGRPCOptions`와 함께 사용할 수 없습니다.
+
+`/stats`에서 `clusterMTLS: true`와 실제 요청 및 푸시를 확인하세요. 평문과 혼용할 수 없습니다. 별도 보안 클러스터를 검증한 후 기존 연결을 정리하고 트래픽을 전환하세요. 롤백하려면 기존 클러스터로 되돌리세요. 교체 시 두 루트를 함께 배포하고 리프를 바꾼 후 기존 루트를 제거하세요. 단계마다 노드를 다시 시작해 재연결하세요.
 
 ## 상태 점검, 준비 상태 및 런타임 통계 (`WithHealthAddr`)
 

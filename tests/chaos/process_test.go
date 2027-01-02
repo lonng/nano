@@ -38,9 +38,11 @@ import (
 	"time"
 
 	"github.com/nano-ecosystem/nano/cluster"
+	"github.com/nano-ecosystem/nano/internal/devcert"
 )
 
 type node struct {
+	tls                                  devcert.Files
 	role, label, service, health, client string
 	id                                   int
 	reservations                         []net.Listener
@@ -98,6 +100,9 @@ func (n *node) start(t *testing.T, bin, seed string) *process {
 	}
 	p := &process{node: n, cmd: exec.Command(bin, args...), done: make(chan struct{})}
 	p.cmd.Env = []string{"GORACE=halt_on_error=1 atexit_sleep_ms=0"}
+	if n.tls.CA != "" {
+		p.cmd.Env = append(p.cmd.Env, "NANO_CLUSTER_CA_FILE="+n.tls.CA, "NANO_CLUSTER_CERT_FILE="+n.tls.Cert, "NANO_CLUSTER_KEY_FILE="+n.tls.Key)
+	}
 	if dir := os.Getenv("NANO_CHAOS_COVERDIR"); dir != "" {
 		p.cmd.Env = append(p.cmd.Env, "GOCOVERDIR="+dir)
 	}
@@ -108,7 +113,7 @@ func (n *node) start(t *testing.T, bin, seed string) *process {
 	}
 	go func() { p.err = p.cmd.Wait(); close(p.done) }()
 	t.Cleanup(func() { p.stop(t) })
-	p.wait(t, "ready", func(s cluster.StatsSnapshot) bool { return s.Ready })
+	p.wait(t, "ready", func(s cluster.StatsSnapshot) bool { return s.Ready && s.ClusterMTLS == (n.tls.CA != "") })
 	return p
 }
 

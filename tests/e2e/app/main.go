@@ -663,5 +663,8 @@ func main() {
 
 	log.Printf("Starting e2e-server role=%s label=%s listen=%s client=%s seed=%s health=%s transport=%s",
 		cfg.role, cfg.label, cfg.listen, cfg.clientAddr, cfg.seed, cfg.healthAddr, cfg.transport)
+	if ca := os.Getenv("NANO_CLUSTER_CA_FILE"); ca != "" {
+		opts = append(opts, nano.WithClusterMTLS(ca, os.Getenv("NANO_CLUSTER_CERT_FILE"), os.Getenv("NANO_CLUSTER_KEY_FILE")))
+	}
 	nano.Listen(cfg.listen, opts...)
 }
