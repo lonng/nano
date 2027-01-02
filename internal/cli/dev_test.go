@@ -53,13 +53,39 @@ func (b *syncBuffer) String() string {
 
 func freeLocalAddr(t *testing.T) string {
 	t.Helper()
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatalf("allocate free port: %v", err)
+	return freeLocalAddrs(t, 1)[0]
+}
+
+// Keep all reservations live until the topology is complete. Otherwise the
+// kernel can recycle a just-released service port for another node's probe.
+func freeLocalAddrs(t *testing.T, count int) []string {
+	t.Helper()
+	addrs := make([]string, count)
+	for i := range addrs {
+		ln, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatalf("allocate free port: %v", err)
+		}
+		defer func() { _ = ln.Close() }()
+		addrs[i] = ln.Addr().String()
 	}
-	addr := ln.Addr().String()
-	_ = ln.Close()
-	return addr
+	return addrs
+}
+
+func TestDevTopologyAddresses(t *testing.T) {
+	addrs := freeLocalAddrs(t, 9)
+	seen := make(map[string]bool)
+	for _, addr := range addrs {
+		if seen[addr] {
+			t.Fatalf("duplicate topology address: %s", addr)
+		}
+		seen[addr] = true
+		ln, err := net.Listen("tcp", addr)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = ln.Close() }()
+	}
 }
 
 func writeDevStubProgram(t *testing.T, path, marker string) {
@@ -132,10 +158,9 @@ func TestDevMultiNodeStartupReadinessAndGracefulShutdown(t *testing.T) {
 
 	dir := t.TempDir()
 	eventLog := filepath.Join(dir, "events.log")
-	seedSvc := freeLocalAddr(t)
-	seedHealth := freeLocalAddr(t)
-	edgeSvc := freeLocalAddr(t)
-	edgeHealth := freeLocalAddr(t)
+	ports := freeLocalAddrs(t, 4)
+	seedSvc, seedHealth := ports[0], ports[1]
+	edgeSvc, edgeHealth := ports[2], ports[3]
 
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.com/devtest\n\ngo 1.26\n"), 0o644); err != nil {
 		t.Fatal(err)
