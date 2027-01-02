@@ -24,6 +24,16 @@ nano version
 
 Every tagged release (`v0.11.0` and later) publishes prebuilt archives and SHA-256 `checksums.txt` for `darwin`, `linux`, and `windows` (`amd64` and `arm64`) on [GitHub Releases](https://github.com/nano-ecosystem/nano/releases).
 
+For releases with `provenance.sigstore.json`, verify the downloaded archive **before unpacking**. Replace the example tag and platform with yours. Stop if verification fails. Versions 0.11 and 0.12 have checksums only; these check integrity, not who built the archive.
+
+```bash
+tag=vX.Y.Z
+gh attestation verify "nano_${tag}_linux_amd64.tar.gz" \
+  -R nano-ecosystem/nano --bundle provenance.sigstore.json \
+  --signer-workflow nano-ecosystem/nano/.github/workflows/release.yml \
+  --source-ref "refs/tags/$tag"
+```
+
 ### From Source
 
 ```bash

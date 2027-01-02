@@ -24,6 +24,16 @@ nano version
 
 모든 태그 릴리스(`v0.11.0` 이상)에는 `darwin`, `linux`, `windows`(`amd64` 및 `arm64`)용 사전 빌드 아카이브와 SHA-256 `checksums.txt`가 [GitHub Releases](https://github.com/nano-ecosystem/nano/releases)에 게시됩니다.
 
+`provenance.sigstore.json`이 제공되는 릴리스는 다운로드한 파일을 **압축 해제 전에** 검증하세요. 예시의 태그와 플랫폼을 실제 값으로 바꾸고 검증에 실패하면 설치를 중단하세요. 0.11과 0.12는 체크섬만 제공하므로 무결성을 확인할 수 있지만 빌드 출처는 검증할 수 없습니다.
+
+```bash
+tag=vX.Y.Z
+gh attestation verify "nano_${tag}_linux_amd64.tar.gz" \
+  -R nano-ecosystem/nano --bundle provenance.sigstore.json \
+  --signer-workflow nano-ecosystem/nano/.github/workflows/release.yml \
+  --source-ref "refs/tags/$tag"
+```
+
 ### 소스에서 빌드
 
 ```bash

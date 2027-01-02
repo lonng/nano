@@ -24,6 +24,16 @@ nano version
 
 从 `v0.11.0` 起，每个带标签的发布版本都会在 [GitHub Releases](https://github.com/nano-ecosystem/nano/releases) 提供适用于 `darwin`、`linux` 和 `windows`（`amd64` 与 `arm64`）的预编译压缩包以及 SHA-256 `checksums.txt` 校验文件。
 
+对于提供 `provenance.sigstore.json` 的版本，请在**解压前**验证下载的压缩包。将示例标签和平台替换为实际值；验证失败请停止安装。0.11 和 0.12 只有校验和，只能验证完整性，不能证明构建来源。
+
+```bash
+tag=vX.Y.Z
+gh attestation verify "nano_${tag}_linux_amd64.tar.gz" \
+  -R nano-ecosystem/nano --bundle provenance.sigstore.json \
+  --signer-workflow nano-ecosystem/nano/.github/workflows/release.yml \
+  --source-ref "refs/tags/$tag"
+```
+
 ### 从源码构建
 
 ```bash

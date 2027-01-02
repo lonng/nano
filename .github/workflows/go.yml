@@ -263,12 +263,5 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - name: Verify Cross-Platform CLI Builds
-        run: |
-          set -euo pipefail
-          for target in darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 windows/amd64 windows/arm64; do
-            os="${target%/*}"
-            arch="${target#*/}"
-            echo "Cross-compiling nano for ${os}/${arch}..."
-            GOOS="$os" GOARCH="$arch" CGO_ENABLED=0 go build -o /dev/null ./cmd/nano
-          done
+      - name: Rehearse the six release builds without signing or publishing
+        run: bash .github/release/build.sh v0.0.0-test "$RUNNER_TEMP/cli-release"

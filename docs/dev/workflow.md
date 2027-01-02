@@ -110,6 +110,11 @@ an older artifact. Run the gate tests with
 ## Release Checklist
 
 1. Confirm every Sub-Issue in the Milestone is merged and closed, and `main` is green including the aggregate coverage gate.
-2. Open a release preparation PR updating `CHANGELOG.md` (Keep a Changelog format), `nano.VERSION` in `interface.go` (when bumping library version), and any website release metadata.
+2. Open a release preparation PR updating `CHANGELOG.md` (Keep a Changelog format), `nano.Version` in `nano.go` (when bumping library version), and any website release metadata.
 3. Merge the release PR once all CI checks pass.
-4. Create and push an annotated Git tag (`git tag -a vX.Y.Z -m "Release vX.Y.Z" && git push origin vX.Y.Z`), publish the GitHub Release (`gh release create vX.Y.Z`), close the Tracking Issue and Milestone, and deploy `website/` to [nanogg.dev](https://nanogg.dev) (`cd website && bun run build && bun run test && wrangler deploy`).
+4. Check that the release commit has passed CI on `main` and that immutable releases are enabled. Create and push an **annotated** tag at that commit (`git tag -a vX.Y.Z -m "Release vX.Y.Z" && git push origin vX.Y.Z`). Do **not** publish a release manually.
+5. Watch [Release](../../.github/workflows/release.yml). The build job has no write permission. The next job signs the six CLI archives and checksum list using GitHub artifact attestations (SLSA build provenance). Only the final job can publish; it verifies each subject against the repository, workflow, tag and source commit, checks the manifest, and creates the release with all eight assets. Verify a download using the [CLI instructions](../cli.md#prebuilt-binaries).
+6. If signing or verification fails, investigate the run before retrying. Check for an unpublished draft if an upload failed. Do not use `--clobber`, move the tag, or replace a published artifact. Use a new patch version to correct a published release. Releases before this workflow are not retroactively attested.
+7. Confirm publication, close the Tracking Issue and Milestone, and deploy `website/` to [nanogg.dev](https://nanogg.dev) (`cd website && bun run build && bun run test && wrangler deploy`).
+
+Every PR rehearses the same cross-platform packaging and SHA-256 checks in the CLI job, without a tag, signing capability or release access. A rehearsal is not evidence that a published artifact has been signed.
