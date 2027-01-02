@@ -862,19 +862,48 @@ func (n *Node) SyncSession(_ context.Context, req *clusterpb.SyncSessionRequest)
 	if s == nil {
 		return &clusterpb.SyncSessionResponse{}, fmt.Errorf("cluster: session not found: %d", req.SessionId)
 	}
+	// Decode and validate the entire operation before firing any bind hooks.
+	delta := len(req.Upserts) != 0 || len(req.DeletedKeys) != 0
+	var data map[string]any
+	if len(req.State) != 0 {
+		if delta {
+			return nil, errors.New("cluster: session snapshot and delta cannot be combined")
+		}
+		if err := json.Unmarshal(req.State, &data); err != nil {
+			return nil, err
+		}
+	} else if len(req.Upserts) > 0 {
+		data = make(map[string]any, len(req.Upserts))
+		for key, raw := range req.Upserts {
+			var value any
+			if err := json.Unmarshal(raw, &value); err != nil {
+				return nil, err
+			}
+			data[key] = value
+		}
+	}
+	for _, key := range req.DeletedKeys {
+		if _, present := data[key]; present {
+			return nil, errors.New("cluster: session key cannot be both updated and deleted")
+		}
+	}
 	if req.Uid > 0 {
 		if err := s.Bind(req.Uid); err != nil {
-			return &clusterpb.SyncSessionResponse{}, err
+			return nil, err
 		}
 	}
-	if len(req.State) > 0 {
-		var data map[string]any
-		if err := json.Unmarshal(req.State, &data); err != nil {
-			return &clusterpb.SyncSessionResponse{}, err
+	if delta {
+		// Per-key writes avoid overwriting concurrent updates to unrelated keys.
+		for key, value := range data {
+			s.Set(key, value)
 		}
+		for _, key := range req.DeletedKeys {
+			s.Delete(key)
+		}
+	} else if len(req.State) > 0 {
 		s.Restore(data)
 	}
-	return &clusterpb.SyncSessionResponse{}, nil
+	return &clusterpb.SyncSessionResponse{DeltaApplied: delta}, nil
 }
 
 func (n *Node) keepalive() {

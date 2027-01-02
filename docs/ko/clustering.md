@@ -84,6 +84,10 @@ func (r *Room) Join(ctx context.Context, s *session.Session, req *JoinReq) (*Joi
 }
 ```
 
+Domain 미러는 식별 정보로 시작하며 Edge의 키와 값을 복사하지 않습니다. Sync는 마지막으로 확인된 JSON 값과 비교해 변경 및 삭제된 키만 전송합니다. JSON null은 삭제가 아닙니다. Clear는 해당 미러가 동기화했던 키만 지우며 UID 0은 Edge 바인딩을 해제하지 않습니다. 키별로 마지막에 적용된 변경이 우선하며 여러 키의 원자성은 보장하지 않습니다. 동기화가 실패하거나 겹치면 재시도하세요. 방 참여 정보와 복구 데이터는 별도로 저장하세요.
+
+**롤링 업데이트:** 모든 Edge를 먼저 업그레이드하고 그다음 Domain을 업그레이드하세요. 롤백은 Domain부터 시작합니다. 이전 Domain은 전체 스냅샷을 전송합니다. 이전 Edge가 변경 사항을 확인하지 않으면 새 Domain은 오류를 반환합니다.
+
 ## 위치 투명한 호출 및 알림: `Session.Call` vs `Session.Notify`
 
 Nano의 모든 서비스 간 호출은 `*session.Session`에 고정되어, 대상 컴포넌트가 같은 프로세스에서 실행되든 원격 Domain 노드에서 실행되든 사용자 소유권, 라우팅 친화도(affinity), 라이프사이클 정리가 그대로 유지됩니다.

@@ -1157,7 +1157,9 @@ type SyncSessionRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	SessionId     int64                  `protobuf:"varint,1,opt,name=sessionId,proto3" json:"sessionId,omitempty"`
 	Uid           int64                  `protobuf:"varint,2,opt,name=uid,proto3" json:"uid,omitempty"`
-	State         []byte                 `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`
+	State         []byte                 `protobuf:"bytes,3,opt,name=state,proto3" json:"state,omitempty"`                                                                               // Legacy Domain snapshot; never combine with a delta.
+	Upserts       map[string][]byte      `protobuf:"bytes,4,rep,name=upserts,proto3" json:"upserts,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"` // Each value is JSON, including null.
+	DeletedKeys   []string               `protobuf:"bytes,5,rep,name=deletedKeys,proto3" json:"deletedKeys,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1213,8 +1215,23 @@ func (x *SyncSessionRequest) GetState() []byte {
 	return nil
 }
 
+func (x *SyncSessionRequest) GetUpserts() map[string][]byte {
+	if x != nil {
+		return x.Upserts
+	}
+	return nil
+}
+
+func (x *SyncSessionRequest) GetDeletedKeys() []string {
+	if x != nil {
+		return x.DeletedKeys
+	}
+	return nil
+}
+
 type SyncSessionResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
+	DeltaApplied  bool                   `protobuf:"varint,1,opt,name=deltaApplied,proto3" json:"deltaApplied,omitempty"` // False on legacy Edges that ignore the new fields.
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1247,6 +1264,13 @@ func (x *SyncSessionResponse) ProtoReflect() protoreflect.Message {
 // Deprecated: Use SyncSessionResponse.ProtoReflect.Descriptor instead.
 func (*SyncSessionResponse) Descriptor() ([]byte, []int) {
 	return file_cluster_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *SyncSessionResponse) GetDeltaApplied() bool {
+	if x != nil {
+		return x.DeltaApplied
+	}
+	return false
 }
 
 var File_cluster_proto protoreflect.FileDescriptor
@@ -1327,12 +1351,18 @@ const file_cluster_proto_rawDesc = "" +
 	"\tsessionId\x18\x01 \x01(\x03R\tsessionId\x12\x16\n" +
 	"\x06reason\x18\x02 \x01(\tR\x06reason\x12\x12\n" +
 	"\x04kick\x18\x03 \x01(\bR\x04kick\"\x16\n" +
-	"\x14CloseSessionResponse\"Z\n" +
+	"\x14CloseSessionResponse\"\xfe\x01\n" +
 	"\x12SyncSessionRequest\x12\x1c\n" +
 	"\tsessionId\x18\x01 \x01(\x03R\tsessionId\x12\x10\n" +
 	"\x03uid\x18\x02 \x01(\x03R\x03uid\x12\x14\n" +
-	"\x05state\x18\x03 \x01(\fR\x05state\"\x15\n" +
-	"\x13SyncSessionResponse2\xe4\x01\n" +
+	"\x05state\x18\x03 \x01(\fR\x05state\x12D\n" +
+	"\aupserts\x18\x04 \x03(\v2*.clusterpb.SyncSessionRequest.UpsertsEntryR\aupserts\x12 \n" +
+	"\vdeletedKeys\x18\x05 \x03(\tR\vdeletedKeys\x1a:\n" +
+	"\fUpsertsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\fR\x05value:\x028\x01\"9\n" +
+	"\x13SyncSessionResponse\x12\"\n" +
+	"\fdeltaApplied\x18\x01 \x01(\bR\fdeltaApplied2\xe4\x01\n" +
 	"\x04Seed\x12E\n" +
 	"\bRegister\x12\x1a.clusterpb.RegisterRequest\x1a\x1b.clusterpb.RegisterResponse\"\x00\x12K\n" +
 	"\n" +
@@ -1366,7 +1396,7 @@ func file_cluster_proto_rawDescGZIP() []byte {
 	return file_cluster_proto_rawDescData
 }
 
-var file_cluster_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_cluster_proto_msgTypes = make([]protoimpl.MessageInfo, 26)
 var file_cluster_proto_goTypes = []any{
 	(*MemberInfo)(nil),            // 0: clusterpb.MemberInfo
 	(*RegisterRequest)(nil),       // 1: clusterpb.RegisterRequest
@@ -1393,45 +1423,47 @@ var file_cluster_proto_goTypes = []any{
 	(*CloseSessionResponse)(nil),  // 22: clusterpb.CloseSessionResponse
 	(*SyncSessionRequest)(nil),    // 23: clusterpb.SyncSessionRequest
 	(*SyncSessionResponse)(nil),   // 24: clusterpb.SyncSessionResponse
+	nil,                           // 25: clusterpb.SyncSessionRequest.UpsertsEntry
 }
 var file_cluster_proto_depIdxs = []int32{
 	0,  // 0: clusterpb.RegisterRequest.memberInfo:type_name -> clusterpb.MemberInfo
 	0,  // 1: clusterpb.RegisterResponse.members:type_name -> clusterpb.MemberInfo
 	0,  // 2: clusterpb.HeartbeatRequest.memberInfo:type_name -> clusterpb.MemberInfo
 	0,  // 3: clusterpb.NewMemberRequest.memberInfo:type_name -> clusterpb.MemberInfo
-	1,  // 4: clusterpb.Seed.Register:input_type -> clusterpb.RegisterRequest
-	3,  // 5: clusterpb.Seed.Unregister:input_type -> clusterpb.UnregisterRequest
-	5,  // 6: clusterpb.Seed.Heartbeat:input_type -> clusterpb.HeartbeatRequest
-	7,  // 7: clusterpb.Member.HandleRequest:input_type -> clusterpb.RequestMessage
-	8,  // 8: clusterpb.Member.HandleNotify:input_type -> clusterpb.NotifyMessage
-	7,  // 9: clusterpb.Member.HandleCall:input_type -> clusterpb.RequestMessage
-	10, // 10: clusterpb.Member.HandlePush:input_type -> clusterpb.PushMessage
-	11, // 11: clusterpb.Member.HandleBatchPush:input_type -> clusterpb.BatchPushMessage
-	9,  // 12: clusterpb.Member.HandleResponse:input_type -> clusterpb.ResponseMessage
-	15, // 13: clusterpb.Member.NewMember:input_type -> clusterpb.NewMemberRequest
-	17, // 14: clusterpb.Member.DelMember:input_type -> clusterpb.DelMemberRequest
-	19, // 15: clusterpb.Member.SessionClosed:input_type -> clusterpb.SessionClosedRequest
-	21, // 16: clusterpb.Member.CloseSession:input_type -> clusterpb.CloseSessionRequest
-	23, // 17: clusterpb.Member.SyncSession:input_type -> clusterpb.SyncSessionRequest
-	2,  // 18: clusterpb.Seed.Register:output_type -> clusterpb.RegisterResponse
-	4,  // 19: clusterpb.Seed.Unregister:output_type -> clusterpb.UnregisterResponse
-	6,  // 20: clusterpb.Seed.Heartbeat:output_type -> clusterpb.HeartbeatResponse
-	13, // 21: clusterpb.Member.HandleRequest:output_type -> clusterpb.MemberHandleResponse
-	13, // 22: clusterpb.Member.HandleNotify:output_type -> clusterpb.MemberHandleResponse
-	14, // 23: clusterpb.Member.HandleCall:output_type -> clusterpb.CallResponse
-	13, // 24: clusterpb.Member.HandlePush:output_type -> clusterpb.MemberHandleResponse
-	12, // 25: clusterpb.Member.HandleBatchPush:output_type -> clusterpb.BatchPushResponse
-	13, // 26: clusterpb.Member.HandleResponse:output_type -> clusterpb.MemberHandleResponse
-	16, // 27: clusterpb.Member.NewMember:output_type -> clusterpb.NewMemberResponse
-	18, // 28: clusterpb.Member.DelMember:output_type -> clusterpb.DelMemberResponse
-	20, // 29: clusterpb.Member.SessionClosed:output_type -> clusterpb.SessionClosedResponse
-	22, // 30: clusterpb.Member.CloseSession:output_type -> clusterpb.CloseSessionResponse
-	24, // 31: clusterpb.Member.SyncSession:output_type -> clusterpb.SyncSessionResponse
-	18, // [18:32] is the sub-list for method output_type
-	4,  // [4:18] is the sub-list for method input_type
-	4,  // [4:4] is the sub-list for extension type_name
-	4,  // [4:4] is the sub-list for extension extendee
-	0,  // [0:4] is the sub-list for field type_name
+	25, // 4: clusterpb.SyncSessionRequest.upserts:type_name -> clusterpb.SyncSessionRequest.UpsertsEntry
+	1,  // 5: clusterpb.Seed.Register:input_type -> clusterpb.RegisterRequest
+	3,  // 6: clusterpb.Seed.Unregister:input_type -> clusterpb.UnregisterRequest
+	5,  // 7: clusterpb.Seed.Heartbeat:input_type -> clusterpb.HeartbeatRequest
+	7,  // 8: clusterpb.Member.HandleRequest:input_type -> clusterpb.RequestMessage
+	8,  // 9: clusterpb.Member.HandleNotify:input_type -> clusterpb.NotifyMessage
+	7,  // 10: clusterpb.Member.HandleCall:input_type -> clusterpb.RequestMessage
+	10, // 11: clusterpb.Member.HandlePush:input_type -> clusterpb.PushMessage
+	11, // 12: clusterpb.Member.HandleBatchPush:input_type -> clusterpb.BatchPushMessage
+	9,  // 13: clusterpb.Member.HandleResponse:input_type -> clusterpb.ResponseMessage
+	15, // 14: clusterpb.Member.NewMember:input_type -> clusterpb.NewMemberRequest
+	17, // 15: clusterpb.Member.DelMember:input_type -> clusterpb.DelMemberRequest
+	19, // 16: clusterpb.Member.SessionClosed:input_type -> clusterpb.SessionClosedRequest
+	21, // 17: clusterpb.Member.CloseSession:input_type -> clusterpb.CloseSessionRequest
+	23, // 18: clusterpb.Member.SyncSession:input_type -> clusterpb.SyncSessionRequest
+	2,  // 19: clusterpb.Seed.Register:output_type -> clusterpb.RegisterResponse
+	4,  // 20: clusterpb.Seed.Unregister:output_type -> clusterpb.UnregisterResponse
+	6,  // 21: clusterpb.Seed.Heartbeat:output_type -> clusterpb.HeartbeatResponse
+	13, // 22: clusterpb.Member.HandleRequest:output_type -> clusterpb.MemberHandleResponse
+	13, // 23: clusterpb.Member.HandleNotify:output_type -> clusterpb.MemberHandleResponse
+	14, // 24: clusterpb.Member.HandleCall:output_type -> clusterpb.CallResponse
+	13, // 25: clusterpb.Member.HandlePush:output_type -> clusterpb.MemberHandleResponse
+	12, // 26: clusterpb.Member.HandleBatchPush:output_type -> clusterpb.BatchPushResponse
+	13, // 27: clusterpb.Member.HandleResponse:output_type -> clusterpb.MemberHandleResponse
+	16, // 28: clusterpb.Member.NewMember:output_type -> clusterpb.NewMemberResponse
+	18, // 29: clusterpb.Member.DelMember:output_type -> clusterpb.DelMemberResponse
+	20, // 30: clusterpb.Member.SessionClosed:output_type -> clusterpb.SessionClosedResponse
+	22, // 31: clusterpb.Member.CloseSession:output_type -> clusterpb.CloseSessionResponse
+	24, // 32: clusterpb.Member.SyncSession:output_type -> clusterpb.SyncSessionResponse
+	19, // [19:33] is the sub-list for method output_type
+	5,  // [5:19] is the sub-list for method input_type
+	5,  // [5:5] is the sub-list for extension type_name
+	5,  // [5:5] is the sub-list for extension extendee
+	0,  // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_cluster_proto_init() }
@@ -1445,7 +1477,7 @@ func file_cluster_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_cluster_proto_rawDesc), len(file_cluster_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   25,
+			NumMessages:   26,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

@@ -84,6 +84,10 @@ func (r *Room) Join(ctx context.Context, s *session.Session, req *JoinReq) (*Joi
 }
 ```
 
+El espejo del Domain comienza con la identidad, no con una copia de las claves del Edge. Sync compara los valores JSON con la última confirmación del espejo y envía solo los cambios y eliminaciones explícitas. Un null no elimina la clave. Clear solo elimina claves sincronizadas por ese espejo; UID 0 no desvincula al Edge. Por clave gana la última actualización aplicada, sin transacciones entre claves. Reintenta si falla o se solapa una sincronización. Guarda aparte las salas y los datos de recuperación.
+
+**Actualización gradual:** actualiza todos los Edge antes que los Domain; revierte primero los Domain. Los Domain antiguos aún envían instantáneas completas. Los nuevos devuelven un error si un Edge antiguo no confirma los cambios.
+
 ## Llamadas y notificaciones transparentes a la ubicación: `Session.Call` frente a `Session.Notify`
 
 Todas las llamadas entre servicios en Nano permanecen vinculadas a un `*session.Session`, conservando la propiedad del usuario, la afinidad de enrutamiento y la limpieza del ciclo de vida —tanto si el componente de destino se ejecuta en el mismo proceso como en un nodo Domain remoto:
