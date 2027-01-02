@@ -33,6 +33,17 @@ make cli          # 建置 ./bin/nano
 make cli-install  # 安裝至 $GOBIN / $GOPATH/bin
 ```
 
+## 驗證產生的專案
+
+安裝 Go 1.26 以上版本及 CLI 後，在新目錄執行以下指令。修改加入房間的處理函式時，可自行閱讀 [nano-app-dev](https://nanogg.dev/skills/nano-app-dev.md)，或交給 AI 助手參考。在 `TestRoomJoinAndMessage` 加入斷言後再跑一次測試。[指南索引](https://nanogg.dev/llms.txt) 供開發使用，Nano 不代管模型，也不實作遊戲 AI。
+
+```bash
+nano init arena --template unified -m example.com/arena
+cd arena
+go mod tidy
+go test ./...
+```
+
 ## 快速工作流程
 
 ```bash

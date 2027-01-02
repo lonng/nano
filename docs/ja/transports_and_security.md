@@ -61,7 +61,7 @@ nano.Listen(":3250",
 )
 ```
 
-KCP や QUIC などのサードパーティ製トランスポートアダプターは、コアモジュールの外にある [Nano Ecosystem](https://github.com/nano-ecosystem) 組織でメンテナンスされています。
+現在 KCP と QUIC には独自のアダプターが必要です。[公式対応](https://github.com/nano-ecosystem/nano/issues/280) は計画段階で、まだ同梱されていません。
 
 ## 接続ガバナンスと不正利用対策
 
@@ -120,4 +120,4 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 
 - **重複ログインの自動追い出し**: `nano.WithSingleSession("duplicate login")` を有効にすると、そのノード上で既にオンラインの UID が新たにバインドされた際、古いセッションに対してプロトコルレベルの `packet.Kick` フレーム（`{"reason":"duplicate login"}`）を送信して自動的に切断します。
 - **手動での追い出し**: 特定のセッションに対して `s.Kick("maintenance")` を呼び出すか、Edge／Unified ノード上で `node.SessionsByUID(uid)` や `node.KickByUID(uid, "account suspended")` を使用します。
-- **ノード間 gRPC の TLS**: デフォルトでは、信頼されたプライベート VPC や Docker ネットワークを想定してノード間 gRPC は平文クレデンシャルを使用します。ゼロトラスト環境では、`nano.WithGRPCOptions(grpc.WithTransportCredentials(creds))` で mTLS クレデンシャルを渡してください。
+- `WithTLS` の対象はクライアント接続です。ノード間 gRPC は既定で平文であり、`WithGRPCOptions` は発信側だけに適用され、受信側のクライアント認証は有効にしません。ノードのポートは信頼できるネットワーク内に限定してください。[ノード間 mTLS](https://github.com/nano-ecosystem/nano/issues/273) は計画段階です。

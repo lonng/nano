@@ -33,6 +33,17 @@ make cli          # compila ./bin/nano
 make cli-install  # instala en $GOBIN / $GOPATH/bin
 ```
 
+## Comprobar un proyecto generado
+
+Con Go 1.26 o posterior y la CLI instalada, ejecuta estos comandos en un directorio nuevo. Para revisar un cambio en la entrada a una sala, lee [nano-app-dev](https://nanogg.dev/skills/nano-app-dev.md) o comparte la guía con un asistente de IA. Añade una comprobación a `TestRoomJoinAndMessage` y repite las pruebas. El [índice de guías](https://nanogg.dev/llms.txt) sirve para desarrollar; Nano no aloja modelos ni implementa la IA del juego.
+
+```bash
+nano init arena --template unified -m example.com/arena
+cd arena
+go mod tidy
+go test ./...
+```
+
 ## Flujo de trabajo rápido
 
 ```bash

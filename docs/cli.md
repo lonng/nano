@@ -33,6 +33,17 @@ make cli          # builds ./bin/nano
 make cli-install  # installs into $GOBIN / $GOPATH/bin
 ```
 
+## Check a generated project
+
+With Go 1.26+ and the CLI installed, run this in a new directory. To review a change to the room join handler, read [nano-app-dev](https://nanogg.dev/skills/nano-app-dev.md) yourself or give the guide to an AI assistant. Add an assertion to `TestRoomJoinAndMessage` and rerun the tests. The [guide index](https://nanogg.dev/llms.txt) is for development; Nano does not host models or implement game AI.
+
+```bash
+nano init arena --template unified -m example.com/arena
+cd arena
+go mod tidy
+go test ./...
+```
+
 ## Quick Workflow
 
 ```bash

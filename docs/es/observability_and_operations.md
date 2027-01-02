@@ -7,7 +7,20 @@ order: 30
 
 # Observabilidad y operaciones
 
-Nano ofrece hooks de telemetría sin dependencias externas, endpoints de salud listos para Kubernetes, drenado ordenado de sesiones y una suite de pruebas E2E contenerizada con múltiples topologías para operar clústeres de videojuegos con total confianza.
+Comprueba el despliegue con solicitudes reales, además de las sondas. Con Go 1.26 o posterior, Make, Docker y Compose v2, ejecuta la prueba del [ejemplo de clúster](https://github.com/nano-ecosystem/nano/tree/v0.12.0/examples/cluster) desde la raíz de una copia limpia del repositorio. Inicia Seed, Edge y un Domain de chat, prueba la comunicación y elimina el entorno de prueba. Utiliza un entorno aislado con los puertos del ejemplo libres.
+
+```bash
+make e2e-examples-cluster
+```
+
+| Estado | Capacidad y referencia |
+| --- | --- |
+| Integrado | [TLS de cliente](./transports_and_security.md) · [Seed / Edge / Domain](./clustering.md) · [`/readyz`](./configuration_reference.md) |
+| Versión del ecosistema | [Go SDK v0.1.0](https://github.com/nano-ecosystem/nano-client-go/releases/tag/v0.1.0) |
+| Requiere adaptador | [Registro externo (`cluster.Discovery`)](./clustering.md) |
+| En proyecto | [gRPC mTLS](https://github.com/nano-ecosystem/nano/issues/273) · [Operator](https://github.com/nano-ecosystem/nano/issues/275) · [Seed HA](https://github.com/nano-ecosystem/nano/issues/277) · [KCP / QUIC](https://github.com/nano-ecosystem/nano/issues/280) |
+
+`WithTLS` protege la entrada de clientes. Por defecto, gRPC entre nodos usa texto plano. `WithGRPCOptions` solo afecta a las conexiones salientes y no exige autenticación de clientes en el servidor. Restringe los puertos internos a redes de confianza. [mTLS entre nodos](https://github.com/nano-ecosystem/nano/issues/273) está previsto.
 
 ## Salud, disponibilidad y estadísticas en tiempo real (`WithHealthAddr`)
 

@@ -7,7 +7,7 @@ order: 10
 
 # 분산 클러스터링 및 Unified Node Architecture
 
-Nano는 **Unified Node Architecture**를 구현합니다. 모든 프로세스가 동일한 `cluster.Node` 런타임을 실행하며, 비즈니스 로직은 표준 `component.Component` 타입으로 한 번만 작성합니다. 처음에는 모든 역할을 단일 **Unified** 프로세스 안에서 RPC 오버헤드 없이 실행하고, 필요할 때 핸들러를 단 한 줄도 수정하지 않고 gRPC 기반의 **Seed**, **Edge**, **Domain** 노드로 수평 분리할 수 있습니다.
+Unified는 한 프로세스에서 컴포넌트를 실행합니다. 클러스터에서는 Seed가 멤버를 관리하고 Edge가 연결을 받으며 Domain이 서비스를 실행합니다. Seed 재시작 후 재등록은 자동 장애 조치와 다릅니다. 세션 ID와 UID를 미러링해도 방 참여 정보나 게임 상태가 영구 저장되지는 않습니다.
 
 ![Nano Unified Node Architecture](../../media/architecture.svg)
 
@@ -177,4 +177,4 @@ type Discovery interface {
 
 `WithDiscovery`가 설정되면 각 노드는 사용자 정의 디스커버리 구현체에 직접 등록하며, 고정 라우트 자동 무효화 기능과 함께 `onAdd` 및 `onRemove` 콜백에 동적으로 반응합니다.
 
-공식 및 커뮤니티 서드파티 서비스 디스커버리 플러그인(etcd, Consul, NATS, Kubernetes)은 코어 `nano-ecosystem/nano`에 외부 레지스트리 의존성을 추가하지 않도록 [Nano Ecosystem](https://github.com/nano-ecosystem) 조직에서 관리됩니다.
+코어는 `cluster.Discovery` 인터페이스를 제공합니다. 레지스트리 어댑터는 직접 준비하세요. 서비스 검색은 노드를 추적하지만 Operator를 설치하거나 Kubernetes 워크로드를 관리하지는 않습니다.

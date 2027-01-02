@@ -7,7 +7,7 @@ order: 10
 
 # Getting Started with Nano
 
-This guide walks you through building a complete real-time server with Nano: a WebSocket and TCP chat room that exercises Nano's core primitives—components, canonical 3-argument handlers, sessions, groups, middlewares, unit testing with `nanotest`, and graceful error handling.
+Nano is a Go framework for real-time game servers. Run components in a single process or distribute them across a gRPC cluster. Use the [CLI](./cli.md) and tests directly or with an AI assistant. The [operations guide](./observability_and_operations.md) shows how to check readiness and which deployment features require an adapter. Neither an AI service nor Kubernetes is required.
 
 ## Prerequisites
 
@@ -22,7 +22,7 @@ A complete runnable version of this tutorial lives in [`examples/demo/chat`](../
 go get github.com/nano-ecosystem/nano
 ```
 
-To scaffold a project with `nano.yaml`, middleware, health probes, and `nanotest` unit tests in seconds, you can also install the official [`nano` CLI](./cli.md):
+To generate a project with tests, install the [CLI](./cli.md):
 
 ```bash
 go install github.com/nano-ecosystem/nano/cmd/nano@latest

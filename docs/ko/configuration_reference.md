@@ -72,7 +72,7 @@ order: 10
 | `WithNodeID(nodeID uint64)` | OS PID | 멀티 Edge 세션 ID 생성을 위한 고유한 Snowflake 노드 ID입니다(`session.ResetNodeID` 호출). |
 | `WithRemoteServiceRoute(route cluster.RemoteServiceRoute)` | 무작위 선택 | 상태 저장 샤딩을 위한 결정론적 사용자 정의 Domain 선택 함수입니다. |
 | `WithRPCTimeout(d time.Duration)` | `10s` | 노드 간 gRPC 호출의 컨텍스트 데드라인입니다(`<= 0`이면 타임아웃 비활성화). |
-| `WithGRPCOptions(opts ...grpc.DialOption)` | 비암호화 자격 증명 | 노드 간 링크를 위한 사용자 정의 gRPC 다이얼 옵션(예: mTLS)을 추가합니다. |
+| `WithGRPCOptions(opts ...grpc.DialOption)` | 비암호화 자격 증명 | 발신 연결만 설정하며 gRPC 서버를 보호하지 않습니다. |
 | `WithOnMemberRemoved(fn func(member cluster.Member))` | `nil` | 피어가 등록 해제되거나 타임아웃될 때 Seed 노드에서 호출됩니다. |
 | `WithDiscovery(d cluster.Discovery)` | 내장 Seed | 외부 서비스 디스커버리 백엔드(etcd, Consul, NATS, Kubernetes 등)를 주입합니다. |
 

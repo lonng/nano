@@ -7,7 +7,20 @@ order: 30
 
 # Observability & Operations
 
-Nano provides zero-dependency telemetry hooks, Kubernetes-ready health endpoints, graceful session draining, and a multi-topology containerized E2E test suite so you can operate game clusters with confidence.
+To check a deployment, start with a request, not just a green probe. From a clean Nano checkout with Go 1.26+, Make, Docker and Compose v2, run the [cluster example](https://github.com/nano-ecosystem/nano/tree/v0.12.0/examples/cluster) smoke test below. It starts a Seed, an Edge and a chat Domain, tests client traffic and removes the test stack. Use an isolated environment with the example ports free.
+
+```bash
+make e2e-examples-cluster
+```
+
+| Status | Capability and evidence |
+| --- | --- |
+| Built in | [Client TLS](./transports_and_security.md) · [Seed / Edge / Domain](./clustering.md) · [`/readyz`](./configuration_reference.md) |
+| Ecosystem release | [Go SDK v0.1.0](https://github.com/nano-ecosystem/nano-client-go/releases/tag/v0.1.0) |
+| Requires an adapter | [External registry (`cluster.Discovery`)](./clustering.md) |
+| Planned | [gRPC mTLS](https://github.com/nano-ecosystem/nano/issues/273) · [Operator](https://github.com/nano-ecosystem/nano/issues/275) · [Seed HA](https://github.com/nano-ecosystem/nano/issues/277) · [KCP / QUIC](https://github.com/nano-ecosystem/nano/issues/280) |
+
+`WithTLS` secures client ingress, not the cluster. Inter-node gRPC defaults to plaintext. `WithGRPCOptions` affects outbound dials only; it cannot enforce client authentication on listeners. Keep node ports private. [Inter-node mTLS](https://github.com/nano-ecosystem/nano/issues/273) is planned.
 
 ## Health, Readiness & Runtime Stats (`WithHealthAddr`)
 

@@ -7,7 +7,7 @@ order: 10
 
 # 快速开始
 
-本指南将带你使用 Nano 构建一个完整的实时服务器：一个同时支持 WebSocket 与裸 TCP 的聊天室，全面演练 Nano 的核心原语——组件、标准三参数处理器、会话、分组、中间件、基于 `nanotest` 的单元测试以及优雅的错误处理。
+Nano 是一个用 Go 编写的实时游戏服务器框架。你可以在单个进程中运行组件，也可以把组件分布到通过 gRPC 通信的多个节点上。 可以直接使用 [CLI](./cli.md) 和测试，也可以让 AI 助手协作。[运维指南](./observability_and_operations.md) 说明了如何检查就绪状态、哪些功能需要适配器。开发时不依赖 AI 服务或 Kubernetes。
 
 ## 前置要求
 
@@ -22,7 +22,7 @@ order: 10
 go get github.com/nano-ecosystem/nano
 ```
 
-如需在数秒内生成包含 `nano.yaml`、中间件、健康探针与 `nanotest` 单元测试的项目骨架，也可以安装官方 [`nano` CLI](./cli.md)：
+安装 [CLI](./cli.md) 生成带测试的项目：
 
 ```bash
 go install github.com/nano-ecosystem/nano/cmd/nano@latest

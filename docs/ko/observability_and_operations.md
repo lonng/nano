@@ -7,7 +7,20 @@ order: 30
 
 # 관측 가능성 및 운영
 
-Nano는 외부 의존성이 없는 텔레메트리 훅, Kubernetes에 즉시 투입 가능한 상태 점검 엔드포인트, 우아한 세션 드레이닝, 그리고 멀티 토폴로지 컨테이너 E2E 테스트 스위트를 제공하여 게임 클러스터를 안정적으로 운영할 수 있도록 지원합니다.
+프로브뿐 아니라 실제 요청으로도 배포를 확인하세요. Go 1.26 이상, Make, Docker, Compose v2를 준비하고 새로 내려받은 Nano 저장소 루트에서 아래 [클러스터 예제](https://github.com/nano-ecosystem/nano/tree/v0.12.0/examples/cluster) 스모크 테스트를 실행하세요. Seed, Edge, 채팅 Domain을 시작하고 클라이언트 통신을 확인한 뒤 테스트 환경을 정리합니다. 예제 포트를 사용할 수 있는 격리된 환경에서 실행하세요.
+
+```bash
+make e2e-examples-cluster
+```
+
+| 상태 | 기능 및 근거 |
+| --- | --- |
+| 기본 제공 | [클라이언트 TLS](./transports_and_security.md) · [Seed / Edge / Domain](./clustering.md) · [`/readyz`](./configuration_reference.md) |
+| 생태계 출시 버전 | [Go SDK v0.1.0](https://github.com/nano-ecosystem/nano-client-go/releases/tag/v0.1.0) |
+| 어댑터 필요 | [외부 레지스트리 (`cluster.Discovery`)](./clustering.md) |
+| 계획 단계 | [gRPC mTLS](https://github.com/nano-ecosystem/nano/issues/273) · [Operator](https://github.com/nano-ecosystem/nano/issues/275) · [Seed HA](https://github.com/nano-ecosystem/nano/issues/277) · [KCP / QUIC](https://github.com/nano-ecosystem/nano/issues/280) |
+
+`WithTLS`는 클라이언트 연결만 보호합니다. 노드 간 gRPC는 기본적으로 평문입니다. `WithGRPCOptions`는 발신 연결에만 적용되며 수신 측의 클라이언트 인증을 활성화하지 않습니다. 노드 포트는 신뢰할 수 있는 네트워크에만 노출하세요. [노드 간 mTLS](https://github.com/nano-ecosystem/nano/issues/273)는 계획 단계입니다.
 
 ## 상태 점검, 준비 상태 및 런타임 통계 (`WithHealthAddr`)
 

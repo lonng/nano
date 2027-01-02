@@ -72,7 +72,7 @@ Pasa estas opciones funcionales a `nano.Listen(addr, opts...)`.
 | `WithNodeID(nodeID uint64)` | PID del SO | ID de nodo Snowflake único para la generación de IDs de sesión en múltiples nodos Edge (invoca `session.ResetNodeID`). |
 | `WithRemoteServiceRoute(route cluster.RemoteServiceRoute)` | Selección aleatoria | Selector determinista personalizado de nodos Domain para particionamiento con estado. |
 | `WithRPCTimeout(d time.Duration)` | `10s` | Tiempo límite de contexto para llamadas gRPC entre nodos (`<= 0` desactiva el timeout). |
-| `WithGRPCOptions(opts ...grpc.DialOption)` | Credenciales sin cifrar | Añade opciones de conexión gRPC personalizadas (como mTLS) para enlaces entre nodos. |
+| `WithGRPCOptions(opts ...grpc.DialOption)` | Credenciales sin cifrar | Solo configura conexiones salientes; no protege el servidor gRPC. |
 | `WithOnMemberRemoved(fn func(member cluster.Member))` | `nil` | Se invoca en el nodo Seed cuando un par se da de baja o excede el tiempo de espera. |
 | `WithDiscovery(d cluster.Discovery)` | Seed integrado | Conecta un proveedor externo de descubrimiento de servicios (etcd, Consul, NATS, Kubernetes). |
 

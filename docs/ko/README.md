@@ -44,7 +44,7 @@
 [discord-badge]: https://img.shields.io/badge/Discord-community-5865F2.svg?logo=discord&logoColor=white
 [discord-url]: https://discord.gg/eHEDrBH5PV
 
-Nano는 Go 언어로 작성된 경량 고성능 게임 서버 네트워킹 프레임워크입니다. 공식 개발자 CLI(`nano`), 깔끔한 컴포넌트 모델, 간결한 바이너리 와이어 프레이밍, 자연스럽게 안전한 코드를 작성하도록 이끄는(pit-of-success) 컴포넌트 바인딩 동시성, 그리고 내장 gRPC 클러스터링을 결합하여 단 몇 초 만에 단일 프로세스 또는 멀티 노드 게임 서버를 구축하고 실행할 수 있습니다.
+Nano는 Go로 작성한 실시간 게임 서버 프레임워크입니다. 컴포넌트를 한 프로세스에서 실행하거나 gRPC로 통신하는 여러 노드에 분산할 수 있습니다. [CLI](./cli.md)와 테스트는 직접 사용하거나 AI 도우미와 함께 사용할 수 있습니다. [운영 가이드](./observability_and_operations.md)에서 준비 상태 확인 방법과 어댑터가 필요한 기능을 살펴보세요. AI 서비스나 Kubernetes는 필수가 아닙니다.
 
 전체 문서는 **[nanogg.dev](https://nanogg.dev)** 온라인 사이트 및 저장소의 [`docs/ko/`](./get_started.md)에서 6개 언어로 확인할 수 있습니다.
 
@@ -220,7 +220,7 @@ Nano 서버는 하나 이상의 [컴포넌트](./get_started.md#컴포넌트)로
 
 ### 에코시스템 및 서드파티 플러그인
 
-공식 서드파티 플러그인과 외부 연동(etcd / Consul / NATS / Kubernetes용 `cluster.Discovery` 백엔드, KCP / QUIC 등 커스텀 `cluster.Transport` 어댑터, Prometheus / OpenTelemetry `cluster.Metrics` 익스포터, 커스텀 코덱) 및 클라이언트 SDK는 **[Nano Ecosystem](https://github.com/nano-ecosystem)** 조직에서 관리됩니다. 이를 통해 코어 라이브러리 `github.com/nano-ecosystem/nano`는 가볍고 최소한의 의존성을 유지합니다.
+현재 KCP와 QUIC는 별도 어댑터가 필요합니다. [공식 지원](https://github.com/nano-ecosystem/nano/issues/280)은 계획 단계이며 기본 제공되지 않습니다. 코어는 `cluster.Discovery` 인터페이스를 제공합니다. 레지스트리 어댑터는 직접 준비하세요. 서비스 검색은 노드를 추적하지만 Operator를 설치하거나 Kubernetes 워크로드를 관리하지는 않습니다.
 
 ### 예제
 

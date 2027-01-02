@@ -7,7 +7,7 @@ order: 10
 
 # Distributed Clustering & Unified Node Architecture
 
-Nano implements a **Unified Node Architecture**: every process runs the same `cluster.Node` runtime, and your business logic is written once as standard `component.Component` types. Start by running all roles inside a single **Unified** process with zero RPC overhead, then split horizontally across **Seed**, **Edge**, and **Domain** nodes over gRPC without rewriting a single handler.
+Unified runs components in one process. In a cluster, the Seed tracks membership, Edges accept client connections and Domains run services. Re-registering after a Seed restart is not automatic failover. Mirroring a session ID and UID does not persist room membership or game state.
 
 ![Nano Unified Node Architecture](../media/architecture.svg)
 
@@ -177,4 +177,4 @@ type Discovery interface {
 
 When `WithDiscovery` is configured, nodes register directly with your discovery implementation and react dynamically to `onAdd` and `onRemove` callbacks with automatic sticky-route invalidation.
 
-Community and official third-party discovery plugins (etcd, Consul, NATS, Kubernetes) are hosted under the [Nano Ecosystem](https://github.com/nano-ecosystem) organization to keep core `nano-ecosystem/nano` free of external registry dependencies.
+Core defines `cluster.Discovery`. Supply your own registry adapter. Discovery tracks peers; it does not install an Operator or reconcile Kubernetes workloads.

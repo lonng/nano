@@ -61,7 +61,7 @@ nano.Listen(":3250",
 )
 ```
 
-Los adaptadores de transporte de terceros (como KCP o QUIC) se mantienen fuera del módulo principal bajo la organización [Nano Ecosystem](https://github.com/nano-ecosystem).
+Hoy KCP y QUIC requieren adaptadores propios. Los [perfiles oficiales](https://github.com/nano-ecosystem/nano/issues/280) están previstos, no incluidos.
 
 ## Gobernanza de conexiones y protección contra abusos
 
@@ -120,4 +120,4 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 
 - **Expulsión automática por inicio de sesión duplicado**: Activa `nano.WithSingleSession("duplicate login")` para que, al vincular un UID que ya está conectado en el nodo, se expulsen automáticamente las sesiones anteriores con una trama `packet.Kick` a nivel de protocolo (`{"reason":"duplicate login"}`).
 - **Expulsión manual**: Llama a `s.Kick("maintenance")` sobre una sesión concreta, o utiliza `node.SessionsByUID(uid)` y `node.KickByUID(uid, "account suspended")` en un nodo Edge o Unified.
-- **TLS para gRPC entre nodos**: Por defecto, la comunicación gRPC entre nodos utiliza credenciales sin cifrar pensadas para VPCs privadas o redes Docker de confianza. En entornos zero-trust, proporciona credenciales mTLS mediante `nano.WithGRPCOptions(grpc.WithTransportCredentials(creds))`.
+- `WithTLS` protege la entrada de clientes. Por defecto, gRPC entre nodos usa texto plano. `WithGRPCOptions` solo afecta a las conexiones salientes y no exige autenticación de clientes en el servidor. Restringe los puertos internos a redes de confianza. [mTLS entre nodos](https://github.com/nano-ecosystem/nano/issues/273) está previsto.

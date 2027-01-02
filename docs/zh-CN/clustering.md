@@ -7,7 +7,7 @@ order: 10
 
 # 分布式集群与 Unified Node 架构
 
-Nano 采用 **Unified Node 架构**：每个进程运行同一套 `cluster.Node` 运行时，业务逻辑只需编写一次标准 `component.Component`。你可以从零 RPC 开销的单个 **Unified** 进程起步，随后无需重写任何处理器，即可按需水平拆分为通过 gRPC 协作的 **Seed**、**Edge** 与 **Domain** 节点。
+Unified 在一个进程中运行组件。在集群中，Seed 维护成员列表，Edge 接入客户端，Domain 执行业务。Seed 重启后重新注册不等于自动切换主节点。镜像会话 ID 和 UID 不会持久化房间成员或游戏状态。
 
 ![Nano Unified Node 架构图](../../media/architecture.svg)
 
@@ -177,4 +177,4 @@ type Discovery interface {
 
 配置 `WithDiscovery` 后，各节点将直接向自定义服务发现后端注册，并通过 `onAdd` / `onRemove` 回调实时响应拓扑变化与失效粘性路由清理。
 
-官方与社区维护的第三方服务发现插件（如 etcd、Consul、NATS、Kubernetes）统一归属 [Nano Ecosystem](https://github.com/nano-ecosystem) 组织，以确保核心库 `nano-ecosystem/nano` 不引入外部注册中心依赖。
+核心提供 `cluster.Discovery` 接口，注册中心适配器由使用方提供。服务发现只跟踪节点，不会安装 Operator，也不会管理 Kubernetes 工作负载。

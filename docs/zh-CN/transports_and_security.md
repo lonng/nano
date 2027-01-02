@@ -61,7 +61,7 @@ nano.Listen(":3250",
 )
 ```
 
-第三方传输层插件（如 KCP、QUIC 等适配器）统一维护在核心仓库之外的 [Nano Ecosystem](https://github.com/nano-ecosystem) 组织中。
+目前使用 KCP 和 QUIC 需要自备适配器。[官方支持方案](https://github.com/nano-ecosystem/nano/issues/280) 仍在规划中，并非内置传输。
 
 ## 连接治理与防滥用保护
 
@@ -120,4 +120,4 @@ nano.WithHandshakeHandler(func(s *session.Session, raw []byte) (any, error) {
 
 - **重复登录自动顶号**：启用 `nano.WithSingleSession("duplicate login")` 后，当同一 UID 再次在该节点完成绑定时，旧会话会自动收到协议级 `packet.Kick` 通知帧（`{"reason":"duplicate login"}`）并断开。
 - **手动踢出**：既可以对单个会话调用 `s.Kick("maintenance")`，也可以在 Edge/Unified 节点上使用 `node.SessionsByUID(uid)` 与 `node.KickByUID(uid, "account suspended")` 按用户维度精准踢出。
-- **集群内网 gRPC 加密**：默认情况下，节点间 gRPC 面向可信私有 VPC 或 Docker 内网采用明文通信。在零信任网络环境中，可通过 `nano.WithGRPCOptions(grpc.WithTransportCredentials(creds))` 启用 mTLS 双向认证。
+- `WithTLS` 只保护客户端入口。节点间 gRPC 默认明文，`WithGRPCOptions` 只影响出站拨号，无法让监听端验证客户端证书。节点端口应限制在受信网络内。[节点间 mTLS](https://github.com/nano-ecosystem/nano/issues/273) 尚在规划中。
