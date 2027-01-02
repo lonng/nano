@@ -72,3 +72,29 @@ func TestPipelineOrderAndShortCircuit(t *testing.T) {
 		t.Fatal("expected subsequent outbound handler not to be called after error")
 	}
 }
+
+func TestChannelPropagatesContextMutationAndError(t *testing.T) {
+	for _, outbound := range []bool{false, true} {
+		p := New()
+		ch := p.Inbound()
+		if outbound {
+			ch = p.Outbound()
+		}
+		s := session.New(nil)
+		ctx, cancel := context.WithCancel(t.Context())
+		msg := &Message{Route: "join"}
+		rejected := errors.New("denied")
+		ch.PushBack(func(got context.Context, owner *session.Session, m *Message) error {
+			if got != ctx || owner != s || m != msg || m.Route != "room.join" || !errors.Is(got.Err(), context.Canceled) {
+				t.Fatal("context, owner or message was replaced")
+			}
+			return rejected
+		})
+		ch.PushFront(func(_ context.Context, _ *session.Session, m *Message) error { m.Route = "room." + m.Route; return nil })
+		ch.PushBack(func(context.Context, *session.Session, *Message) error { t.Fatal("ran after rejection"); return nil })
+		cancel()
+		if err := ch.Process(ctx, s, msg); !errors.Is(err, rejected) {
+			t.Fatalf("outbound=%t, got %v", outbound, err)
+		}
+	}
+}
