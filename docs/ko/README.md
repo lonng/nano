@@ -185,8 +185,15 @@ Nano 서버는 하나 이상의 [컴포넌트](./get_started.md#컴포넌트)로
 
 ### 클라이언트 SDK
 
-- **JavaScript**: [nano-websocket-client](https://github.com/nano-ecosystem/nano-websocket-client), [nano-egret-client](https://github.com/nano-ecosystem/nano-egret-client)
-- **TypeScript / Cocos Creator**: [nano-client-ts](https://github.com/adoontheway/nano-client-ts)
+| 언어 / 런타임 | 저장소 | 전송 프로토콜 |
+| --- | --- | --- |
+| **Go** | [nano-client-go](https://github.com/nano-ecosystem/nano-client-go) | TCP, TLS 1.2+, WS/WSS |
+| **TypeScript / JavaScript** (브라우저, Node.js, Bun, Cocos, WeChat) | [nano-client-ts](https://github.com/nano-ecosystem/nano-client-ts) | WebSocket / WSS |
+| **Python** (`asyncio`, 3.10+, 외부 의존성 없음) | [nano-client-python](https://github.com/nano-ecosystem/nano-client-python) | TCP, TLS, WebSocket |
+| **C# / .NET 및 Unity** (UPM) | [nano-client-csharp](https://github.com/nano-ecosystem/nano-client-csharp) | TCP, TLS, WebSocket |
+| **Rust** (`tokio` 비동기) | [nano-client-rust](https://github.com/nano-ecosystem/nano-client-rust) | TCP |
+
+레거시 JavaScript SDK: [nano-websocket-client](https://github.com/nano-ecosystem/nano-websocket-client), [nano-egret-client](https://github.com/nano-ecosystem/nano-egret-client).
 
 ### 에코시스템 및 서드파티 플러그인
 

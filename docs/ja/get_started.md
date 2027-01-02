@@ -262,13 +262,13 @@ func TestRoomJoin(t *testing.T) {
 
 ### ライブクライアントと診断
 
-このサーバーには、Pomelo 互換の WebSocket/TCP SDK から接続できるほか、Nano のマルチトランスポートテストクライアント（`tests/e2e/client`）を使って Go から直接接続することもできます。
+このサーバーには、[Go](https://github.com/nano-ecosystem/nano-client-go)、[TypeScript/JavaScript](https://github.com/nano-ecosystem/nano-client-ts)、[Python](https://github.com/nano-ecosystem/nano-client-python)、[C#/.NET & Unity](https://github.com/nano-ecosystem/nano-client-csharp)、[Rust](https://github.com/nano-ecosystem/nano-client-rust) の各公式 Nano クライアント SDK から接続でき、統合テスト・ボット・ゲームクライアントにそのまま利用できます。Go の例（`go get github.com/nano-ecosystem/nano-client-go`）:
 
 ```go
 ctx := context.Background()
-c, err := client.DialWS(ctx, "ws://127.0.0.1:3250/nano")
+c, err := nanoclient.DialWS(ctx, "ws://127.0.0.1:3250/nano")
 // または同じポートへ生 TCP で接続する場合:
-// c, err := client.DialTCP(ctx, "127.0.0.1:3250")
+// c, err := nanoclient.DialTCP(ctx, "127.0.0.1:3250")
 ```
 
 `nano.WithHealthAddr(":18080")` で有効にしたヘルスサーバーを通じて、ランタイムの診断情報をいつでも確認できます。

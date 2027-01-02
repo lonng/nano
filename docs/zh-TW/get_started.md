@@ -261,13 +261,13 @@ func TestRoomJoin(t *testing.T) {
 
 ### 實際用戶端連線與診斷
 
-你可以使用任何相容 Pomelo 的 WebSocket/TCP SDK 連線至此伺服器，或直接於 Go 中使用 Nano 的多傳輸測試用戶端（`tests/e2e/client`）：
+你可以使用任何官方 Nano 用戶端 SDK——[Go](https://github.com/nano-ecosystem/nano-client-go)、[TypeScript/JavaScript](https://github.com/nano-ecosystem/nano-client-ts)、[Python](https://github.com/nano-ecosystem/nano-client-python)、[C#/.NET 與 Unity](https://github.com/nano-ecosystem/nano-client-csharp) 或 [Rust](https://github.com/nano-ecosystem/nano-client-rust)——進行整合測試、壓力機器人或遊戲用戶端開發。例如在 Go 中使用 `github.com/nano-ecosystem/nano-client-go`：
 
 ```go
 ctx := context.Background()
-c, err := client.DialWS(ctx, "ws://127.0.0.1:3250/nano")
+c, err := nanoclient.DialWS(ctx, "ws://127.0.0.1:3250/nano")
 // 或在完全相同的連線埠上使用純 TCP：
-// c, err := client.DialTCP(ctx, "127.0.0.1:3250")
+// c, err := nanoclient.DialTCP(ctx, "127.0.0.1:3250")
 ```
 
 隨時可透過 `nano.WithHealthAddr(":18080")` 啟用的健康診斷伺服器檢視執行期狀態：

@@ -261,13 +261,13 @@ func TestRoomJoin(t *testing.T) {
 
 ### 실시간 클라이언트 연결 및 진단
 
-Pomelo 호환 WebSocket/TCP SDK를 사용하거나 Nano의 멀티 전송 계층 테스트 클라이언트(`tests/e2e/client`)를 사용해 Go 코드에서 직접 서버에 연결할 수 있습니다.
+[Go](https://github.com/nano-ecosystem/nano-client-go), [TypeScript/JavaScript](https://github.com/nano-ecosystem/nano-client-ts), [Python](https://github.com/nano-ecosystem/nano-client-python), [C#/.NET 및 Unity](https://github.com/nano-ecosystem/nano-client-csharp), [Rust](https://github.com/nano-ecosystem/nano-client-rust) 공식 Nano 클라이언트 SDK로 통합 테스트, 부하 테스트 봇, 게임 클라이언트를 손쉽게 연결할 수 있습니다. Go 예제(`go get github.com/nano-ecosystem/nano-client-go`):
 
 ```go
 ctx := context.Background()
-c, err := client.DialWS(ctx, "ws://127.0.0.1:3250/nano")
+c, err := nanoclient.DialWS(ctx, "ws://127.0.0.1:3250/nano")
 // 또는 완전히 동일한 포트에서 순수 TCP로 연결:
-// c, err := client.DialTCP(ctx, "127.0.0.1:3250")
+// c, err := nanoclient.DialTCP(ctx, "127.0.0.1:3250")
 ```
 
 `nano.WithHealthAddr(":18080")`로 설정한 상태 점검 서버를 통해 언제든지 런타임 진단 정보를 확인할 수 있습니다.

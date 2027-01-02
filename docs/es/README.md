@@ -185,8 +185,15 @@ Explora el sitio de documentación interactiva en **[nanogg.dev](https://nanogg.
 
 ### SDKs de cliente
 
-- **JavaScript**: [nano-websocket-client](https://github.com/nano-ecosystem/nano-websocket-client), [nano-egret-client](https://github.com/nano-ecosystem/nano-egret-client)
-- **TypeScript / Cocos Creator**: [nano-client-ts](https://github.com/adoontheway/nano-client-ts)
+| Lenguaje / Entorno | Repositorio | Transportes |
+| --- | --- | --- |
+| **Go** | [nano-client-go](https://github.com/nano-ecosystem/nano-client-go) | TCP, TLS 1.2+, WS/WSS |
+| **TypeScript / JavaScript** (Navegador, Node.js, Bun, Cocos, WeChat) | [nano-client-ts](https://github.com/nano-ecosystem/nano-client-ts) | WebSocket / WSS |
+| **Python** (`asyncio`, 3.10+, sin dependencias) | [nano-client-python](https://github.com/nano-ecosystem/nano-client-python) | TCP, TLS, WebSocket |
+| **C# / .NET y Unity** (UPM) | [nano-client-csharp](https://github.com/nano-ecosystem/nano-client-csharp) | TCP, TLS, WebSocket |
+| **Rust** (`tokio` asíncrono) | [nano-client-rust](https://github.com/nano-ecosystem/nano-client-rust) | TCP |
+
+SDKs JavaScript heredados: [nano-websocket-client](https://github.com/nano-ecosystem/nano-websocket-client), [nano-egret-client](https://github.com/nano-ecosystem/nano-egret-client).
 
 ### Ecosistema y plugins de terceros
 
