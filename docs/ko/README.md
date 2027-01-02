@@ -218,8 +218,6 @@ Nano 서버는 하나 이상의 [컴포넌트](./get_started.md#컴포넌트)로
 | **C# / .NET 및 Unity** (UPM) | [nano-client-csharp](https://github.com/nano-ecosystem/nano-client-csharp) | TCP, TLS, WebSocket | [![CI](https://github.com/nano-ecosystem/nano-client-csharp/actions/workflows/ci.yml/badge.svg)](https://github.com/nano-ecosystem/nano-client-csharp/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/nano-ecosystem/nano-client-csharp?sort=semver)](https://github.com/nano-ecosystem/nano-client-csharp/releases/latest) |
 | **Rust** (`tokio` 비동기) | [nano-client-rust](https://github.com/nano-ecosystem/nano-client-rust) | TCP | [![CI](https://github.com/nano-ecosystem/nano-client-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/nano-ecosystem/nano-client-rust/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/nano-ecosystem/nano-client-rust?sort=semver)](https://github.com/nano-ecosystem/nano-client-rust/releases/latest) |
 
-레거시 JavaScript SDK: [nano-websocket-client](https://github.com/nano-ecosystem/nano-websocket-client), [nano-egret-client](https://github.com/nano-ecosystem/nano-egret-client).
-
 ### 에코시스템 및 서드파티 플러그인
 
 공식 서드파티 플러그인과 외부 연동(etcd / Consul / NATS / Kubernetes용 `cluster.Discovery` 백엔드, KCP / QUIC 등 커스텀 `cluster.Transport` 어댑터, Prometheus / OpenTelemetry `cluster.Metrics` 익스포터, 커스텀 코덱) 및 클라이언트 SDK는 **[Nano Ecosystem](https://github.com/nano-ecosystem)** 조직에서 관리됩니다. 이를 통해 코어 라이브러리 `github.com/nano-ecosystem/nano`는 가볍고 최소한의 의존성을 유지합니다.

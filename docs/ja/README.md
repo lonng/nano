@@ -218,8 +218,6 @@ Nano サーバーは 1 つ以上の[コンポーネント](./get_started.md#コ�
 | **C# / .NET・Unity**（UPM） | [nano-client-csharp](https://github.com/nano-ecosystem/nano-client-csharp) | TCP, TLS, WebSocket | [![CI](https://github.com/nano-ecosystem/nano-client-csharp/actions/workflows/ci.yml/badge.svg)](https://github.com/nano-ecosystem/nano-client-csharp/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/nano-ecosystem/nano-client-csharp?sort=semver)](https://github.com/nano-ecosystem/nano-client-csharp/releases/latest) |
 | **Rust**（`tokio` 非同期） | [nano-client-rust](https://github.com/nano-ecosystem/nano-client-rust) | TCP | [![CI](https://github.com/nano-ecosystem/nano-client-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/nano-ecosystem/nano-client-rust/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/nano-ecosystem/nano-client-rust?sort=semver)](https://github.com/nano-ecosystem/nano-client-rust/releases/latest) |
 
-レガシー JavaScript SDK: [nano-websocket-client](https://github.com/nano-ecosystem/nano-websocket-client), [nano-egret-client](https://github.com/nano-ecosystem/nano-egret-client)
-
 ### エコシステムとサードパーティプラグイン
 
 公式のサードパーティプラグインや外部連携（etcd / Consul / NATS / Kubernetes 向け `cluster.Discovery` バックエンド、KCP / QUIC などのカスタム `cluster.Transport` アダプター、Prometheus / OpenTelemetry 向け `cluster.Metrics` エクスポーター、カスタムコーデック）およびクライアント SDK は **[Nano Ecosystem](https://github.com/nano-ecosystem)** 組織でメンテナンスされており、コアライブラリ `github.com/nano-ecosystem/nano` の軽量性と最小依存性を保っています。

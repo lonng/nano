@@ -218,8 +218,6 @@ Browse the interactive documentation site at **[nanogg.dev](https://nanogg.dev)*
 | **C# / .NET & Unity** (UPM) | [nano-client-csharp](https://github.com/nano-ecosystem/nano-client-csharp) | TCP, TLS, WebSocket | [![CI](https://github.com/nano-ecosystem/nano-client-csharp/actions/workflows/ci.yml/badge.svg)](https://github.com/nano-ecosystem/nano-client-csharp/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/nano-ecosystem/nano-client-csharp?sort=semver)](https://github.com/nano-ecosystem/nano-client-csharp/releases/latest) |
 | **Rust** (`tokio` async) | [nano-client-rust](https://github.com/nano-ecosystem/nano-client-rust) | TCP | [![CI](https://github.com/nano-ecosystem/nano-client-rust/actions/workflows/ci.yml/badge.svg)](https://github.com/nano-ecosystem/nano-client-rust/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/nano-ecosystem/nano-client-rust?sort=semver)](https://github.com/nano-ecosystem/nano-client-rust/releases/latest) |
 
-Legacy JavaScript SDKs: [nano-websocket-client](https://github.com/nano-ecosystem/nano-websocket-client), [nano-egret-client](https://github.com/nano-ecosystem/nano-egret-client).
-
 ### Ecosystem & Third-Party Plugins
 
 Official third-party plugins, integrations (`cluster.Discovery` backends for etcd/Consul/NATS/Kubernetes, custom `cluster.Transport` adapters such as KCP/QUIC, `cluster.Metrics` exporters for Prometheus/OpenTelemetry, custom codecs), and client SDKs are maintained in the **[Nano Ecosystem](https://github.com/nano-ecosystem)** organization so `github.com/nano-ecosystem/nano` stays lightweight and minimal in dependencies.
